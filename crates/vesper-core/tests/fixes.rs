@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::PathBuf;
 use vesper_core::palette::{Palette, Rgb};
 use vesper_core::scene::{Model, Renderer, Screen, TextBox};
-use vesper_types::{HourlyPoint, Layout, Place, WidgetSet};
+use vesper_types::{ClockFormat, HourlyPoint, Layout, Place, WidgetSet};
 
 fn live() -> WidgetSet {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/live");
@@ -339,6 +339,51 @@ fn a_prices_change_reads_at_every_hour() {
                     "{screen:?} {:?} at {hour}:00 UTC: {c:.2}:1",
                     t.text
                 );
+            }
+        }
+    }
+}
+
+/// Every word on MARKETS and MONEY keeps clear of the others, with every market closed and with
+/// every market open, and every closed tile says so. RUSSELL 2000 was printed over its own
+/// CLOSED (seen after US hours, 2026-12-16).
+#[test]
+fn a_closed_markets_tile_prints_no_word_over_another() {
+    let mut l = Layout::default();
+    let now = t("2026-10-28T21:30:30Z");
+    for clock in [ClockFormat::H24, ClockFormat::H12] {
+        l.formats.clock = clock;
+        for closed in [true, false] {
+            let mut w = live();
+            for q in &mut w.markets.as_mut().unwrap().payload.quotes {
+                q.is_closed = closed;
+            }
+            for (screen, tiles) in [
+                (Screen::Markets, l.markets.len()),
+                (Screen::Money, l.money.len()),
+            ] {
+                let (_, b) = render(&l, &w, screen, now);
+                let at = |t: &TextBox| (t.x, t.x + t.w, t.y - 0.73 * t.size, t.y);
+                let words: Vec<&TextBox> = content(&b)
+                    .into_iter()
+                    .filter(|t| t.region.is_some())
+                    .collect();
+                let signs = words
+                    .iter()
+                    .filter(|t| t.text.starts_with("CLOSED"))
+                    .count();
+                assert_eq!(signs, if closed { tiles } else { 0 }, "{}", joined(&b));
+                for (i, a) in words.iter().enumerate() {
+                    for z in &words[i + 1..] {
+                        let ((al, ar, at0, ab), (zl, zr, zt, zb)) = (at(a), at(z));
+                        assert!(
+                            ar + 8.0 <= zl || zr + 8.0 <= al || ab <= zt || zb <= at0,
+                            "{screen:?}: {:?} ({al:.0}..{ar:.0}) runs into {:?} ({zl:.0}..{zr:.0})",
+                            a.text,
+                            z.text
+                        );
+                    }
+                }
             }
         }
     }

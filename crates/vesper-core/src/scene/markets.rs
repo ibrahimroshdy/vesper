@@ -329,11 +329,20 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
         return compact_tile(cx, x, y, tw, th, sp, quotes);
     }
     {
-        let (sym, label) = (sp.sym.as_str(), sp.label.as_str());
+        let label = sp.label.as_str();
+        let q = quotes.iter().find(|q| q.symbol == sp.sym);
+        let inner = tw - 40.0;
+        // CLOSED beside the name when both fit with the name near its size, else at the end of
+        // the unit's line.
+        let sign_w = cx.cv.measure(cx.fonts, Face::Black, 22.0, 1.5, "CLOSED") + 12.0;
+        let closed_up = q.is_some_and(|q| q.is_closed)
+            && cx.cv.measure(cx.fonts, Face::Black, 30.0, 1.0, label) + sign_w <= inner;
+        let name_w = if closed_up { inner - sign_w } else { tw - 28.0 };
+        let name = cx.fit_size(Face::Black, 34.0, 22.0, 1.0, name_w, label);
         cx.block(x, y, tw, th, p.paper);
         cx.t(
             Face::Black,
-            34.0,
+            name,
             1.0,
             Anchor::Left,
             x + 20.0,
@@ -342,7 +351,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
             1.0,
             label,
         );
-        let Some(q) = quotes.iter().find(|q| q.symbol == sym) else {
+        let Some(q) = q else {
             cx.t(
                 Face::Black,
                 44.0,
@@ -363,7 +372,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
                 1.5,
                 Anchor::Right,
                 x + tw - 20.0,
-                y + 50.0,
+                y + if closed_up { 50.0 } else { 184.0 },
                 p.mute,
                 1.0,
                 "CLOSED",
@@ -386,17 +395,21 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
             1.0,
             &text,
         );
-        cx.t(
-            Face::Bold,
-            24.0,
-            0.0,
-            Anchor::Left,
-            x + 20.0,
-            y + 184.0,
-            p.mute,
-            1.0,
-            &sp.unit,
-        );
+        // The unit gives its line up to a CLOSED it would run into.
+        let unit_w = cx.cv.measure(cx.fonts, Face::Bold, 24.0, 0.0, &sp.unit);
+        if !q.is_closed || closed_up || unit_w + sign_w <= inner {
+            cx.t(
+                Face::Bold,
+                24.0,
+                0.0,
+                Anchor::Left,
+                x + 20.0,
+                y + 184.0,
+                p.mute,
+                1.0,
+                &sp.unit,
+            );
+        }
         // The day's change.
         let up = q.change_pct > 0.005;
         let down = q.change_pct < -0.005;
@@ -458,18 +471,27 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
         } else {
             format!("{sign}{abs} today")
         };
-        cx.t(
-            Face::Bold,
-            28.0,
-            0.0,
-            Anchor::Left,
-            x + 20.0,
-            y + 294.0,
-            p.ink,
-            1.0,
-            &line,
-        );
-        if let Some(t) = q.as_of {
+        // The move in points beside the time it was struck: smaller where the time is long (a
+        // 12-hour clock), and left out where even that does not fit, as in `compact_tile`.
+        let time = q.as_of.map(|t| cx.hm(&timez::local(t, cx.tz)));
+        let time_w = time.as_ref().map_or(0.0, |t| {
+            cx.cv.measure(cx.fonts, Face::Bold, 22.0, 0.0, t) + 12.0
+        });
+        let size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, inner - time_w, &line);
+        if cx.cv.measure(cx.fonts, Face::Bold, size, 0.0, &line) <= inner - time_w {
+            cx.t(
+                Face::Bold,
+                size,
+                0.0,
+                Anchor::Left,
+                x + 20.0,
+                y + 294.0,
+                p.ink,
+                1.0,
+                &line,
+            );
+        }
+        if let Some(t) = time {
             cx.t(
                 Face::Bold,
                 22.0,
@@ -479,7 +501,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
                 y + 294.0,
                 p.mute,
                 1.0,
-                &cx.hm(&timez::local(t, cx.tz)),
+                &t,
             );
         }
     }
