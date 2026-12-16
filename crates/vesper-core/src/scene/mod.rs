@@ -249,15 +249,19 @@ fn homelab_level(w: &WidgetSet) -> homelab::Level {
 
 /// Whether a screen has anything to show: one of its widgets does. NOW, WORLD and SKY always
 /// do (the clock and the sky); a MARKETS or MONEY board the layout gives no tickers has nothing.
+/// Nor has HOMELAB with no Prometheus and no Gatus: the hub's own machine, the one reading every
+/// hub has, does not make a homelab. It still shows when that machine is too hot.
 fn has_content(s: Screen, w: &WidgetSet, layout: &Layout) -> bool {
     let scope = Scope {
         layout,
         widgets: w,
         screen: s,
     };
-    widgets::placements(layout, s)
-        .iter()
-        .any(|p| p.widget.has_data(&p.opts, scope))
+    let hub_alone = s == Screen::Homelab && homelab_level(w) == homelab::Level::Unknown;
+    widgets::placements(layout, s).iter().any(|p| {
+        p.widget.has_data(&p.opts, scope)
+            && !(hub_alone && matches!(p.widget.kind(), "machines" | "needs-a-look"))
+    })
 }
 
 /// The screens in rotation: the layout's enabled screens in its order, skipping those with

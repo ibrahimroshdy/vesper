@@ -48,7 +48,7 @@ Now change something: **Layouts**, **Living room**, tap a screen, tap a part, ch
 your own weather, sun and holidays ([layouts](/docs/panel/layouts/)).
 
 The image's built-in config is an example: the weather for London until a layout picks another place,
-and no homelab sources, so HOMELAB shows only the machine the hub runs on. Your own hub mounts its own
+and no homelab sources, so HOMELAB stays out of the rotation. Your own hub mounts its own
 config ([config](/docs/hub/config/)).
 
 ## Clean up

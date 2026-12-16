@@ -56,8 +56,9 @@ sources: some days past it, AHEAD says the list is due for a review.
 | A source never answered | The widget says so, or gives its space to the others; a screen with nothing to show leaves the rotation |
 | One market fails | That tile says "no reading"; the rest of the board stands |
 | Weather or prayer times not in the config | No weather or prayer data on this hub, whatever the layout's place |
-| No Gatus | HOMELAB says it has no checks |
+| No Gatus | HOMELAB has no service checks |
 | No Prometheus | Machines shows the machine the hub runs on |
+| Neither Gatus nor Prometheus | HOMELAB leaves the rotation until one is connected ([homelab](/docs/feeds/homelab/)) |
 | A country with no public holiday list | Said in the panel ("No public holiday list for ..."); its Islamic and Christian days still show |
 
 What each source's terms say, and the credits: [licence and credits](/docs/project/licence/).

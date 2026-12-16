@@ -46,7 +46,7 @@ to the config do not move existing layouts; the panel does.
 | `widgets.events.timezone` | IANA zone | with `events` | | The release calendars' zone (US Eastern) |
 | `widgets.events.pastDays` | number | with `events` | 0 to 30 | How far back AHEAD looks |
 | `widgets.homelab.show` | list of check keys | no | empty is every check | Which Gatus checks, in order |
-| `widgets.homelab.gatusUrl` | URL | no | `http` or `https` | The Gatus instance. Unset: the homelab screen says it has no checks |
+| `widgets.homelab.gatusUrl` | URL | no | `http` or `https` | The Gatus instance. Unset, and with no Prometheus either: HOMELAB leaves the rotation |
 | `widgets.host` | `{}` | no | | The machine the hub runs on |
 | `widgets.cluster.prometheusUrl` | URL | no | `http` or `https` | Prometheus, for machines, pods and alerts. The widget is built only when set |
 | `widgets.calendars.homeZone` | IANA zone | with `calendars` | | The zone events are placed in, the panel's calendars too (without the block: `timezone`) |

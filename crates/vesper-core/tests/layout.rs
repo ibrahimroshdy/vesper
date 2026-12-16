@@ -49,7 +49,8 @@ fn t(iso: &str) -> f64 {
 }
 
 /// What `rotation(&w)` returned before layouts existed, for every fixture on its own, for all
-/// of them, for none, and with the homelab down.
+/// of them, for none, and with the homelab down. One change since: the hub's own machine alone
+/// (`host`) no longer brings HOMELAB in (decision W36).
 #[test]
 fn the_default_layout_rotates_exactly_as_before() {
     let d = Layout::default();
@@ -57,7 +58,7 @@ fn the_default_layout_rotates_exactly_as_before() {
     let hl = vec!["NOW", "HOMELAB", "WORLD", "SKY"];
     let expect: [(&str, Vec<&str>); 9] = [
         ("clock", three.clone()),
-        ("host", hl.clone()),
+        ("host", three.clone()),
         ("weather", vec!["NOW", "WORLD", "SKY", "WEATHER"]),
         ("prayer", three.clone()),
         ("events", vec!["NOW", "WORLD", "SKY", "AHEAD"]),
@@ -469,6 +470,50 @@ fn a_board_with_no_tickers_leaves_the_rotation() {
         "{:?}",
         names(&r)
     );
+}
+
+/// A hub with nothing connected: its own machine's readings, no Prometheus and no Gatus.
+fn hub_alone(temp: Option<f64>) -> WidgetSet {
+    let mut w = WidgetSet::default();
+    load("clock", &mut w);
+    load("host", &mut w);
+    w.host.as_mut().unwrap().payload.cpu_temp_c = temp;
+    w
+}
+
+#[test]
+fn homelab_stays_out_of_the_rotation_until_something_is_connected() {
+    let l = Layout::default();
+    let shows = |w: &WidgetSet| rotation(w, &l).contains(&Screen::Homelab);
+    let mut w = hub_alone(Some(50.0));
+    assert!(!shows(&w), "a new hub, nothing connected");
+    assert!(!shows(&hub_alone(None)), "a machine with no sensor");
+    // Either source brings it in, with no change to the layout.
+    load("cluster", &mut w);
+    assert!(shows(&w), "Prometheus connected");
+    let mut w = hub_alone(None);
+    load("homelab-gatus", &mut w);
+    assert!(shows(&w), "Gatus connected");
+}
+
+#[test]
+fn a_hub_too_hot_brings_homelab_in_with_nothing_connected() {
+    let r = rotation(&hub_alone(Some(85.0)), &Layout::default());
+    assert!(r.contains(&Screen::Homelab), "{:?}", names(&r));
+}
+
+#[test]
+fn homelab_with_nothing_connected_still_shows_what_it_was_asked_to() {
+    // The only screen switched on: it stays, with the hub's own machine.
+    let only = custom(&[("homelab", true, 14), ("now", false, 14)]);
+    assert_eq!(names(&rotation(&hub_alone(None), &only)), ["HOMELAB"]);
+    let drawn = texts(
+        &only,
+        &hub_alone(None),
+        Screen::Homelab,
+        "2026-10-22T11:05:09Z",
+    );
+    assert!(drawn.iter().any(|x| x == "Hub"), "{drawn:?}");
 }
 
 #[test]

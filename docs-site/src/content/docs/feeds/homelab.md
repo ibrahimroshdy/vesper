@@ -17,7 +17,9 @@ Two sources, both your own and both optional. The picture is from the docs' demo
 | [Gatus](#gatus) | `widgets.homelab.gatusUrl` | The service checks: the chips, the headline's count of services, what is down |
 | [Prometheus](#prometheus) | `widgets.cluster.prometheusUrl` | The machines, the pods, the firing alerts, a Proxmox host |
 
-Without either, the machines band shows the machine the hub runs on, from its own readings.
+With neither connected the screen leaves the rotation, and it comes in by itself once one of them
+answers: there is nothing to switch on. Until then only one thing brings it up: the machine the hub
+runs on going over 80 °C. A wall whose only screen is HOMELAB shows that machine.
 
 ## Gatus
 
