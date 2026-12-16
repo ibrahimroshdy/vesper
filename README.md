@@ -20,7 +20,7 @@
   <a href="Cargo.toml"><img alt="Rust 1.84" src="https://img.shields.io/badge/rust-1.84-FFD400?style=flat-square&labelColor=0B0B0C"></a>
   <a href="https://github.com/users/ibrahimroshdy/packages/container/package/vesper"><img alt="Container image: ghcr.io/ibrahimroshdy/vesper" src="https://img.shields.io/badge/image-ghcr.io%2Fibrahimroshdy%2Fvesper-FFD400?style=flat-square&labelColor=0B0B0C"></a>
   <a href="LICENSE"><img alt="Licence: AGPL-3.0-only" src="https://img.shields.io/badge/licence-AGPL--3.0--only-FFD400?style=flat-square&labelColor=0B0B0C"></a>
-  <a href="https://ibrahimroshdy.github.io/vesper/"><img alt="Documentation" src="https://img.shields.io/badge/docs-ibrahimroshdy.github.io%2Fvesper-FFD400?style=flat-square&labelColor=0B0B0C"></a>
+  <a href="https://ibrahimroshdy.com/vesper/"><img alt="Documentation" src="https://img.shields.io/badge/docs-ibrahimroshdy.com%2Fvesper-FFD400?style=flat-square&labelColor=0B0B0C"></a>
 </p>
 
 <p align="center">
@@ -141,7 +141,7 @@ from its hub within ten minutes. How to work on it: [`CONTRIBUTING.md`](CONTRIBU
 
 ## Docs
 
-[ibrahimroshdy.github.io/vesper](https://ibrahimroshdy.github.io/vesper/): trying it on a laptop,
+[ibrahimroshdy.com/vesper](https://ibrahimroshdy.com/vesper/): trying it on a laptop,
 running the hub, adding walls, every panel page, widget and template, the feeds, the API. Every hub
 also serves the docs for its own release at **`/docs`**.
 

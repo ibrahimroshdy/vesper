@@ -40,5 +40,5 @@ means the same image. Pin `vX.Y.Z` when you deploy; `latest` moves with every re
 The releases, their notes and the images are on the repository on GitHub,
 [github.com/ibrahimroshdy/vesper](https://github.com/ibrahimroshdy/vesper), and the image at
 `ghcr.io/ibrahimroshdy/vesper`. These docs are also a site,
-[ibrahimroshdy.github.io/vesper](https://ibrahimroshdy.github.io/vesper/), which names the release it
+[ibrahimroshdy.com/vesper](https://ibrahimroshdy.com/vesper/), which names the release it
 describes.
