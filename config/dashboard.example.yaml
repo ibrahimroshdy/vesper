@@ -1,0 +1,58 @@
+# Vesper's config: what the hub reads and where. Checked at start by the server's serde types
+# (crates/vesper-server/src/config.rs): the process refuses to start on any invalid key, naming
+# it. The image ships this file as /config/dashboard.yaml; mount your own over it (CONFIG_PATH).
+# Each block below says what it turns on. The docs' "Config" page has every key.
+
+# The zone the hub's own day boundaries are in.
+timezone: Europe/London
+
+zones:
+  # Your home zone: a new hub's first layout keeps its clock here.
+  home: Europe/London
+  # Other cities' clocks for the WORLD screen. A new hub's first layout copies these; empty
+  # leaves the strip empty (add cities in the panel, per layout).
+  strip: []
+
+# Weather (Open-Meteo) and prayer times (Aladhan) need no key: every layout reads them at its
+# own place. Set either to false to read nothing from that source.
+sources:
+  weather: true
+  prayer: true
+
+# One block per source. A source with no block here is not built, except the ones that need no
+# network and no config (the clock, this machine's vitals, the boards, the events list).
+widgets:
+  # Your place, for the weather's default set: a new hub's first layout starts here, and every
+  # layout without a place of its own reads the weather here.
+  weather:
+    latitude: 51.5074
+    longitude: -0.1278
+    timezone: Europe/London
+  # The homelab screen's checks. Empty shows every check; add gatusUrl to read a Gatus
+  # instance's statuses (http(s) URL of its API).
+  homelab:
+    show: []
+  host: {}
+  # Not set here, each turns on one more source when you add it:
+  #
+  # The default set's prayer times by city (a layout reads them at its own place once its daily
+  # rhythm is set to prayer; this block only names the city the default set asks for).
+  # prayer:
+  #   city: London
+  #   country: United Kingdom
+  #   timezone: Europe/London
+  #   method: 3                 # Aladhan's method id
+  #
+  # A Prometheus for the homelab screen's machines, pods and alerts (read-only queries).
+  # cluster:
+  #   prometheusUrl: http://<prometheus-host>:9090
+  #
+  # Calendars: up to eight ICS feeds, each with the name and colour the wall shows. Addresses
+  # never leave the hub; `urlEnv` reads one from an environment variable instead of this file.
+  # The panel can add calendars too, without this block (Settings, Calendars).
+  # calendars:
+  #   homeZone: Europe/London
+  #   horizonDays: 7              # 0 to 14
+  #   feeds:
+  #     - { name: Family, url: "https://<calendar-host>/<feed>.ics", colour: blue }
+  #     - { name: Work, urlEnv: WORK_CALENDAR_URL, colour: orange }

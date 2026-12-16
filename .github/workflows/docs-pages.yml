@@ -1,0 +1,75 @@
+name: docs-pages
+# The documentation as a public site on GitHub Pages, from the same source the hub embeds at
+# /docs (docs-site/, lib/base.mjs). Run by hand only, and it does nothing while the repository
+# is private: the guard below skips both jobs. Every hub keeps serving the docs for its own
+# release at /docs; this copy names the release it was built from.
+#
+# The site is GitHub's project site for this repository: https://<owner>.github.io/<repo>/.
+# Pages must be set to "GitHub Actions" as its source in the repository's settings first.
+# Run it from a release tag ("Use workflow from") to publish exactly that release's docs; from
+# main, the label is the last tag plus the commits since (git describe).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    env:
+      # The docs read no zone of their own; pinned as in ci.yml so a generated date never differs.
+      TZ: Africa/Cairo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Tags, for the release label below.
+          fetch-depth: 0
+      # Node 22, as docs-site/package.json asks and ci.yml uses.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - name: Install
+        working-directory: docs-site
+        run: npm ci --no-audit --no-fund
+      - name: Release label
+        id: version
+        run: echo "version=$(git describe --tags --match 'v[0-9]*' --always)" >> "$GITHUB_OUTPUT"
+      # The base is the repository's name, the site its owner's Pages address (lib/base.mjs).
+      # Every internal link and heading anchor is checked at that base.
+      - name: Build
+        working-directory: docs-site
+        env:
+          VESPER_DOCS_BASE: /${{ github.event.repository.name }}
+          VESPER_DOCS_SITE: https://${{ github.repository_owner }}.github.io
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: npm run build
+      - name: Test
+        working-directory: docs-site
+        env:
+          VESPER_DOCS_BASE: /${{ github.event.repository.name }}
+        run: npm test
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs-site/dist
+
+  deploy:
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

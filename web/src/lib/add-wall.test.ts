@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { addWall } from "./add-wall";
+
+const origin = "https://vesper.example.com";
+
+describe("Add a wall", () => {
+  it("gives the install command and the browser wall's whole link when the hub knows its wall address", () => {
+    expect(addWall(origin, "http://192.168.1.20:7900")).toEqual({
+      kind: "ready",
+      install: "curl -fsSL http://192.168.1.20:7900/install | sudo sh",
+      display: "http://192.168.1.20:7900/display",
+    });
+  });
+
+  it("says how to set the wall address instead of a command that cannot work", () => {
+    const a = addWall(origin, null);
+    expect(a.kind).toBe("no-address");
+    // A browser wall needs no wall address: it talks to the hub it was opened from.
+    expect(a.display).toBe("https://vesper.example.com/display");
+    expect("install" in a).toBe(false);
+  });
+
+  it("an older hub that does not say: the command, as before", () => {
+    expect(addWall(origin, undefined)).toEqual({
+      kind: "ready",
+      install: "curl -fsSL https://vesper.example.com/install | sudo sh",
+      display: "https://vesper.example.com/display",
+    });
+  });
+
+  it("drops a trailing slash", () => {
+    expect(addWall("https://vesper.example.com/", "http://10.0.0.2:30790/").display).toBe("http://10.0.0.2:30790/display");
+  });
+});

@@ -1,0 +1,51 @@
+# An example config for your own hub: where the data comes from, and the place a fresh hub's
+# first layout starts at. Mounted at /config/dashboard.yaml (compose.yaml, kubernetes/). The hub
+# checks it at start and refuses to run on a bad key, naming it. Every key is on the docs'
+# Config file page (the hub's /docs/hub/config/).
+#
+# deploy/kubernetes/dashboard.yaml is the same file, for Kustomize; keep the two equal (a docs test
+# checks it).
+
+timezone: Europe/London
+
+zones:
+  # The home clock and the sky; the nightly backup runs at 03:15 here.
+  home: Europe/London
+  # The cities on WORLD for a fresh layout. Later, the panel changes them per layout.
+  strip: [America/New_York, Asia/Tokyo]
+
+# Weather (Open-Meteo) and prayer times (Aladhan) need no key and are on by default: every layout
+# reads them at its own place. Set either to false to read nothing from that source.
+sources:
+  weather: true
+  prayer: true
+
+widgets:
+  # The default place: a fresh hub's first layout starts here, and a layout without a place of
+  # its own reads the weather here.
+  weather: { latitude: 51.5085, longitude: -0.1257, timezone: Europe/London }
+  # The city the default prayer times are for. method 3: the Muslim World League.
+  prayer: { city: London, country: United Kingdom, timezone: Europe/London, method: 3 }
+
+  # Your own services, when you have them. Uncomment and point at yours.
+  # homelab:
+  #   gatusUrl: http://gatus.example.lan:8080
+  # cluster:
+  #   prometheusUrl: http://prometheus.example.lan:9090
+  # Calendar feeds (ICS), each with the name and colour the wall shows. The panel can add
+  # calendars too, without this block (Settings, Calendars). An address here can come
+  # from an environment variable instead, so a private one stays out of this file.
+  # calendars:
+  #   homeZone: Europe/London
+  #   horizonDays: 7
+  #   feeds:
+  #     - { name: Family, url: https://calendar.example.com/family.ics, colour: blue }
+  #     - { name: School, urlEnv: SCHOOL_CALENDAR_URL, colour: green }
+  # Photos for the Photo widget, from Immich albums, a folder mounted read-only, or both. The
+  # Immich key comes from the environment variable named here, never from this file.
+  # photos:
+  #   immich:
+  #     url: https://immich.example.com
+  #     apiKeyEnv: IMMICH_API_KEY
+  #     albums: [00000000-0000-4000-8000-000000000001]
+  #   folder: /photos

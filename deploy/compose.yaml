@@ -1,0 +1,52 @@
+# Vesper's hub with Docker Compose: one container, two volumes, one config file.
+#
+#   cp .env.example .env        # then fill in the version, the wall address and the hash
+#   docker compose up -d
+#
+# The image runs as uid 1000 and keeps everything in /data (the SQLite database) and /backups (the
+# nightly copies); the named volumes below take that ownership from the image. The panel and the
+# docs are at http://<this machine>:7900/; walls reach the hub at the same address, plain HTTP.
+# Behind a TLS proxy, set VESPER_COOKIE_SECURE and VESPER_TRUSTED_PROXIES (the docs' Behind a
+# reverse proxy page). The image has no shell, so there is no healthcheck inside it: probe
+# /api/v1/health from outside.
+name: vesper
+
+services:
+  vesper:
+    # Pin a release, vX.Y.Z.
+    image: ghcr.io/ibrahimroshdy/vesper:${VESPER_VERSION:?set VESPER_VERSION in .env, a release such as v1.2.3}
+    restart: unless-stopped
+    ports:
+      - "7900:8080"
+    environment:
+      # How walls reach the hub: this machine's LAN address and the port above.
+      VESPER_WALL_URL: ${VESPER_WALL_URL:?set VESPER_WALL_URL in .env, such as http://192.168.1.10:7900}
+      # From `docker run --rm -it ghcr.io/ibrahimroshdy/vesper:<version> hash-password`. Empty:
+      # sign-in answers 503 and walls still work.
+      VESPER_PASSWORD_HASH: ${VESPER_PASSWORD_HASH:-}
+      # The token that may send messages to the walls, from `openssl rand -hex 32`. Empty: only
+      # the panel sends them (the docs' Messages page).
+      VESPER_MESSAGE_TOKEN: ${VESPER_MESSAGE_TOKEN:-}
+      # VESPER_COOKIE_SECURE: "1"
+      # VESPER_TRUSTED_PROXIES: 172.16.0.0/12
+      # Photos from Immich: the API key the config's apiKeyEnv names (the docs' Photos page).
+      # IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+    volumes:
+      - vesper-data:/data
+      - vesper-backups:/backups
+      - ./dashboard.yaml:/config/dashboard.yaml:ro
+      # Photos from a folder, read-only: the config's widgets.photos.folder.
+      # - ./photos:/photos:ro
+    # The hub writes only to /data and /backups.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Measured: about 6 MiB idle, under 50 MiB after drawing pictures (the docs' Requirements).
+    mem_limit: 192m
+
+volumes:
+  vesper-data:
+  vesper-backups:

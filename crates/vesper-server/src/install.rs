@@ -1,0 +1,355 @@
+//! What a new wall downloads from the hub: the installer and the wall binary.
+//!
+//! * `GET /install`: `pi/install.sh` with the hub's wall address (`VESPER_WALL_URL`) filled in.
+//!   When that is not set, a script without an address cannot work, so it is a three-line script
+//!   that says what to set and exits 1 ([`NO_WALL_URL`]): `curl -fsSL` hides the body of an error
+//!   status, and the user would see only "curl: (22)".
+//! * `GET /kiosk/vesper?arch=aarch64|x86_64`: the static wall binary for that architecture,
+//!   from `$VESPER_KIOSK_DIR/<arch>/vesper` (default `/opt/vesper/kiosk`), streamed. Without
+//!   `arch`, this very executable, as before (the current Pi follows the pod's version).
+//! * `GET /kiosk/vesper.sha256?arch=`: `<hex>  vesper\n`, computed once per file version.
+//!
+//! These routes are always on: they do not depend on `DATA_DIR`.
+
+use crate::routes::AppState;
+use axum::body::{Body, Bytes};
+use axum::extract::{Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::Router;
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::SystemTime;
+use tokio::io::AsyncReadExt;
+
+/// The installer, as built into this binary.
+pub const SCRIPT: &str = include_str!("../../../pi/install.sh");
+/// Replaced in the script by the hub's wall address.
+pub const MARKER: &str = "@@VESPER_WALL_URL@@";
+/// `/install` on a hub that does not know its wall address: say why, on stderr, and fail.
+pub const NO_WALL_URL: &str = "#!/bin/sh
+echo 'vesper: this hub does not know the address walls reach it at.' >&2
+echo 'Set VESPER_WALL_URL on the hub (http://<lan-address>:<port>), restart it, then run this again.' >&2
+exit 1
+";
+pub const DEFAULT_KIOSK_DIR: &str = "/opt/vesper/kiosk";
+/// The architectures a wall binary is built for.
+pub const ARCHES: [&str; 2] = ["aarch64", "x86_64"];
+
+pub struct Install {
+    /// `VESPER_WALL_URL`: how walls reach the hub (`http://192.168.1.21:30790`).
+    pub wall_url: Option<String>,
+    pub kiosk_dir: PathBuf,
+    /// sha256 by file, with the (mtime, length) it was computed for.
+    sums: Mutex<HashMap<PathBuf, (SystemTime, u64, String)>>,
+}
+
+impl Install {
+    pub fn new(wall_url: Option<String>, kiosk_dir: PathBuf) -> Self {
+        Self {
+            wall_url: wall_url
+                .map(|u| u.trim().trim_end_matches('/').to_owned())
+                .filter(|u| !u.is_empty()),
+            kiosk_dir,
+            sums: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn from_env() -> Self {
+        Self::new(
+            std::env::var("VESPER_WALL_URL").ok(),
+            std::env::var_os("VESPER_KIOSK_DIR")
+                .filter(|d| !d.is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(DEFAULT_KIOSK_DIR)),
+        )
+    }
+
+    /// The binary for `arch`: this executable when `None`.
+    fn binary(&self, arch: Option<&str>) -> Result<PathBuf, Response> {
+        match arch {
+            None => std::env::current_exe()
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()),
+            Some(a) if ARCHES.contains(&a) => {
+                let p = self.kiosk_dir.join(a).join("vesper");
+                if p.is_file() {
+                    Ok(p)
+                } else {
+                    Err(not_found(format!(
+                        "no wall binary for {a} on this hub (looked for {})",
+                        p.display()
+                    )))
+                }
+            }
+            Some(a) => Err(not_found(format!(
+                "no wall binary for {a:?}; this hub has aarch64 and x86_64"
+            ))),
+        }
+    }
+
+    /// The file's sha256, cached until its mtime or length changes.
+    fn sha256(&self, path: &Path) -> std::io::Result<String> {
+        let meta = std::fs::metadata(path)?;
+        let key = (meta.modified()?, meta.len());
+        if let Some((m, l, h)) = self.sums.lock().unwrap().get(path) {
+            if (*m, *l) == key {
+                return Ok(h.clone());
+            }
+        }
+        let mut f = std::fs::File::open(path)?;
+        let mut hasher = Sha256::new();
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let n = f.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+        let h = crate::keys::hex(&hasher.finalize());
+        self.sums
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), (key.0, key.1, h.clone()));
+        Ok(h)
+    }
+}
+
+fn not_found(msg: String) -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        msg + "\n",
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct ArchQuery {
+    arch: Option<String>,
+}
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/install", get(install))
+        .route("/kiosk/vesper", get(binary))
+        .route("/kiosk/vesper.sha256", get(checksum))
+}
+
+async fn install(State(s): State<AppState>) -> Response {
+    let script = match &s.install.wall_url {
+        None => NO_WALL_URL.to_owned(),
+        Some(url) => SCRIPT.replace(MARKER, url),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        script,
+    )
+        .into_response()
+}
+
+async fn binary(State(s): State<AppState>, Query(q): Query<ArchQuery>) -> Response {
+    let path = match s.install.binary(q.arch.as_deref()) {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let file = match tokio::fs::File::open(&path).await {
+        Ok(f) => f,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    };
+    let len = file.metadata().await.map(|m| m.len()).ok();
+    // 64 KiB at a time: a ten-megabyte binary never sits in memory whole.
+    let stream = futures_util::stream::unfold(Some(file), |f| async move {
+        let mut f = f?;
+        let mut buf = vec![0u8; 64 * 1024];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<_, std::io::Error>(Bytes::from(buf)), Some(f)))
+            }
+            Err(e) => Some((Err(e), None)),
+        }
+    });
+    let mut res = (
+        [(header::CONTENT_TYPE, "application/octet-stream")],
+        Body::from_stream(stream),
+    )
+        .into_response();
+    if let Some(n) = len {
+        res.headers_mut().insert(header::CONTENT_LENGTH, n.into());
+    }
+    res
+}
+
+async fn checksum(State(s): State<AppState>, Query(q): Query<ArchQuery>) -> Response {
+    let path = match s.install.binary(q.arch.as_deref()) {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let inst = s.install.clone();
+    match tokio::task::spawn_blocking(move || inst.sha256(&path)).await {
+        Ok(Ok(h)) => (
+            [
+                (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            format!("{h}  vesper\n"),
+        )
+            .into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cache::Registry;
+    use axum::http::Request;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    fn kiosk_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("vesper-kiosk-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("aarch64")).unwrap();
+        d
+    }
+
+    fn state(url: Option<&str>, dir: PathBuf) -> AppState {
+        AppState::new(crate::hub_routes::tests::cfg(), Registry::new(vec![]))
+            .with_install(Install::new(url.map(String::from), dir))
+    }
+
+    async fn get(s: &AppState, uri: &str) -> (StatusCode, HeaderMapLite, Vec<u8>) {
+        let res = crate::router(s.clone())
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let st = res.status();
+        let h = HeaderMapLite(
+            res.headers()
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_owned()))
+                .collect(),
+        );
+        (
+            st,
+            h,
+            res.into_body().collect().await.unwrap().to_bytes().to_vec(),
+        )
+    }
+
+    struct HeaderMapLite(Vec<(String, String)>);
+    impl HeaderMapLite {
+        fn get(&self, k: &str) -> Option<&str> {
+            self.0.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str())
+        }
+    }
+
+    #[tokio::test]
+    async fn install_fills_in_the_hub_address_and_refuses_without_one() {
+        let s = state(Some("http://192.168.1.21:30790/"), kiosk_dir("install"));
+        let (st, h, body) = get(&s, "/install").await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(h
+            .get("content-type")
+            .unwrap()
+            .starts_with("text/x-shellscript"));
+        let text = String::from_utf8(body).unwrap();
+        assert!(text.contains("http://192.168.1.21:30790"), "{text}");
+        assert!(!text.contains(MARKER));
+        assert!(SCRIPT.contains(MARKER), "the script carries the marker");
+    }
+
+    /// `curl -fsSL HUB/install | sudo sh` hides a 503's body, so the user saw only
+    /// "curl: (22)". Without a wall address the hub answers 200 with a script that says why and
+    /// fails, so the pipe prints the reason and stops.
+    #[tokio::test]
+    async fn without_a_wall_address_install_is_a_script_that_says_why_and_fails() {
+        let s = state(None, kiosk_dir("install-none"));
+        let (st, h, body) = get(&s, "/install").await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(h
+            .get("content-type")
+            .unwrap()
+            .starts_with("text/x-shellscript"));
+        let path =
+            std::env::temp_dir().join(format!("vesper-install-none-{}.sh", std::process::id()));
+        std::fs::write(&path, &body).unwrap();
+        let out = std::process::Command::new("sh")
+            .arg(&path)
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(out.status.code(), Some(1), "it fails");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(said.contains("VESPER_WALL_URL"), "{said}");
+        assert!(out.stdout.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_binary_and_its_checksum_by_architecture() {
+        let d = kiosk_dir("arch");
+        let bin: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(d.join("aarch64/vesper"), &bin).unwrap();
+        let s = state(None, d.clone());
+        let (st, h, body) = get(&s, "/kiosk/vesper?arch=aarch64").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(h.get("content-length"), Some("200000"));
+        assert_eq!(body, bin);
+        let (st, _, sum) = get(&s, "/kiosk/vesper.sha256?arch=aarch64").await;
+        assert_eq!(st, StatusCode::OK);
+        let want = crate::keys::hex(&Sha256::digest(&bin));
+        assert_eq!(String::from_utf8(sum).unwrap(), format!("{want}  vesper\n"));
+        // A new binary in place: a new checksum (the cache follows the file).
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(d.join("aarch64/vesper"), b"newer").unwrap();
+        let (_, _, sum) = get(&s, "/kiosk/vesper.sha256?arch=aarch64").await;
+        let want = crate::keys::hex(&Sha256::digest(b"newer"));
+        assert_eq!(String::from_utf8(sum).unwrap(), format!("{want}  vesper\n"));
+        // Missing or unknown: 404 naming the arch.
+        let (st, _, body) = get(&s, "/kiosk/vesper?arch=x86_64").await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+        assert!(String::from_utf8(body).unwrap().contains("x86_64"));
+        let (st, _, body) = get(&s, "/kiosk/vesper.sha256?arch=riscv64").await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+        assert!(String::from_utf8(body).unwrap().contains("riscv64"));
+        let (st, _, _) = get(&s, "/kiosk/vesper?arch=../../etc").await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn without_arch_it_is_this_executable_as_before() {
+        let s = state(None, kiosk_dir("legacy"));
+        let res = crate::router(s.clone())
+            .oneshot(
+                Request::builder()
+                    .uri("/kiosk/vesper")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let exe = std::env::current_exe().unwrap();
+        let len = std::fs::metadata(&exe).unwrap().len();
+        assert_eq!(
+            res.headers()[header::CONTENT_LENGTH],
+            len.to_string().as_str()
+        );
+        let (st, _, sum) = get(&s, "/kiosk/vesper.sha256").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(sum.len(), 64 + "  vesper\n".len());
+    }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "cluster",
+  "ok": true,
+  "updatedAt": "2026-10-22T01:03:38.105Z",
+  "source": "Prometheus",
+  "stale": false,
+  "payload": {
+    "alerts": [
+      {
+        "name": "KubeMemoryOvercommit",
+        "severity": "warning"
+      },
+      {
+        "name": "TargetDown",
+        "severity": "warning"
+      }
+    ],
+    "nodes": [
+      {
+        "cpuPct": 29.3,
+        "diskPct": 23.3,
+        "load1": 1.67,
+        "memPct": 80.4,
+        "name": "k3s-node-01",
+        "tempC": null,
+        "uptimeS": 117099.0
+      },
+      {
+        "cpuPct": 55.9,
+        "diskPct": 25.0,
+        "load1": 5.77,
+        "memPct": 57.9,
+        "name": "k3s-node-02",
+        "tempC": 70.9,
+        "uptimeS": 115411.0
+      }
+    ],
+    "podsRunning": 55,
+    "podsTotal": 55,
+    "podsUnhealthy": 0,
+    "proxmox": {
+      "cpuPct": 20.3,
+      "diskPct": 10.0,
+      "guestsRunning": 1,
+      "guestsTotal": 1,
+      "memPct": 80.5,
+      "name": "pve",
+      "uptimeS": 117090.0
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "rotation": [
+    {
+      "screen": "now",
+      "enabled": true,
+      "dwell": 20,
+      "colour": null
+    },
+    {
+      "screen": "homelab",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "world",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "sky",
+      "enabled": true,
+      "dwell": 14,
+      "colour": "pink"
+    },
+    {
+      "screen": "weather",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "money",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "markets",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "ahead",
+      "enabled": false,
+      "dwell": 14,
+      "colour": null
+    }
+  ],
+  "theme": "auto",
+  "formats": {
+    "date": "month-day-year",
+    "clock": "12h",
+    "temperature": "c"
+  },
+  "zones": {
+    "home": "Africa/Cairo",
+    "strip": [
+      "Europe/London",
+      "Asia/Tokyo"
+    ]
+  },
+  "markets": [
+    "^GSPC",
+    "AAPL"
+  ],
+  "money": [
+    "^CASE30",
+    "EGP=X",
+    "GC=F",
+    "SI=F",
+    "BZ=F",
+    "CL=F"
+  ]
+}

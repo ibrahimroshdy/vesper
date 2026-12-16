@@ -1,0 +1,44 @@
+# The Contributor License Agreement. CLA.md is Kept's, adapted from the Apache individual CLA
+# V2.2. A contributor signs once by commenting on their first pull request; commits need no
+# sign-off. Vesper is AGPL-3.0-only; the CLA also lets the maintainer offer it under other terms.
+#
+# Inert while the repository is private: the job runs only when it is public.
+#
+# StepSecurity's fork of CLA Assistant Lite (the upstream action is archived), pinned by commit
+# SHA, the same pin as Kept's. It runs under pull_request_target, so it must NEVER check out or
+# run the pull request's code: there is no checkout step here, and none may be added. Triggers
+# and permissions are the action's own README's. Signatures are committed to the unprotected
+# branch `cla-signatures`, which exists apart from main and is never merged into it.
+name: cla
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  cla:
+    if: >-
+      github.event.repository.private == false &&
+      (github.event_name == 'pull_request_target' ||
+       github.event.comment.body == 'recheck' ||
+       github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: step-security/contributor-assistant-github-action@b9bd60bf1b766fa48dae03427059187137236239 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: signatures/version1/cla.json
+          path-to-document: ${{ github.server_url }}/${{ github.repository }}/blob/main/CLA.md
+          branch: cla-signatures
+          # The maintainer holds the copyright already.
+          allowlist: ibrahimroshdy

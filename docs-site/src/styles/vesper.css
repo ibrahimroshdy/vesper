@@ -1,0 +1,715 @@
+/*
+ * Vesper's look on Starlight: flat signage, as the wall (v4) and the panel (D1 to D4).
+ *
+ * The colours are the panel's own tokens (tokens.gen.css, copied from web/src/tokens.css, which
+ * is generated from vesper-core's palette.rs): RGB triplets, used as rgb(var(--paper)). Starlight
+ * writes data-theme="light" or "dark" on <html> before the first paint; the light theme is the
+ * wall's day palette, the dark theme its night palette. Every text pair used here is one the
+ * panel's contrast test already holds to 4.5:1 in both palettes (ink on paper, ink on yellow,
+ * white on black, ink on sky).
+ *
+ * Flat: no rounded corners, shadows, gradients, glass or blur, anywhere. A black header, as the
+ * wall's top bar, and a black sidebar with the current page as a yellow block, as the panel's.
+ * Inter from the repo's own variable font file, tabular digits for figures.
+ *
+ * The focus ring is 3px of --vd-focus: ink on the paper and the poster fields, the accent on black
+ * and blue (the header, the sidebar, code, table heads, the landing's poster field). Each clears
+ * 4.5:1 against what it is drawn on, by day and by night (the palette page has the figures); no
+ * single colour clears 3:1 on both the day paper and the black.
+ */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../web/src/assets/Inter-latin.woff2") format("woff2");
+}
+
+:root,
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  --sl-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-system: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --sl-color-white: rgb(var(--ink));
+  --sl-color-gray-1: rgb(var(--ink));
+  --sl-color-gray-2: rgb(var(--mute));
+  --sl-color-gray-3: rgb(var(--mute));
+  --sl-color-gray-4: color-mix(in srgb, rgb(var(--mute)) 60%, rgb(var(--paper)));
+  --sl-color-gray-5: color-mix(in srgb, rgb(var(--ink)) 28%, rgb(var(--paper)));
+  --sl-color-gray-6: color-mix(in srgb, rgb(var(--ink)) 8%, rgb(var(--paper)));
+  --sl-color-gray-7: color-mix(in srgb, rgb(var(--ink)) 4%, rgb(var(--paper)));
+  --sl-color-black: rgb(var(--paper));
+
+  --sl-color-accent-low: rgb(var(--yellow));
+  --sl-color-accent: rgb(var(--ink));
+  --sl-color-accent-high: rgb(var(--ink));
+  --sl-color-text: rgb(var(--ink));
+  --sl-color-text-accent: rgb(var(--ink));
+  --sl-color-text-invert: rgb(var(--ink));
+  --sl-color-bg: rgb(var(--paper));
+  --sl-color-bg-nav: rgb(var(--black));
+  --sl-color-bg-sidebar: rgb(var(--black));
+  --sl-color-bg-inline-code: color-mix(in srgb, rgb(var(--ink)) 8%, rgb(var(--paper)));
+  --sl-color-bg-accent: rgb(var(--yellow));
+  --sl-color-hairline-light: color-mix(in srgb, rgb(var(--ink)) 18%, rgb(var(--paper)));
+  --sl-color-hairline: color-mix(in srgb, rgb(var(--ink)) 28%, rgb(var(--paper)));
+  --sl-color-hairline-shade: rgb(var(--black));
+  --sl-color-backdrop-overlay: color-mix(in srgb, rgb(var(--black)) 70%, transparent);
+
+  /* Nothing under 13 px (Starlight's smallest is 12). */
+  --sl-text-2xs: 0.8125rem;
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1.0625rem;
+  --sl-line-height: 1.6;
+  --sl-line-height-headings: 1.2;
+  --sl-nav-height: 3.75rem;
+
+  /* The asides: one flat field each, ink text (D2's act colour for tips). */
+  --sl-color-orange-low: rgb(var(--amber));
+  --sl-color-orange: rgb(var(--ink));
+  --sl-color-orange-high: rgb(var(--ink));
+  --sl-color-green-low: rgb(var(--green));
+  --sl-color-green: rgb(var(--ink));
+  --sl-color-green-high: rgb(var(--ink));
+  --sl-color-blue-low: rgb(var(--sky));
+  --sl-color-blue: rgb(var(--ink));
+  --sl-color-blue-high: rgb(var(--ink));
+  --sl-color-purple-low: rgb(var(--pink));
+  --sl-color-purple: rgb(var(--ink));
+  --sl-color-purple-high: rgb(var(--ink));
+  --sl-color-red-low: rgb(var(--pink));
+  --sl-color-red: rgb(var(--ink));
+  --sl-color-red-high: rgb(var(--ink));
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Flat signage: square corners and no shadows, on everything Starlight and Pagefind draw. */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+html,
+body {
+  background: rgb(var(--paper));
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--vd-focus, rgb(var(--ink)));
+  outline-offset: 2px;
+}
+header.header,
+.sidebar-pane,
+.expressive-code,
+.vd-runs,
+.vd-band-world {
+  --vd-focus: rgb(var(--accent));
+}
+.vd-band-money {
+  --vd-focus: rgb(var(--black));
+}
+
+::selection {
+  background: rgb(var(--yellow));
+  color: rgb(var(--ink));
+}
+
+/* ---------------------------------------------------------------- the black header */
+
+header.header {
+  background: rgb(var(--black));
+  border-bottom: 0;
+  color: rgb(var(--white));
+}
+header.header :is(a, button, svg, label, select) {
+  color: rgb(var(--white));
+}
+header.header site-search button[data-open-modal] {
+  background: transparent;
+  border: 1px solid rgb(var(--white));
+  color: rgb(var(--white));
+}
+header.header site-search button[data-open-modal]:hover {
+  background: rgb(var(--yellow));
+  color: rgb(var(--ink));
+  border-color: rgb(var(--yellow));
+}
+header.header site-search button[data-open-modal]:hover * {
+  color: rgb(var(--ink));
+}
+header.header site-search kbd {
+  background: transparent;
+  color: rgb(var(--white));
+}
+header.header starlight-theme-select select {
+  background: rgb(var(--black));
+}
+/* Room for "Like this device" (src/content/i18n/en.json), never cut short (D11). */
+starlight-theme-select label {
+  --sl-select-width: 9.5rem !important;
+}
+starlight-theme-select select {
+  text-overflow: clip;
+}
+header.header starlight-theme-select select option {
+  color: rgb(var(--ink));
+  background: rgb(var(--paper));
+}
+starlight-menu-button button {
+  background: rgb(var(--yellow));
+  color: rgb(var(--ink));
+}
+starlight-menu-button button svg {
+  color: rgb(var(--ink));
+}
+
+/* ---------------------------------------------------------------- sidebar */
+
+/* Black, as the panel's desktop sidebar: white names, the group labels in the accent's caps, the
+   current page a yellow block with ink text (D2). On a phone it is the menu, black the same. */
+.sidebar-pane {
+  background: rgb(var(--black));
+  border-inline-end: 0;
+  color: rgb(var(--white));
+}
+.sidebar-content {
+  --sl-color-hairline-light: color-mix(in srgb, rgb(var(--white)) 22%, rgb(var(--black)));
+}
+.sidebar-content .top-level > li > details > summary .large,
+.sidebar-content .top-level > li > a {
+  font-weight: 700;
+}
+.sidebar-content .top-level > li > details > summary .large {
+  font-size: 0.8125rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(var(--accent));
+}
+.sidebar-content summary,
+.sidebar-content summary svg,
+.sidebar-content .caret {
+  color: rgb(var(--white));
+}
+.sidebar-content details details summary .large {
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 700;
+  color: rgb(var(--white));
+}
+.sidebar-content a {
+  color: rgb(var(--white));
+  font-weight: 600;
+}
+.sidebar-content ul ul {
+  border-inline-start-color: color-mix(in srgb, rgb(var(--white)) 22%, rgb(var(--black)));
+}
+.sidebar-content a:hover,
+.sidebar-content a:focus-visible {
+  background: color-mix(in srgb, rgb(var(--white)) 14%, rgb(var(--black)));
+  color: rgb(var(--white));
+}
+/* The current page: the act colour, a yellow block with ink text (D2), by night too, as the
+   panel's sidebar (night ink on night yellow is 5.0:1). */
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background: rgb(var(--yellow));
+  color: rgb(var(--ink));
+  font-weight: 800;
+}
+/* The phone menu's footer (the theme picker) sits on the same black. */
+.sidebar-pane .mobile-preferences {
+  border-top-color: color-mix(in srgb, rgb(var(--white)) 22%, rgb(var(--black)));
+}
+.sidebar-pane :is(starlight-theme-select, starlight-lang-select) :is(label, select, svg) {
+  color: rgb(var(--white));
+}
+.sidebar-pane starlight-theme-select select option {
+  color: rgb(var(--ink));
+  background: rgb(var(--paper));
+}
+/* Nothing is cut short (D11): names wrap. */
+.sidebar-content a span,
+.site-title span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* ---------------------------------------------------------------- page */
+
+.content-panel h1#_top {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.sl-markdown-content :is(h2, h3, h4):not(:where(.not-content *)) {
+  font-weight: 750;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-block-start: 2.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 3px solid rgb(var(--ink));
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: rgb(var(--ink));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: rgb(var(--blue));
+}
+:root[data-theme="dark"] .sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-color: rgb(var(--accent));
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  background: rgb(var(--yellow));
+  text-decoration-color: currentColor;
+}
+.sl-markdown-content strong:not(:where(.not-content *)) {
+  font-weight: 700;
+}
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+  font-size: 0.875em;
+  padding: 0.05em 0.3em;
+  overflow-wrap: anywhere;
+}
+
+/* Tables: hard lines, a black head row, like the wall's bars. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  border-collapse: collapse;
+  border: 1px solid var(--sl-color-hairline);
+  font-size: 0.9375em;
+  line-height: 1.45;
+  display: table;
+  width: 100%;
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  border: 1px solid var(--sl-color-hairline);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+}
+.sl-markdown-content th:not(:where(.not-content *)) {
+  background: rgb(var(--black));
+  color: rgb(var(--white));
+  font-weight: 700;
+  text-align: start;
+}
+.sl-markdown-content th:empty {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sl-markdown-content thead:has(th:empty:only-of-type, th:empty + th:empty) {
+  display: none;
+}
+@media (max-width: 50rem) {
+  /* A wide table scrolls inside itself on a phone; the page never does. */
+  .sl-markdown-content table:not(:where(.not-content *)) {
+    display: block;
+    overflow-x: auto;
+    width: max-content;
+    max-width: 100%;
+  }
+  .sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+    min-width: 7rem;
+  }
+}
+
+/* A role or a key in a table's first column stays on one line. */
+.sl-markdown-content td:first-child > code:only-child {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* Pictures: a hard 1px edge, full width, never scaled up past their pixels. */
+.sl-markdown-content img {
+  border: 1px solid rgb(var(--ink));
+  height: auto;
+}
+.sl-markdown-content .vd-phone img,
+.sl-markdown-content img.vd-phone {
+  max-width: 320px;
+}
+.vd-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.vd-pair img {
+  width: 100%;
+}
+.vd-pair > p,
+.vd-two > p {
+  margin: 0;
+}
+/* Day and night side by side. */
+.vd-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.vd-two img {
+  width: 100%;
+}
+@media (max-width: 40rem) {
+  .vd-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vd-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Steps: a numbered black block per step. */
+.sl-markdown-content ol.vd-steps,
+.vd-steps ol {
+  counter-reset: vd;
+  list-style: none;
+  padding-inline-start: 0;
+}
+.vd-steps ol > li {
+  counter-increment: vd;
+  position: relative;
+  padding-inline-start: 3rem;
+  margin-block: 1.25rem;
+}
+.vd-steps ol > li::before {
+  content: counter(vd);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  background: rgb(var(--black));
+  color: rgb(var(--white));
+  font-weight: 800;
+}
+
+/* Asides: a flat field, ink text, no icon colour of its own. */
+.starlight-aside {
+  border: 0;
+  border-inline-start: 6px solid rgb(var(--ink));
+  color: rgb(var(--ink));
+}
+.starlight-aside--note {
+  background: rgb(var(--sky));
+}
+.starlight-aside--tip {
+  background: rgb(var(--yellow));
+}
+.starlight-aside--caution {
+  background: rgb(var(--amber));
+}
+.starlight-aside--danger {
+  background: rgb(var(--pink));
+}
+.starlight-aside :is(.starlight-aside__title, .starlight-aside__icon, a, code, strong) {
+  color: rgb(var(--ink));
+}
+
+/* Template pictures (scripts/generate.mjs): regions on the design canvas. */
+svg.vd-template {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 1rem;
+}
+svg.vd-template .canvas {
+  fill: rgb(var(--paper));
+  stroke: rgb(var(--ink));
+  stroke-width: 4;
+}
+svg.vd-template .region {
+  fill: rgb(var(--yellow));
+  stroke: rgb(var(--ink));
+  stroke-width: 4;
+}
+svg.vd-template text {
+  fill: rgb(var(--ink));
+  font-family: Inter, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+svg.vd-template .rid {
+  font-size: 44px;
+  font-weight: 800;
+}
+svg.vd-template .rid.small {
+  font-size: 30px;
+}
+svg.vd-template .rsize {
+  font-size: 30px;
+  font-weight: 600;
+}
+
+/* The diagram on How it works: flat boxes and arrows in the tokens. */
+svg.vd-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 1.25rem;
+  font-family: Inter, sans-serif;
+}
+svg.vd-diagram .box {
+  fill: rgb(var(--paper));
+  stroke: rgb(var(--ink));
+  stroke-width: 3;
+}
+svg.vd-diagram .hub {
+  fill: rgb(var(--yellow));
+}
+svg.vd-diagram .bar {
+  fill: rgb(var(--black));
+}
+svg.vd-diagram .ext {
+  fill: rgb(var(--sky));
+}
+svg.vd-diagram text {
+  fill: rgb(var(--ink));
+  font-size: 24px;
+}
+svg.vd-diagram text.on-bar {
+  fill: rgb(var(--white));
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+svg.vd-diagram .line {
+  stroke: rgb(var(--ink));
+  stroke-width: 3;
+  fill: none;
+}
+svg.vd-diagram .arrow {
+  fill: rgb(var(--ink));
+}
+
+/* Prev and next links: flat blocks. */
+.pagination-links a {
+  border: 2px solid rgb(var(--ink));
+  color: rgb(var(--ink));
+}
+.pagination-links a:hover {
+  background: rgb(var(--yellow));
+}
+
+/* Search results: the act colour for the current one. */
+.pagefind-ui__result-link {
+  color: rgb(var(--ink)) !important;
+}
+mark {
+  background: rgb(var(--yellow));
+  color: rgb(var(--ink));
+}
+
+/* Palette swatches (design/palette.md). */
+.vd-swatch {
+  display: inline-block;
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.3em;
+  border: 1px solid rgb(var(--ink));
+  margin-inline-end: 0.35em;
+}
+
+/* The diagram scrolls inside its own box on a narrow screen, never the page. */
+.vd-diagram-wrap {
+  overflow-x: auto;
+}
+.vd-diagram-wrap svg.vd-diagram {
+  min-width: 640px;
+}
+
+/* ---------------------------------------------------------------- the landing page */
+
+/* The splash page runs edge to edge: the poster field (src/components/Hero.astro), a band per
+   screen in its own colour, the Runs on strip. Each part keeps its words to the page's width. */
+[data-has-hero] .content-panel {
+  padding: 0;
+}
+[data-has-hero] .content-panel > .sl-container {
+  max-width: none;
+}
+[data-has-hero] .content-panel > .sl-container > * + * {
+  margin-top: 0;
+}
+[data-has-hero] .sl-markdown-content > :not(.vd-land) {
+  box-sizing: border-box;
+  max-width: min(67.5rem, 100%);
+  margin-inline: auto;
+  padding-inline: var(--sl-content-pad-x);
+}
+[data-has-hero] .sl-markdown-content > table:not(.vd-land) {
+  max-width: min(calc(67.5rem - 2 * var(--sl-content-pad-x)), calc(100% - 2 * var(--sl-content-pad-x)));
+  padding-inline: 0;
+}
+[data-has-hero] .sl-markdown-content > :not(.vd-land) + :not(.vd-land) {
+  margin-top: 1.25rem;
+}
+[data-has-hero] .sl-markdown-content > .sl-heading-wrapper.level-h2 {
+  margin-top: 3rem;
+  max-width: min(calc(67.5rem - 2 * var(--sl-content-pad-x)), calc(100% - 2 * var(--sl-content-pad-x)));
+  padding-inline: 0;
+}
+[data-has-hero] .sl-markdown-content > .vd-land + * {
+  margin-top: 2.5rem;
+}
+[data-has-hero] .sl-markdown-content > :last-child {
+  margin-bottom: 3rem;
+}
+[data-has-hero] footer {
+  max-width: 67.5rem;
+  margin-inline: auto;
+  padding: 0 var(--sl-content-pad-x) 2rem;
+}
+
+.vd-land {
+  margin: 0;
+}
+.vd-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: clamp(1.25rem, 4vw, 3rem);
+  align-items: center;
+  padding: clamp(1.75rem, 5vw, 3.5rem) max(var(--sl-content-pad-x), calc((100% - 67.5rem) / 2 + var(--sl-content-pad-x)));
+  color: rgb(var(--ink));
+}
+.vd-band > * {
+  margin: 0 !important;
+}
+.vd-band .sl-heading-wrapper.level-h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+.sl-markdown-content .vd-band h2 {
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
+  overflow-wrap: normal;
+  word-break: normal;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  color: inherit;
+}
+.vd-band .sl-anchor-link {
+  display: none;
+}
+.vd-band p {
+  margin: 0.9rem 0 0 !important;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  font-weight: 600;
+  color: inherit;
+}
+.sl-markdown-content .vd-band a:not(:where(.not-content *)) {
+  color: inherit;
+  font-weight: 800;
+  text-decoration-color: currentColor;
+}
+.sl-markdown-content .vd-band a:not(:where(.not-content *)):hover {
+  background: transparent;
+  text-decoration-thickness: 4px;
+}
+.sl-markdown-content .vd-band img {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+.vd-band-now,
+.vd-band-sky {
+  background: rgb(var(--yellow));
+}
+.vd-band-homelab {
+  background: rgb(var(--green));
+}
+.vd-band-world {
+  background: rgb(var(--blue));
+  color: rgb(var(--white));
+}
+.vd-band-weather {
+  background: rgb(var(--sky));
+}
+.vd-band-markets {
+  background: rgb(var(--land));
+  border-block: 3px solid rgb(var(--ink));
+}
+.vd-band-money {
+  background: rgb(var(--accent));
+  color: rgb(var(--black));
+}
+.vd-band-ahead {
+  background: rgb(var(--pink));
+}
+@media (max-width: 50rem) {
+  .vd-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Runs on: a black strip, a square block per way to run it. */
+.vd-runs {
+  background: rgb(var(--black));
+  color: rgb(var(--white));
+  padding: 1.75rem max(var(--sl-content-pad-x), calc((100% - 67.5rem) / 2 + var(--sl-content-pad-x)));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.vd-runs > * {
+  margin: 0 !important;
+}
+.vd-runs p {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--accent));
+}
+.vd-runs ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.vd-runs li {
+  margin: 0 !important;
+}
+.sl-markdown-content .vd-runs a:not(:where(.not-content *)) {
+  display: inline-block;
+  padding: 0.55rem 0.9rem;
+  border: 2px solid rgb(var(--white));
+  color: rgb(var(--white));
+  font-weight: 800;
+  text-decoration: none;
+}
+.sl-markdown-content .vd-runs a:not(:where(.not-content *)):hover {
+  background: rgb(var(--yellow));
+  border-color: rgb(var(--yellow));
+  color: rgb(var(--ink));
+}
+
+/* A picture by day in the light theme, by night in the dark one. */
+.vd-night {
+  display: none;
+}
+:root[data-theme="dark"] .vd-day {
+  display: none;
+}
+:root[data-theme="dark"] .vd-night {
+  display: block;
+}

@@ -1,0 +1,61 @@
+{
+  "id": "clock",
+  "ok": true,
+  "updatedAt": "2026-10-21T21:58:11.966Z",
+  "source": "system clock",
+  "stale": false,
+  "payload": {
+    "home": {
+      "zone": "Africa/Cairo",
+      "hhmm": "00:58",
+      "seconds": 11,
+      "offsetMinutes": 180,
+      "date": "2026-10-22",
+      "weekday": 4,
+      "session": "PRE-MARKET",
+      "minutesUntilClose": null
+    },
+    "strip": [
+      {
+        "zone": "America/Edmonton",
+        "hhmm": "15:58",
+        "seconds": 11,
+        "offsetMinutes": -360,
+        "date": "2026-10-21",
+        "weekday": 3,
+        "session": null,
+        "minutesUntilClose": null
+      },
+      {
+        "zone": "America/Toronto",
+        "hhmm": "17:58",
+        "seconds": 11,
+        "offsetMinutes": -240,
+        "date": "2026-10-21",
+        "weekday": 3,
+        "session": null,
+        "minutesUntilClose": null
+      },
+      {
+        "zone": "America/Los_Angeles",
+        "hhmm": "14:58",
+        "seconds": 11,
+        "offsetMinutes": -420,
+        "date": "2026-10-21",
+        "weekday": 3,
+        "session": null,
+        "minutesUntilClose": null
+      },
+      {
+        "zone": "America/New_York",
+        "hhmm": "17:58",
+        "seconds": 11,
+        "offsetMinutes": -240,
+        "date": "2026-10-21",
+        "weekday": 3,
+        "session": null,
+        "minutesUntilClose": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+---
+/**
+ * The site title: the Vesper mark (assets/brand/vesper-mono.svg, the evening star over a setting
+ * sun) and VESPER in caps, then DOCS, on the black header, as the wall's top bar draws them. A
+ * published copy (lib/base.mjs) adds the release it describes, quietly, as the wall's top bar does;
+ * a hub's own copy is that hub's release and says nothing.
+ */
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+const version = import.meta.env.VESPER_DOCS_VERSION;
+---
+
+<a href={siteTitleHref} class="site-title vd-site-title" aria-label={`${siteTitle} docs`} translate="no">
+  <svg viewBox="0 0 64 64" width="30" height="30" fill="currentColor" aria-hidden="true">
+    <path d="M13 45a19 19 0 0 1 38 0z"></path>
+    <rect x="6" y="48" width="52" height="3"></rect>
+    <rect x="14" y="54" width="36" height="3"></rect>
+    <rect x="22" y="60" width="20" height="3"></rect>
+    <path d="M46 5 48.26 12.74 56 15 48.26 17.26 46 25 43.74 17.26 36 15 43.74 12.74Z"></path>
+  </svg>
+  <span class="vd-word">VESPER</span>
+  <span class="vd-sub">DOCS</span>
+  {version && <span class="vd-ver">{version}</span>}
+</a>
+
+<style>
+  .vd-site-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: rgb(var(--white));
+    text-decoration: none;
+  }
+  .vd-site-title svg {
+    display: block;
+    flex-shrink: 0;
+  }
+  .vd-word {
+    font-weight: 800;
+    font-size: 1.125rem;
+    letter-spacing: 0.08em;
+  }
+  .vd-sub {
+    font-weight: 600;
+    font-size: 0.8125rem;
+    letter-spacing: 0.12em;
+    padding: 0.25rem 0.4rem;
+    background: rgb(var(--yellow));
+    color: rgb(var(--ink));
+  }
+  .vd-ver {
+    font-weight: 600;
+    font-size: 0.8125rem;
+    color: rgb(var(--accent));
+  }
+</style>

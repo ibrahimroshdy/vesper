@@ -1,0 +1,20 @@
+{
+  "id": "homelab",
+  "ok": true,
+  "updatedAt": "2026-10-20T17:01:28.282Z",
+  "source": "fixture",
+  "stale": false,
+  "payload": {
+    "provenance": "FIXTURE — Proxmox/Gatus not wired yet; A100 box API unknown (plan §5, open decision 6)",
+    "isFixture": true,
+    "proxmox": {
+      "node": "pve",
+      "cpuPct": null,
+      "memPct": null,
+      "running": 0,
+      "guests": 0
+    },
+    "checks": [],
+    "summary": "UP"
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "id": "calendar",
+  "ok": true,
+  "updatedAt": "2026-10-22T06:00:00.000Z",
+  "source": "Family, School, Work",
+  "stale": false,
+  "payload": {
+    "today": "2026-10-22",
+    "horizonDays": 7,
+    "items": [
+      {
+        "uid": "trip@calendar.example.com",
+        "summary": "School trip",
+        "startDate": "2026-10-21",
+        "startTime": null,
+        "allDay": true,
+        "recurring": false,
+        "feed": "School",
+        "colour": "green",
+        "lastDate": "2026-10-23"
+      },
+      {
+        "uid": "run@calendar.example.com",
+        "summary": "Morning run",
+        "startDate": "2026-10-22",
+        "startTime": "07:00",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Family",
+        "colour": "blue",
+        "endTime": "08:00"
+      },
+      {
+        "uid": "lunch@calendar.example.com",
+        "summary": "Team lunch",
+        "startDate": "2026-10-22",
+        "startTime": "12:00",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Work",
+        "colour": "orange",
+        "endTime": "13:30"
+      },
+      {
+        "uid": "swim@calendar.example.com",
+        "summary": "Swimming lesson",
+        "startDate": "2026-10-22",
+        "startTime": "17:00",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Family",
+        "colour": "blue",
+        "endTime": "18:00"
+      },
+      {
+        "uid": "meeting@calendar.example.com",
+        "summary": "Parents, teachers meeting",
+        "startDate": "2026-10-22",
+        "startTime": "19:30",
+        "allDay": false,
+        "recurring": false,
+        "feed": "School",
+        "colour": "green",
+        "endTime": "21:00"
+      },
+      {
+        "uid": "standup@calendar.example.com",
+        "summary": "Stand-up",
+        "startDate": "2026-10-23",
+        "startTime": "09:15",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Work",
+        "colour": "orange",
+        "endTime": "09:30"
+      },
+      {
+        "uid": "piano@calendar.example.com",
+        "summary": "Piano lesson",
+        "startDate": "2026-10-23",
+        "startTime": "16:00",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Family",
+        "colour": "blue",
+        "endTime": "16:30"
+      },
+      {
+        "uid": "anniversary@calendar.example.com",
+        "summary": "Anniversary",
+        "startDate": "2026-10-24",
+        "startTime": null,
+        "allDay": true,
+        "recurring": false,
+        "feed": "Family",
+        "colour": "blue"
+      },
+      {
+        "uid": "report@calendar.example.com",
+        "summary": "Month-end report",
+        "startDate": "2026-10-24",
+        "startTime": "10:00",
+        "allDay": false,
+        "recurring": true,
+        "feed": "Work",
+        "colour": "orange"
+      },
+      {
+        "uid": "bookclub@calendar.example.com",
+        "summary": "Book club",
+        "startDate": "2026-10-25",
+        "startTime": "11:00",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Family",
+        "colour": "blue",
+        "endTime": "12:00"
+      },
+      {
+        "uid": "review@calendar.example.com",
+        "summary": "Quarter review",
+        "startDate": "2026-10-26",
+        "startTime": "18:30",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Work",
+        "colour": "orange",
+        "endTime": "20:00"
+      },
+      {
+        "uid": "dentist@calendar.example.com",
+        "summary": "Dentist",
+        "startDate": "2026-10-27",
+        "startTime": "08:00",
+        "allDay": false,
+        "recurring": false,
+        "feed": "Family",
+        "colour": "blue",
+        "endTime": "08:45"
+      },
+      {
+        "uid": "closed@calendar.example.com",
+        "summary": "Office closed",
+        "startDate": "2026-10-28",
+        "startTime": null,
+        "allDay": true,
+        "recurring": false,
+        "feed": "Work",
+        "colour": "orange"
+      }
+    ],
+    "feeds": [
+      {
+        "name": "Family",
+        "colour": "blue",
+        "updatedAt": "2026-10-22T06:00:00.000Z",
+        "stale": false,
+        "events": 9,
+        "upcoming": 6,
+        "skipped": 0,
+        "firstOnly": 0
+      },
+      {
+        "name": "School",
+        "colour": "green",
+        "updatedAt": "2026-10-22T06:00:00.000Z",
+        "stale": false,
+        "events": 4,
+        "upcoming": 2,
+        "skipped": 0,
+        "firstOnly": 0
+      },
+      {
+        "name": "Work",
+        "colour": "orange",
+        "updatedAt": "2026-10-22T05:40:00.000Z",
+        "stale": true,
+        "error": "calendar feed responded 503",
+        "events": 12,
+        "upcoming": 5,
+        "skipped": 1,
+        "firstOnly": 1
+      }
+    ]
+  }
+}

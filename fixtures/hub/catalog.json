@@ -1,0 +1,3568 @@
+{
+  "calendar": {
+    "closures": {
+      "EGX": [
+        2026
+      ],
+      "NYSE": [
+        2026,
+        2027
+      ]
+    },
+    "countries": [
+      {
+        "code": "AD",
+        "name": "Andorra"
+      },
+      {
+        "code": "AE",
+        "name": "United Arab Emirates"
+      },
+      {
+        "code": "AF",
+        "name": "Afghanistan"
+      },
+      {
+        "code": "AG",
+        "name": "Antigua & Barbuda"
+      },
+      {
+        "code": "AI",
+        "name": "Anguilla"
+      },
+      {
+        "code": "AL",
+        "name": "Albania"
+      },
+      {
+        "code": "AM",
+        "name": "Armenia"
+      },
+      {
+        "code": "AO",
+        "name": "Angola"
+      },
+      {
+        "code": "AQ",
+        "name": "Antarctica"
+      },
+      {
+        "code": "AR",
+        "name": "Argentina"
+      },
+      {
+        "code": "AS",
+        "name": "American Samoa"
+      },
+      {
+        "code": "AT",
+        "name": "Austria"
+      },
+      {
+        "code": "AU",
+        "name": "Australia"
+      },
+      {
+        "code": "AW",
+        "name": "Aruba"
+      },
+      {
+        "code": "AX",
+        "name": "Åland Islands"
+      },
+      {
+        "code": "AZ",
+        "name": "Azerbaijan"
+      },
+      {
+        "code": "BA",
+        "name": "Bosnia & Herzegovina"
+      },
+      {
+        "code": "BB",
+        "name": "Barbados"
+      },
+      {
+        "code": "BD",
+        "name": "Bangladesh"
+      },
+      {
+        "code": "BE",
+        "name": "Belgium"
+      },
+      {
+        "code": "BF",
+        "name": "Burkina Faso"
+      },
+      {
+        "code": "BG",
+        "name": "Bulgaria"
+      },
+      {
+        "code": "BH",
+        "name": "Bahrain"
+      },
+      {
+        "code": "BI",
+        "name": "Burundi"
+      },
+      {
+        "code": "BJ",
+        "name": "Benin"
+      },
+      {
+        "code": "BL",
+        "name": "St Barthelemy"
+      },
+      {
+        "code": "BM",
+        "name": "Bermuda"
+      },
+      {
+        "code": "BN",
+        "name": "Brunei"
+      },
+      {
+        "code": "BO",
+        "name": "Bolivia"
+      },
+      {
+        "code": "BQ",
+        "name": "Caribbean NL"
+      },
+      {
+        "code": "BR",
+        "name": "Brazil"
+      },
+      {
+        "code": "BS",
+        "name": "Bahamas"
+      },
+      {
+        "code": "BT",
+        "name": "Bhutan"
+      },
+      {
+        "code": "BV",
+        "name": "Bouvet Island"
+      },
+      {
+        "code": "BW",
+        "name": "Botswana"
+      },
+      {
+        "code": "BY",
+        "name": "Belarus"
+      },
+      {
+        "code": "BZ",
+        "name": "Belize"
+      },
+      {
+        "code": "CA",
+        "name": "Canada"
+      },
+      {
+        "code": "CC",
+        "name": "Cocos (Keeling) Islands"
+      },
+      {
+        "code": "CD",
+        "name": "DR Congo"
+      },
+      {
+        "code": "CF",
+        "name": "Central African Rep."
+      },
+      {
+        "code": "CG",
+        "name": "Congo"
+      },
+      {
+        "code": "CH",
+        "name": "Switzerland"
+      },
+      {
+        "code": "CI",
+        "name": "Côte d’Ivoire"
+      },
+      {
+        "code": "CK",
+        "name": "Cook Islands"
+      },
+      {
+        "code": "CL",
+        "name": "Chile"
+      },
+      {
+        "code": "CM",
+        "name": "Cameroon"
+      },
+      {
+        "code": "CN",
+        "name": "China"
+      },
+      {
+        "code": "CO",
+        "name": "Colombia"
+      },
+      {
+        "code": "CR",
+        "name": "Costa Rica"
+      },
+      {
+        "code": "CU",
+        "name": "Cuba"
+      },
+      {
+        "code": "CV",
+        "name": "Cape Verde"
+      },
+      {
+        "code": "CW",
+        "name": "Curaçao"
+      },
+      {
+        "code": "CX",
+        "name": "Christmas Island"
+      },
+      {
+        "code": "CY",
+        "name": "Cyprus"
+      },
+      {
+        "code": "CZ",
+        "name": "Czech Republic"
+      },
+      {
+        "code": "DE",
+        "name": "Germany"
+      },
+      {
+        "code": "DJ",
+        "name": "Djibouti"
+      },
+      {
+        "code": "DK",
+        "name": "Denmark"
+      },
+      {
+        "code": "DM",
+        "name": "Dominica"
+      },
+      {
+        "code": "DO",
+        "name": "Dominican Republic"
+      },
+      {
+        "code": "DZ",
+        "name": "Algeria"
+      },
+      {
+        "code": "EC",
+        "name": "Ecuador"
+      },
+      {
+        "code": "EE",
+        "name": "Estonia"
+      },
+      {
+        "code": "EG",
+        "name": "Egypt"
+      },
+      {
+        "code": "EH",
+        "name": "Western Sahara"
+      },
+      {
+        "code": "ER",
+        "name": "Eritrea"
+      },
+      {
+        "code": "ES",
+        "name": "Spain"
+      },
+      {
+        "code": "ET",
+        "name": "Ethiopia"
+      },
+      {
+        "code": "FI",
+        "name": "Finland"
+      },
+      {
+        "code": "FJ",
+        "name": "Fiji"
+      },
+      {
+        "code": "FK",
+        "name": "Falkland Islands"
+      },
+      {
+        "code": "FM",
+        "name": "Micronesia"
+      },
+      {
+        "code": "FO",
+        "name": "Faroe Islands"
+      },
+      {
+        "code": "FR",
+        "name": "France"
+      },
+      {
+        "code": "GA",
+        "name": "Gabon"
+      },
+      {
+        "code": "GB",
+        "name": "United Kingdom"
+      },
+      {
+        "code": "GD",
+        "name": "Grenada"
+      },
+      {
+        "code": "GE",
+        "name": "Georgia"
+      },
+      {
+        "code": "GF",
+        "name": "French Guiana"
+      },
+      {
+        "code": "GG",
+        "name": "Guernsey"
+      },
+      {
+        "code": "GH",
+        "name": "Ghana"
+      },
+      {
+        "code": "GI",
+        "name": "Gibraltar"
+      },
+      {
+        "code": "GL",
+        "name": "Greenland"
+      },
+      {
+        "code": "GM",
+        "name": "Gambia"
+      },
+      {
+        "code": "GN",
+        "name": "Guinea"
+      },
+      {
+        "code": "GP",
+        "name": "Guadeloupe"
+      },
+      {
+        "code": "GQ",
+        "name": "Equatorial Guinea"
+      },
+      {
+        "code": "GR",
+        "name": "Greece"
+      },
+      {
+        "code": "GS",
+        "name": "South Georgia & the South Sandwich Islands"
+      },
+      {
+        "code": "GT",
+        "name": "Guatemala"
+      },
+      {
+        "code": "GU",
+        "name": "Guam"
+      },
+      {
+        "code": "GW",
+        "name": "Guinea-Bissau"
+      },
+      {
+        "code": "GY",
+        "name": "Guyana"
+      },
+      {
+        "code": "HK",
+        "name": "Hong Kong"
+      },
+      {
+        "code": "HM",
+        "name": "Heard Island & McDonald Islands"
+      },
+      {
+        "code": "HN",
+        "name": "Honduras"
+      },
+      {
+        "code": "HR",
+        "name": "Croatia"
+      },
+      {
+        "code": "HT",
+        "name": "Haiti"
+      },
+      {
+        "code": "HU",
+        "name": "Hungary"
+      },
+      {
+        "code": "ID",
+        "name": "Indonesia"
+      },
+      {
+        "code": "IE",
+        "name": "Ireland"
+      },
+      {
+        "code": "IL",
+        "name": "Israel"
+      },
+      {
+        "code": "IM",
+        "name": "Isle of Man"
+      },
+      {
+        "code": "IN",
+        "name": "India"
+      },
+      {
+        "code": "IO",
+        "name": "British Indian Ocean Territory"
+      },
+      {
+        "code": "IQ",
+        "name": "Iraq"
+      },
+      {
+        "code": "IR",
+        "name": "Iran"
+      },
+      {
+        "code": "IS",
+        "name": "Iceland"
+      },
+      {
+        "code": "IT",
+        "name": "Italy"
+      },
+      {
+        "code": "JE",
+        "name": "Jersey"
+      },
+      {
+        "code": "JM",
+        "name": "Jamaica"
+      },
+      {
+        "code": "JO",
+        "name": "Jordan"
+      },
+      {
+        "code": "JP",
+        "name": "Japan"
+      },
+      {
+        "code": "KE",
+        "name": "Kenya"
+      },
+      {
+        "code": "KG",
+        "name": "Kyrgyzstan"
+      },
+      {
+        "code": "KH",
+        "name": "Cambodia"
+      },
+      {
+        "code": "KI",
+        "name": "Kiribati"
+      },
+      {
+        "code": "KM",
+        "name": "Comoros"
+      },
+      {
+        "code": "KN",
+        "name": "St Kitts & Nevis"
+      },
+      {
+        "code": "KP",
+        "name": "North Korea"
+      },
+      {
+        "code": "KR",
+        "name": "South Korea"
+      },
+      {
+        "code": "KW",
+        "name": "Kuwait"
+      },
+      {
+        "code": "KY",
+        "name": "Cayman Islands"
+      },
+      {
+        "code": "KZ",
+        "name": "Kazakhstan"
+      },
+      {
+        "code": "LA",
+        "name": "Laos"
+      },
+      {
+        "code": "LB",
+        "name": "Lebanon"
+      },
+      {
+        "code": "LC",
+        "name": "St Lucia"
+      },
+      {
+        "code": "LI",
+        "name": "Liechtenstein"
+      },
+      {
+        "code": "LK",
+        "name": "Sri Lanka"
+      },
+      {
+        "code": "LR",
+        "name": "Liberia"
+      },
+      {
+        "code": "LS",
+        "name": "Lesotho"
+      },
+      {
+        "code": "LT",
+        "name": "Lithuania"
+      },
+      {
+        "code": "LU",
+        "name": "Luxembourg"
+      },
+      {
+        "code": "LV",
+        "name": "Latvia"
+      },
+      {
+        "code": "LY",
+        "name": "Libya"
+      },
+      {
+        "code": "MA",
+        "name": "Morocco"
+      },
+      {
+        "code": "MC",
+        "name": "Monaco"
+      },
+      {
+        "code": "MD",
+        "name": "Moldova"
+      },
+      {
+        "code": "ME",
+        "name": "Montenegro"
+      },
+      {
+        "code": "MF",
+        "name": "Saint Martin"
+      },
+      {
+        "code": "MG",
+        "name": "Madagascar"
+      },
+      {
+        "code": "MH",
+        "name": "Marshall Islands"
+      },
+      {
+        "code": "MK",
+        "name": "North Macedonia"
+      },
+      {
+        "code": "ML",
+        "name": "Mali"
+      },
+      {
+        "code": "MM",
+        "name": "Myanmar"
+      },
+      {
+        "code": "MN",
+        "name": "Mongolia"
+      },
+      {
+        "code": "MO",
+        "name": "Macau"
+      },
+      {
+        "code": "MP",
+        "name": "Northern Mariana Islands"
+      },
+      {
+        "code": "MQ",
+        "name": "Martinique"
+      },
+      {
+        "code": "MR",
+        "name": "Mauritania"
+      },
+      {
+        "code": "MS",
+        "name": "Montserrat"
+      },
+      {
+        "code": "MT",
+        "name": "Malta"
+      },
+      {
+        "code": "MU",
+        "name": "Mauritius"
+      },
+      {
+        "code": "MV",
+        "name": "Maldives"
+      },
+      {
+        "code": "MW",
+        "name": "Malawi"
+      },
+      {
+        "code": "MX",
+        "name": "Mexico"
+      },
+      {
+        "code": "MY",
+        "name": "Malaysia"
+      },
+      {
+        "code": "MZ",
+        "name": "Mozambique"
+      },
+      {
+        "code": "NA",
+        "name": "Namibia"
+      },
+      {
+        "code": "NC",
+        "name": "New Caledonia"
+      },
+      {
+        "code": "NE",
+        "name": "Niger"
+      },
+      {
+        "code": "NF",
+        "name": "Norfolk Island"
+      },
+      {
+        "code": "NG",
+        "name": "Nigeria"
+      },
+      {
+        "code": "NI",
+        "name": "Nicaragua"
+      },
+      {
+        "code": "NL",
+        "name": "Netherlands"
+      },
+      {
+        "code": "NO",
+        "name": "Norway"
+      },
+      {
+        "code": "NP",
+        "name": "Nepal"
+      },
+      {
+        "code": "NR",
+        "name": "Nauru"
+      },
+      {
+        "code": "NU",
+        "name": "Niue"
+      },
+      {
+        "code": "NZ",
+        "name": "New Zealand"
+      },
+      {
+        "code": "OM",
+        "name": "Oman"
+      },
+      {
+        "code": "PA",
+        "name": "Panama"
+      },
+      {
+        "code": "PE",
+        "name": "Peru"
+      },
+      {
+        "code": "PF",
+        "name": "French Polynesia"
+      },
+      {
+        "code": "PG",
+        "name": "Papua New Guinea"
+      },
+      {
+        "code": "PH",
+        "name": "Philippines"
+      },
+      {
+        "code": "PK",
+        "name": "Pakistan"
+      },
+      {
+        "code": "PL",
+        "name": "Poland"
+      },
+      {
+        "code": "PM",
+        "name": "St Pierre & Miquelon"
+      },
+      {
+        "code": "PN",
+        "name": "Pitcairn"
+      },
+      {
+        "code": "PR",
+        "name": "Puerto Rico"
+      },
+      {
+        "code": "PS",
+        "name": "Palestine"
+      },
+      {
+        "code": "PT",
+        "name": "Portugal"
+      },
+      {
+        "code": "PW",
+        "name": "Palau"
+      },
+      {
+        "code": "PY",
+        "name": "Paraguay"
+      },
+      {
+        "code": "QA",
+        "name": "Qatar"
+      },
+      {
+        "code": "RE",
+        "name": "Réunion"
+      },
+      {
+        "code": "RO",
+        "name": "Romania"
+      },
+      {
+        "code": "RS",
+        "name": "Serbia"
+      },
+      {
+        "code": "RU",
+        "name": "Russia"
+      },
+      {
+        "code": "RW",
+        "name": "Rwanda"
+      },
+      {
+        "code": "SA",
+        "name": "Saudi Arabia"
+      },
+      {
+        "code": "SB",
+        "name": "Solomon Islands"
+      },
+      {
+        "code": "SC",
+        "name": "Seychelles"
+      },
+      {
+        "code": "SD",
+        "name": "Sudan"
+      },
+      {
+        "code": "SE",
+        "name": "Sweden"
+      },
+      {
+        "code": "SG",
+        "name": "Singapore"
+      },
+      {
+        "code": "SH",
+        "name": "St Helena"
+      },
+      {
+        "code": "SI",
+        "name": "Slovenia"
+      },
+      {
+        "code": "SJ",
+        "name": "Svalbard & Jan Mayen"
+      },
+      {
+        "code": "SK",
+        "name": "Slovakia"
+      },
+      {
+        "code": "SL",
+        "name": "Sierra Leone"
+      },
+      {
+        "code": "SM",
+        "name": "San Marino"
+      },
+      {
+        "code": "SN",
+        "name": "Senegal"
+      },
+      {
+        "code": "SO",
+        "name": "Somalia"
+      },
+      {
+        "code": "SR",
+        "name": "Suriname"
+      },
+      {
+        "code": "SS",
+        "name": "South Sudan"
+      },
+      {
+        "code": "ST",
+        "name": "Sao Tome & Principe"
+      },
+      {
+        "code": "SV",
+        "name": "El Salvador"
+      },
+      {
+        "code": "SX",
+        "name": "Sint Maarten"
+      },
+      {
+        "code": "SY",
+        "name": "Syria"
+      },
+      {
+        "code": "SZ",
+        "name": "Eswatini"
+      },
+      {
+        "code": "TC",
+        "name": "Turks & Caicos Is"
+      },
+      {
+        "code": "TD",
+        "name": "Chad"
+      },
+      {
+        "code": "TF",
+        "name": "French S. Terr."
+      },
+      {
+        "code": "TG",
+        "name": "Togo"
+      },
+      {
+        "code": "TH",
+        "name": "Thailand"
+      },
+      {
+        "code": "TJ",
+        "name": "Tajikistan"
+      },
+      {
+        "code": "TK",
+        "name": "Tokelau"
+      },
+      {
+        "code": "TL",
+        "name": "East Timor"
+      },
+      {
+        "code": "TM",
+        "name": "Turkmenistan"
+      },
+      {
+        "code": "TN",
+        "name": "Tunisia"
+      },
+      {
+        "code": "TO",
+        "name": "Tonga"
+      },
+      {
+        "code": "TR",
+        "name": "Turkey"
+      },
+      {
+        "code": "TT",
+        "name": "Trinidad & Tobago"
+      },
+      {
+        "code": "TV",
+        "name": "Tuvalu"
+      },
+      {
+        "code": "TW",
+        "name": "Taiwan"
+      },
+      {
+        "code": "TZ",
+        "name": "Tanzania"
+      },
+      {
+        "code": "UA",
+        "name": "Ukraine"
+      },
+      {
+        "code": "UG",
+        "name": "Uganda"
+      },
+      {
+        "code": "UM",
+        "name": "US minor outlying islands"
+      },
+      {
+        "code": "US",
+        "name": "United States"
+      },
+      {
+        "code": "UY",
+        "name": "Uruguay"
+      },
+      {
+        "code": "UZ",
+        "name": "Uzbekistan"
+      },
+      {
+        "code": "VA",
+        "name": "Vatican City"
+      },
+      {
+        "code": "VC",
+        "name": "St Vincent"
+      },
+      {
+        "code": "VE",
+        "name": "Venezuela"
+      },
+      {
+        "code": "VG",
+        "name": "British Virgin Islands"
+      },
+      {
+        "code": "VI",
+        "name": "US Virgin Islands"
+      },
+      {
+        "code": "VN",
+        "name": "Vietnam"
+      },
+      {
+        "code": "VU",
+        "name": "Vanuatu"
+      },
+      {
+        "code": "WF",
+        "name": "Wallis & Futuna"
+      },
+      {
+        "code": "WS",
+        "name": "Samoa"
+      },
+      {
+        "code": "YE",
+        "name": "Yemen"
+      },
+      {
+        "code": "YT",
+        "name": "Mayotte"
+      },
+      {
+        "code": "ZA",
+        "name": "South Africa"
+      },
+      {
+        "code": "ZM",
+        "name": "Zambia"
+      },
+      {
+        "code": "ZW",
+        "name": "Zimbabwe"
+      }
+    ],
+    "highLatitude": 48.0,
+    "instead": {
+      "now": [
+        "date",
+        "sun-bar",
+        "weather-now",
+        "moon",
+        "countdown",
+        "agenda"
+      ],
+      "sky": [
+        "date",
+        "sun-bar",
+        "weather-now",
+        "moon",
+        "countdown",
+        "agenda"
+      ]
+    },
+    "maxCountries": 6,
+    "methodByCountry": {
+      "CA": 2,
+      "EG": 5,
+      "SA": 4,
+      "TR": 13,
+      "US": 2
+    },
+    "methodDefault": 3,
+    "methods": [
+      {
+        "id": 3,
+        "label": "World League",
+        "name": "Muslim World League"
+      },
+      {
+        "id": 2,
+        "label": "ISNA",
+        "name": "Islamic Society of North America (ISNA)"
+      },
+      {
+        "id": 5,
+        "label": "Egypt",
+        "name": "Egyptian General Authority of Survey"
+      },
+      {
+        "id": 4,
+        "label": "Umm Al-Qura",
+        "name": "Umm Al-Qura University, Makkah"
+      },
+      {
+        "id": 1,
+        "label": "Karachi",
+        "name": "University of Islamic Sciences, Karachi"
+      },
+      {
+        "id": 7,
+        "label": "Tehran",
+        "name": "Institute of Geophysics, University of Tehran"
+      },
+      {
+        "id": 0,
+        "label": "Qum",
+        "name": "Shia Ithna-Ashari, Leva Institute, Qum"
+      },
+      {
+        "id": 8,
+        "label": "Gulf",
+        "name": "Gulf Region"
+      },
+      {
+        "id": 9,
+        "label": "Kuwait",
+        "name": "Kuwait"
+      },
+      {
+        "id": 10,
+        "label": "Qatar",
+        "name": "Qatar"
+      },
+      {
+        "id": 11,
+        "label": "Singapore",
+        "name": "Majlis Ugama Islam Singapura, Singapore"
+      },
+      {
+        "id": 12,
+        "label": "France",
+        "name": "Union Organization Islamic de France"
+      },
+      {
+        "id": 13,
+        "label": "Turkey",
+        "name": "Diyanet İşleri Başkanlığı, Turkey (experimental)"
+      },
+      {
+        "id": 14,
+        "label": "Russia",
+        "name": "Spiritual Administration of Muslims of Russia"
+      },
+      {
+        "id": 15,
+        "label": "Moonsighting",
+        "name": "Moonsighting Committee Worldwide"
+      },
+      {
+        "id": 16,
+        "label": "Dubai",
+        "name": "Dubai (experimental)"
+      },
+      {
+        "id": 17,
+        "label": "Malaysia",
+        "name": "Jabatan Kemajuan Islam Malaysia (JAKIM)"
+      },
+      {
+        "id": 18,
+        "label": "Tunisia",
+        "name": "Tunisia"
+      },
+      {
+        "id": 19,
+        "label": "Algeria",
+        "name": "Algeria"
+      },
+      {
+        "id": 20,
+        "label": "Indonesia",
+        "name": "Kementerian Agama Republik Indonesia"
+      },
+      {
+        "id": 21,
+        "label": "Morocco",
+        "name": "Morocco"
+      },
+      {
+        "id": 22,
+        "label": "Lisbon",
+        "name": "Comunidade Islamica de Lisboa"
+      },
+      {
+        "id": 23,
+        "label": "Jordan",
+        "name": "Ministry of Awqaf, Islamic Affairs and Holy Places, Jordan"
+      }
+    ],
+    "zoneCountries": {
+      "Africa/Abidjan": "CI",
+      "Africa/Accra": "GH",
+      "Africa/Addis_Ababa": "ET",
+      "Africa/Algiers": "DZ",
+      "Africa/Asmara": "ER",
+      "Africa/Bamako": "ML",
+      "Africa/Bangui": "CF",
+      "Africa/Banjul": "GM",
+      "Africa/Bissau": "GW",
+      "Africa/Blantyre": "MW",
+      "Africa/Brazzaville": "CG",
+      "Africa/Bujumbura": "BI",
+      "Africa/Cairo": "EG",
+      "Africa/Casablanca": "MA",
+      "Africa/Ceuta": "ES",
+      "Africa/Conakry": "GN",
+      "Africa/Dakar": "SN",
+      "Africa/Dar_es_Salaam": "TZ",
+      "Africa/Djibouti": "DJ",
+      "Africa/Douala": "CM",
+      "Africa/El_Aaiun": "EH",
+      "Africa/Freetown": "SL",
+      "Africa/Gaborone": "BW",
+      "Africa/Harare": "ZW",
+      "Africa/Johannesburg": "ZA",
+      "Africa/Juba": "SS",
+      "Africa/Kampala": "UG",
+      "Africa/Khartoum": "SD",
+      "Africa/Kigali": "RW",
+      "Africa/Kinshasa": "CD",
+      "Africa/Lagos": "NG",
+      "Africa/Libreville": "GA",
+      "Africa/Lome": "TG",
+      "Africa/Luanda": "AO",
+      "Africa/Lubumbashi": "CD",
+      "Africa/Lusaka": "ZM",
+      "Africa/Malabo": "GQ",
+      "Africa/Maputo": "MZ",
+      "Africa/Maseru": "LS",
+      "Africa/Mbabane": "SZ",
+      "Africa/Mogadishu": "SO",
+      "Africa/Monrovia": "LR",
+      "Africa/Nairobi": "KE",
+      "Africa/Ndjamena": "TD",
+      "Africa/Niamey": "NE",
+      "Africa/Nouakchott": "MR",
+      "Africa/Ouagadougou": "BF",
+      "Africa/Porto-Novo": "BJ",
+      "Africa/Sao_Tome": "ST",
+      "Africa/Tripoli": "LY",
+      "Africa/Tunis": "TN",
+      "Africa/Windhoek": "NA",
+      "America/Adak": "US",
+      "America/Anchorage": "US",
+      "America/Anguilla": "AI",
+      "America/Antigua": "AG",
+      "America/Araguaina": "BR",
+      "America/Argentina/Buenos_Aires": "AR",
+      "America/Argentina/Catamarca": "AR",
+      "America/Argentina/Cordoba": "AR",
+      "America/Argentina/Jujuy": "AR",
+      "America/Argentina/La_Rioja": "AR",
+      "America/Argentina/Mendoza": "AR",
+      "America/Argentina/Rio_Gallegos": "AR",
+      "America/Argentina/Salta": "AR",
+      "America/Argentina/San_Juan": "AR",
+      "America/Argentina/San_Luis": "AR",
+      "America/Argentina/Tucuman": "AR",
+      "America/Argentina/Ushuaia": "AR",
+      "America/Aruba": "AW",
+      "America/Asuncion": "PY",
+      "America/Atikokan": "CA",
+      "America/Bahia": "BR",
+      "America/Bahia_Banderas": "MX",
+      "America/Barbados": "BB",
+      "America/Belem": "BR",
+      "America/Belize": "BZ",
+      "America/Blanc-Sablon": "CA",
+      "America/Boa_Vista": "BR",
+      "America/Bogota": "CO",
+      "America/Boise": "US",
+      "America/Cambridge_Bay": "CA",
+      "America/Campo_Grande": "BR",
+      "America/Cancun": "MX",
+      "America/Caracas": "VE",
+      "America/Cayenne": "GF",
+      "America/Cayman": "KY",
+      "America/Chicago": "US",
+      "America/Chihuahua": "MX",
+      "America/Ciudad_Juarez": "MX",
+      "America/Costa_Rica": "CR",
+      "America/Coyhaique": "CL",
+      "America/Creston": "CA",
+      "America/Cuiaba": "BR",
+      "America/Curacao": "CW",
+      "America/Danmarkshavn": "GL",
+      "America/Dawson": "CA",
+      "America/Dawson_Creek": "CA",
+      "America/Denver": "US",
+      "America/Detroit": "US",
+      "America/Dominica": "DM",
+      "America/Edmonton": "CA",
+      "America/Eirunepe": "BR",
+      "America/El_Salvador": "SV",
+      "America/Fort_Nelson": "CA",
+      "America/Fortaleza": "BR",
+      "America/Glace_Bay": "CA",
+      "America/Goose_Bay": "CA",
+      "America/Grand_Turk": "TC",
+      "America/Grenada": "GD",
+      "America/Guadeloupe": "GP",
+      "America/Guatemala": "GT",
+      "America/Guayaquil": "EC",
+      "America/Guyana": "GY",
+      "America/Halifax": "CA",
+      "America/Havana": "CU",
+      "America/Hermosillo": "MX",
+      "America/Indiana/Indianapolis": "US",
+      "America/Indiana/Knox": "US",
+      "America/Indiana/Marengo": "US",
+      "America/Indiana/Petersburg": "US",
+      "America/Indiana/Tell_City": "US",
+      "America/Indiana/Vevay": "US",
+      "America/Indiana/Vincennes": "US",
+      "America/Indiana/Winamac": "US",
+      "America/Inuvik": "CA",
+      "America/Iqaluit": "CA",
+      "America/Jamaica": "JM",
+      "America/Juneau": "US",
+      "America/Kentucky/Louisville": "US",
+      "America/Kentucky/Monticello": "US",
+      "America/Kralendijk": "BQ",
+      "America/La_Paz": "BO",
+      "America/Lima": "PE",
+      "America/Los_Angeles": "US",
+      "America/Lower_Princes": "SX",
+      "America/Maceio": "BR",
+      "America/Managua": "NI",
+      "America/Manaus": "BR",
+      "America/Marigot": "MF",
+      "America/Martinique": "MQ",
+      "America/Matamoros": "MX",
+      "America/Mazatlan": "MX",
+      "America/Menominee": "US",
+      "America/Merida": "MX",
+      "America/Metlakatla": "US",
+      "America/Mexico_City": "MX",
+      "America/Miquelon": "PM",
+      "America/Moncton": "CA",
+      "America/Monterrey": "MX",
+      "America/Montevideo": "UY",
+      "America/Montserrat": "MS",
+      "America/Nassau": "BS",
+      "America/New_York": "US",
+      "America/Nome": "US",
+      "America/Noronha": "BR",
+      "America/North_Dakota/Beulah": "US",
+      "America/North_Dakota/Center": "US",
+      "America/North_Dakota/New_Salem": "US",
+      "America/Nuuk": "GL",
+      "America/Ojinaga": "MX",
+      "America/Panama": "PA",
+      "America/Paramaribo": "SR",
+      "America/Phoenix": "US",
+      "America/Port-au-Prince": "HT",
+      "America/Port_of_Spain": "TT",
+      "America/Porto_Velho": "BR",
+      "America/Puerto_Rico": "PR",
+      "America/Punta_Arenas": "CL",
+      "America/Rankin_Inlet": "CA",
+      "America/Recife": "BR",
+      "America/Regina": "CA",
+      "America/Resolute": "CA",
+      "America/Rio_Branco": "BR",
+      "America/Santarem": "BR",
+      "America/Santiago": "CL",
+      "America/Santo_Domingo": "DO",
+      "America/Sao_Paulo": "BR",
+      "America/Scoresbysund": "GL",
+      "America/Sitka": "US",
+      "America/St_Barthelemy": "BL",
+      "America/St_Johns": "CA",
+      "America/St_Kitts": "KN",
+      "America/St_Lucia": "LC",
+      "America/St_Thomas": "VI",
+      "America/St_Vincent": "VC",
+      "America/Swift_Current": "CA",
+      "America/Tegucigalpa": "HN",
+      "America/Thule": "GL",
+      "America/Tijuana": "MX",
+      "America/Toronto": "CA",
+      "America/Tortola": "VG",
+      "America/Vancouver": "CA",
+      "America/Whitehorse": "CA",
+      "America/Winnipeg": "CA",
+      "America/Yakutat": "US",
+      "Antarctica/Casey": "AQ",
+      "Antarctica/Davis": "AQ",
+      "Antarctica/DumontDUrville": "AQ",
+      "Antarctica/Macquarie": "AU",
+      "Antarctica/Mawson": "AQ",
+      "Antarctica/McMurdo": "AQ",
+      "Antarctica/Palmer": "AQ",
+      "Antarctica/Rothera": "AQ",
+      "Antarctica/Syowa": "AQ",
+      "Antarctica/Troll": "AQ",
+      "Antarctica/Vostok": "AQ",
+      "Arctic/Longyearbyen": "SJ",
+      "Asia/Aden": "YE",
+      "Asia/Almaty": "KZ",
+      "Asia/Amman": "JO",
+      "Asia/Anadyr": "RU",
+      "Asia/Aqtau": "KZ",
+      "Asia/Aqtobe": "KZ",
+      "Asia/Ashgabat": "TM",
+      "Asia/Atyrau": "KZ",
+      "Asia/Baghdad": "IQ",
+      "Asia/Bahrain": "BH",
+      "Asia/Baku": "AZ",
+      "Asia/Bangkok": "TH",
+      "Asia/Barnaul": "RU",
+      "Asia/Beirut": "LB",
+      "Asia/Bishkek": "KG",
+      "Asia/Brunei": "BN",
+      "Asia/Chita": "RU",
+      "Asia/Colombo": "LK",
+      "Asia/Damascus": "SY",
+      "Asia/Dhaka": "BD",
+      "Asia/Dili": "TL",
+      "Asia/Dubai": "AE",
+      "Asia/Dushanbe": "TJ",
+      "Asia/Famagusta": "CY",
+      "Asia/Gaza": "PS",
+      "Asia/Hebron": "PS",
+      "Asia/Ho_Chi_Minh": "VN",
+      "Asia/Hong_Kong": "HK",
+      "Asia/Hovd": "MN",
+      "Asia/Irkutsk": "RU",
+      "Asia/Jakarta": "ID",
+      "Asia/Jayapura": "ID",
+      "Asia/Jerusalem": "IL",
+      "Asia/Kabul": "AF",
+      "Asia/Kamchatka": "RU",
+      "Asia/Karachi": "PK",
+      "Asia/Kathmandu": "NP",
+      "Asia/Khandyga": "RU",
+      "Asia/Kolkata": "IN",
+      "Asia/Krasnoyarsk": "RU",
+      "Asia/Kuala_Lumpur": "MY",
+      "Asia/Kuching": "MY",
+      "Asia/Kuwait": "KW",
+      "Asia/Macau": "MO",
+      "Asia/Magadan": "RU",
+      "Asia/Makassar": "ID",
+      "Asia/Manila": "PH",
+      "Asia/Muscat": "OM",
+      "Asia/Nicosia": "CY",
+      "Asia/Novokuznetsk": "RU",
+      "Asia/Novosibirsk": "RU",
+      "Asia/Omsk": "RU",
+      "Asia/Oral": "KZ",
+      "Asia/Phnom_Penh": "KH",
+      "Asia/Pontianak": "ID",
+      "Asia/Pyongyang": "KP",
+      "Asia/Qatar": "QA",
+      "Asia/Qostanay": "KZ",
+      "Asia/Qyzylorda": "KZ",
+      "Asia/Riyadh": "SA",
+      "Asia/Sakhalin": "RU",
+      "Asia/Samarkand": "UZ",
+      "Asia/Seoul": "KR",
+      "Asia/Shanghai": "CN",
+      "Asia/Singapore": "SG",
+      "Asia/Srednekolymsk": "RU",
+      "Asia/Taipei": "TW",
+      "Asia/Tashkent": "UZ",
+      "Asia/Tbilisi": "GE",
+      "Asia/Tehran": "IR",
+      "Asia/Thimphu": "BT",
+      "Asia/Tokyo": "JP",
+      "Asia/Tomsk": "RU",
+      "Asia/Ulaanbaatar": "MN",
+      "Asia/Urumqi": "CN",
+      "Asia/Ust-Nera": "RU",
+      "Asia/Vientiane": "LA",
+      "Asia/Vladivostok": "RU",
+      "Asia/Yakutsk": "RU",
+      "Asia/Yangon": "MM",
+      "Asia/Yekaterinburg": "RU",
+      "Asia/Yerevan": "AM",
+      "Atlantic/Azores": "PT",
+      "Atlantic/Bermuda": "BM",
+      "Atlantic/Canary": "ES",
+      "Atlantic/Cape_Verde": "CV",
+      "Atlantic/Faroe": "FO",
+      "Atlantic/Madeira": "PT",
+      "Atlantic/Reykjavik": "IS",
+      "Atlantic/South_Georgia": "GS",
+      "Atlantic/St_Helena": "SH",
+      "Atlantic/Stanley": "FK",
+      "Australia/Adelaide": "AU",
+      "Australia/Brisbane": "AU",
+      "Australia/Broken_Hill": "AU",
+      "Australia/Darwin": "AU",
+      "Australia/Eucla": "AU",
+      "Australia/Hobart": "AU",
+      "Australia/Lindeman": "AU",
+      "Australia/Lord_Howe": "AU",
+      "Australia/Melbourne": "AU",
+      "Australia/Perth": "AU",
+      "Australia/Sydney": "AU",
+      "Europe/Amsterdam": "NL",
+      "Europe/Andorra": "AD",
+      "Europe/Astrakhan": "RU",
+      "Europe/Athens": "GR",
+      "Europe/Belgrade": "RS",
+      "Europe/Berlin": "DE",
+      "Europe/Bratislava": "SK",
+      "Europe/Brussels": "BE",
+      "Europe/Bucharest": "RO",
+      "Europe/Budapest": "HU",
+      "Europe/Busingen": "DE",
+      "Europe/Chisinau": "MD",
+      "Europe/Copenhagen": "DK",
+      "Europe/Dublin": "IE",
+      "Europe/Gibraltar": "GI",
+      "Europe/Guernsey": "GG",
+      "Europe/Helsinki": "FI",
+      "Europe/Isle_of_Man": "IM",
+      "Europe/Istanbul": "TR",
+      "Europe/Jersey": "JE",
+      "Europe/Kaliningrad": "RU",
+      "Europe/Kirov": "RU",
+      "Europe/Kyiv": "UA",
+      "Europe/Lisbon": "PT",
+      "Europe/Ljubljana": "SI",
+      "Europe/London": "GB",
+      "Europe/Luxembourg": "LU",
+      "Europe/Madrid": "ES",
+      "Europe/Malta": "MT",
+      "Europe/Mariehamn": "AX",
+      "Europe/Minsk": "BY",
+      "Europe/Monaco": "MC",
+      "Europe/Moscow": "RU",
+      "Europe/Oslo": "NO",
+      "Europe/Paris": "FR",
+      "Europe/Podgorica": "ME",
+      "Europe/Prague": "CZ",
+      "Europe/Riga": "LV",
+      "Europe/Rome": "IT",
+      "Europe/Samara": "RU",
+      "Europe/San_Marino": "SM",
+      "Europe/Sarajevo": "BA",
+      "Europe/Saratov": "RU",
+      "Europe/Simferopol": "UA",
+      "Europe/Skopje": "MK",
+      "Europe/Sofia": "BG",
+      "Europe/Stockholm": "SE",
+      "Europe/Tallinn": "EE",
+      "Europe/Tirane": "AL",
+      "Europe/Ulyanovsk": "RU",
+      "Europe/Vaduz": "LI",
+      "Europe/Vatican": "VA",
+      "Europe/Vienna": "AT",
+      "Europe/Vilnius": "LT",
+      "Europe/Volgograd": "RU",
+      "Europe/Warsaw": "PL",
+      "Europe/Zagreb": "HR",
+      "Europe/Zurich": "CH",
+      "Indian/Antananarivo": "MG",
+      "Indian/Chagos": "IO",
+      "Indian/Christmas": "CX",
+      "Indian/Cocos": "CC",
+      "Indian/Comoro": "KM",
+      "Indian/Kerguelen": "TF",
+      "Indian/Mahe": "SC",
+      "Indian/Maldives": "MV",
+      "Indian/Mauritius": "MU",
+      "Indian/Mayotte": "YT",
+      "Indian/Reunion": "RE",
+      "Pacific/Apia": "WS",
+      "Pacific/Auckland": "NZ",
+      "Pacific/Bougainville": "PG",
+      "Pacific/Chatham": "NZ",
+      "Pacific/Chuuk": "FM",
+      "Pacific/Easter": "CL",
+      "Pacific/Efate": "VU",
+      "Pacific/Fakaofo": "TK",
+      "Pacific/Fiji": "FJ",
+      "Pacific/Funafuti": "TV",
+      "Pacific/Galapagos": "EC",
+      "Pacific/Gambier": "PF",
+      "Pacific/Guadalcanal": "SB",
+      "Pacific/Guam": "GU",
+      "Pacific/Honolulu": "US",
+      "Pacific/Kanton": "KI",
+      "Pacific/Kiritimati": "KI",
+      "Pacific/Kosrae": "FM",
+      "Pacific/Kwajalein": "MH",
+      "Pacific/Majuro": "MH",
+      "Pacific/Marquesas": "PF",
+      "Pacific/Midway": "UM",
+      "Pacific/Nauru": "NR",
+      "Pacific/Niue": "NU",
+      "Pacific/Norfolk": "NF",
+      "Pacific/Noumea": "NC",
+      "Pacific/Pago_Pago": "AS",
+      "Pacific/Palau": "PW",
+      "Pacific/Pitcairn": "PN",
+      "Pacific/Pohnpei": "FM",
+      "Pacific/Port_Moresby": "PG",
+      "Pacific/Rarotonga": "CK",
+      "Pacific/Saipan": "MP",
+      "Pacific/Tahiti": "PF",
+      "Pacific/Tarawa": "KI",
+      "Pacific/Tongatapu": "TO",
+      "Pacific/Wake": "UM",
+      "Pacific/Wallis": "WF"
+    }
+  },
+  "screens": [
+    {
+      "custom": false,
+      "id": "now",
+      "name": "NOW",
+      "regions": {
+        "card1": {
+          "kind": "weather-now",
+          "options": {}
+        },
+        "card2": {
+          "kind": "next-prayer",
+          "options": {}
+        },
+        "card3": {
+          "kind": "moon",
+          "options": {}
+        },
+        "clock": {
+          "kind": "clock",
+          "options": {}
+        },
+        "date": {
+          "kind": "date",
+          "options": {}
+        },
+        "sun": {
+          "kind": "sun-bar",
+          "options": {}
+        }
+      },
+      "template": "now"
+    },
+    {
+      "custom": false,
+      "id": "homelab",
+      "name": "HOMELAB",
+      "regions": {
+        "checks": {
+          "kind": "service-checks",
+          "options": {}
+        },
+        "headline": {
+          "kind": "homelab-status",
+          "options": {}
+        },
+        "machines": {
+          "kind": "machines",
+          "options": {}
+        },
+        "needs": {
+          "kind": "needs-a-look",
+          "options": {}
+        }
+      },
+      "template": "status"
+    },
+    {
+      "custom": false,
+      "id": "world",
+      "name": "WORLD",
+      "regions": {
+        "cities": {
+          "kind": "city-clocks",
+          "options": {}
+        },
+        "map": {
+          "kind": "world-map",
+          "options": {}
+        }
+      },
+      "template": "map"
+    },
+    {
+      "custom": false,
+      "id": "sky",
+      "name": "SKY",
+      "regions": {
+        "arc": {
+          "kind": "sun-arc",
+          "options": {}
+        },
+        "list": {
+          "kind": "prayer-list",
+          "options": {}
+        },
+        "moon": {
+          "kind": "moon",
+          "options": {}
+        },
+        "next": {
+          "kind": "next-prayer",
+          "options": {}
+        },
+        "sun": {
+          "kind": "sun-bar",
+          "options": {}
+        }
+      },
+      "template": "sky"
+    },
+    {
+      "custom": false,
+      "id": "weather",
+      "name": "WEATHER",
+      "regions": {
+        "hourly": {
+          "kind": "weather-24h",
+          "options": {}
+        },
+        "now": {
+          "kind": "weather-now",
+          "options": {}
+        },
+        "tiles": {
+          "kind": "weather-tiles",
+          "options": {}
+        }
+      },
+      "template": "weather"
+    },
+    {
+      "custom": false,
+      "id": "markets",
+      "name": "MARKETS",
+      "regions": {
+        "hero": {
+          "kind": "ticker-board",
+          "options": {}
+        }
+      },
+      "template": "hero"
+    },
+    {
+      "custom": false,
+      "id": "money",
+      "name": "MONEY",
+      "regions": {
+        "hero": {
+          "kind": "ticker-board",
+          "options": {}
+        }
+      },
+      "template": "hero"
+    },
+    {
+      "custom": false,
+      "id": "ahead",
+      "name": "AHEAD",
+      "regions": {
+        "hero": {
+          "kind": "events",
+          "options": {}
+        }
+      },
+      "template": "hero"
+    }
+  ],
+  "templates": [
+    {
+      "id": "now",
+      "name": "Now",
+      "regions": [
+        {
+          "h": 202.0,
+          "id": "date",
+          "size": "strip",
+          "w": 780.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 180.0,
+          "id": "clock",
+          "size": "L",
+          "w": 780.0,
+          "x": 20.0,
+          "y": 290.0
+        },
+        {
+          "h": 250.0,
+          "id": "sun",
+          "size": "strip",
+          "w": 780.0,
+          "x": 20.0,
+          "y": 470.0
+        },
+        {
+          "h": 202.0,
+          "id": "card1",
+          "size": "M",
+          "w": 448.0,
+          "x": 812.0,
+          "y": 88.0
+        },
+        {
+          "h": 202.0,
+          "id": "card2",
+          "size": "M",
+          "w": 448.0,
+          "x": 812.0,
+          "y": 302.0
+        },
+        {
+          "h": 202.0,
+          "id": "card3",
+          "size": "M",
+          "w": 448.0,
+          "x": 812.0,
+          "y": 516.0
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "regions": [
+        {
+          "h": 70.0,
+          "id": "headline",
+          "size": "strip",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 200.0,
+          "id": "machines",
+          "size": "L",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 158.0
+        },
+        {
+          "h": 184.0,
+          "id": "needs",
+          "size": "strip",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 368.0
+        },
+        {
+          "h": 174.0,
+          "id": "checks",
+          "size": "L",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 564.0
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "name": "Map",
+      "regions": [
+        {
+          "h": 434.0,
+          "id": "map",
+          "size": "hero",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 184.0,
+          "id": "cities",
+          "size": "strip",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 536.0
+        }
+      ]
+    },
+    {
+      "id": "sky",
+      "name": "Sky",
+      "regions": [
+        {
+          "h": 452.0,
+          "id": "arc",
+          "size": "L",
+          "w": 720.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 180.0,
+          "id": "sun",
+          "size": "M",
+          "w": 520.0,
+          "x": 20.0,
+          "y": 540.0
+        },
+        {
+          "h": 180.0,
+          "id": "moon",
+          "size": "S",
+          "w": 188.0,
+          "x": 552.0,
+          "y": 540.0
+        },
+        {
+          "h": 200.0,
+          "id": "next",
+          "size": "M",
+          "w": 508.0,
+          "x": 752.0,
+          "y": 88.0
+        },
+        {
+          "h": 420.0,
+          "id": "list",
+          "size": "L",
+          "w": 508.0,
+          "x": 752.0,
+          "y": 300.0
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "regions": [
+        {
+          "h": 440.0,
+          "id": "now",
+          "size": "L",
+          "w": 640.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 440.0,
+          "id": "tiles",
+          "size": "L",
+          "w": 586.0,
+          "x": 672.0,
+          "y": 88.0
+        },
+        {
+          "h": 180.0,
+          "id": "hourly",
+          "size": "strip",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 540.0
+        }
+      ]
+    },
+    {
+      "id": "hero",
+      "name": "Hero",
+      "regions": [
+        {
+          "h": 650.0,
+          "id": "hero",
+          "size": "hero",
+          "w": 1240.0,
+          "x": 20.0,
+          "y": 88.0
+        }
+      ]
+    },
+    {
+      "id": "hero-3",
+      "name": "Hero and 3",
+      "regions": [
+        {
+          "h": 632.0,
+          "id": "hero",
+          "size": "hero",
+          "w": 780.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 202.0,
+          "id": "card1",
+          "size": "M",
+          "w": 448.0,
+          "x": 812.0,
+          "y": 88.0
+        },
+        {
+          "h": 202.0,
+          "id": "card2",
+          "size": "M",
+          "w": 448.0,
+          "x": 812.0,
+          "y": 302.0
+        },
+        {
+          "h": 202.0,
+          "id": "card3",
+          "size": "M",
+          "w": 448.0,
+          "x": 812.0,
+          "y": 516.0
+        }
+      ]
+    },
+    {
+      "id": "grid-2x2",
+      "name": "Grid",
+      "regions": [
+        {
+          "h": 321.0,
+          "id": "a",
+          "size": "L",
+          "w": 614.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 321.0,
+          "id": "b",
+          "size": "L",
+          "w": 614.0,
+          "x": 646.0,
+          "y": 88.0
+        },
+        {
+          "h": 321.0,
+          "id": "c",
+          "size": "L",
+          "w": 614.0,
+          "x": 20.0,
+          "y": 417.0
+        },
+        {
+          "h": 321.0,
+          "id": "d",
+          "size": "L",
+          "w": 614.0,
+          "x": 646.0,
+          "y": 417.0
+        }
+      ]
+    },
+    {
+      "id": "board-4x2",
+      "name": "Board",
+      "regions": [
+        {
+          "h": 321.0,
+          "id": "t1",
+          "size": "S",
+          "w": 304.0,
+          "x": 20.0,
+          "y": 88.0
+        },
+        {
+          "h": 321.0,
+          "id": "t2",
+          "size": "S",
+          "w": 304.0,
+          "x": 332.0,
+          "y": 88.0
+        },
+        {
+          "h": 321.0,
+          "id": "t3",
+          "size": "S",
+          "w": 304.0,
+          "x": 644.0,
+          "y": 88.0
+        },
+        {
+          "h": 321.0,
+          "id": "t4",
+          "size": "S",
+          "w": 304.0,
+          "x": 956.0,
+          "y": 88.0
+        },
+        {
+          "h": 321.0,
+          "id": "t5",
+          "size": "S",
+          "w": 304.0,
+          "x": 20.0,
+          "y": 417.0
+        },
+        {
+          "h": 321.0,
+          "id": "t6",
+          "size": "S",
+          "w": 304.0,
+          "x": 332.0,
+          "y": 417.0
+        },
+        {
+          "h": 321.0,
+          "id": "t7",
+          "size": "S",
+          "w": 304.0,
+          "x": 644.0,
+          "y": 417.0
+        },
+        {
+          "h": 321.0,
+          "id": "t8",
+          "size": "S",
+          "w": 304.0,
+          "x": 956.0,
+          "y": 417.0
+        }
+      ]
+    },
+    {
+      "id": "photos",
+      "name": "Photos",
+      "regions": [
+        {
+          "h": 672.0,
+          "id": "photo",
+          "size": "full",
+          "w": 1280.0,
+          "x": 0.0,
+          "y": 72.0
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "hero": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "clock",
+      "kind": "clock",
+      "name": "Clock",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "seconds",
+          "label": "Seconds",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "example": "14:05",
+              "id": "24h",
+              "label": "24-hour"
+            },
+            {
+              "example": "2:05 PM",
+              "id": "12h",
+              "label": "12-hour"
+            }
+          ],
+          "default": null,
+          "inherit": "formats.clock",
+          "key": "format",
+          "label": "Clock",
+          "type": "choice"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "meridiem",
+          "label": "AM/PM",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "hero",
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "calendar",
+      "kind": "date",
+      "name": "Date",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "weekday",
+          "label": "Weekday",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "formats.date",
+          "key": "format",
+          "label": "Format",
+          "type": "dateFormat"
+        },
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "calendar.hijri",
+          "key": "hijri",
+          "label": "Hijri",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "L",
+        "M",
+        "strip"
+      ]
+    },
+    {
+      "fits": {
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "sunrise",
+      "kind": "sun-bar",
+      "name": "Sun",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "sunrise",
+          "label": "Sunrise",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "daylight",
+          "label": "Daylight",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "sunset",
+          "label": "Sunset",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "noon",
+          "label": "Noon",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "strip",
+        "M"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "weather",
+      "kind": "weather-now",
+      "name": "Weather",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "feels",
+          "label": "Feels like",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "condition",
+          "label": "Condition",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "L",
+        "M"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "tiles",
+      "kind": "weather-tiles",
+      "name": "Tiles",
+      "options": [
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "icon": "drop",
+              "id": "humidity",
+              "label": "Humidity"
+            },
+            {
+              "icon": "wind",
+              "id": "wind",
+              "label": "Wind"
+            },
+            {
+              "icon": "rain",
+              "id": "rain",
+              "label": "Rain"
+            },
+            {
+              "icon": "thermometer",
+              "id": "hilo",
+              "label": "High low"
+            }
+          ],
+          "default": [
+            "humidity",
+            "wind",
+            "rain",
+            "hilo"
+          ],
+          "key": "show",
+          "label": "Show",
+          "max": 4,
+          "min": 1,
+          "type": "multi"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "example": "12 km/h",
+              "id": "kmh",
+              "label": "km/h"
+            },
+            {
+              "example": "7 mph",
+              "id": "mph",
+              "label": "mph"
+            }
+          ],
+          "default": null,
+          "inherit": "units.wind",
+          "key": "wind",
+          "label": "Wind",
+          "type": "choice"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "example": "0.4 mm",
+              "id": "mm",
+              "label": "mm"
+            },
+            {
+              "example": "0.02 in",
+              "id": "in",
+              "label": "in"
+            }
+          ],
+          "default": null,
+          "inherit": "units.rain",
+          "key": "rain",
+          "label": "Rain",
+          "type": "choice"
+        }
+      ],
+      "sizes": [
+        "strip",
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "chart",
+      "kind": "weather-24h",
+      "name": "24 hours",
+      "options": [
+        {
+          "affects": "self",
+          "default": 24,
+          "key": "hours",
+          "label": "Hours",
+          "max": 36,
+          "min": 12,
+          "presets": [
+            12,
+            24,
+            36
+          ],
+          "step": 12,
+          "type": "count"
+        },
+        {
+          "affects": "self",
+          "default": 3,
+          "key": "labelEvery",
+          "label": "Labels",
+          "max": 6,
+          "min": 1,
+          "presets": [
+            1,
+            2,
+            3,
+            4,
+            6
+          ],
+          "type": "count"
+        }
+      ],
+      "sizes": [
+        "strip"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "prayer",
+      "kind": "next-prayer",
+      "name": "Next prayer",
+      "options": [
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "example": "Muslim World League",
+              "id": "3",
+              "label": "World League"
+            },
+            {
+              "example": "Islamic Society of North America (ISNA)",
+              "id": "2",
+              "label": "ISNA"
+            },
+            {
+              "example": "Egyptian General Authority of Survey",
+              "id": "5",
+              "label": "Egypt"
+            },
+            {
+              "example": "Umm Al-Qura University, Makkah",
+              "id": "4",
+              "label": "Umm Al-Qura"
+            },
+            {
+              "example": "University of Islamic Sciences, Karachi",
+              "id": "1",
+              "label": "Karachi"
+            },
+            {
+              "example": "Institute of Geophysics, University of Tehran",
+              "id": "7",
+              "label": "Tehran"
+            },
+            {
+              "example": "Shia Ithna-Ashari, Leva Institute, Qum",
+              "id": "0",
+              "label": "Qum"
+            },
+            {
+              "example": "Gulf Region",
+              "id": "8",
+              "label": "Gulf"
+            },
+            {
+              "example": "Kuwait",
+              "id": "9",
+              "label": "Kuwait"
+            },
+            {
+              "example": "Qatar",
+              "id": "10",
+              "label": "Qatar"
+            },
+            {
+              "example": "Majlis Ugama Islam Singapura, Singapore",
+              "id": "11",
+              "label": "Singapore"
+            },
+            {
+              "example": "Union Organization Islamic de France",
+              "id": "12",
+              "label": "France"
+            },
+            {
+              "example": "Diyanet İşleri Başkanlığı, Turkey (experimental)",
+              "id": "13",
+              "label": "Turkey"
+            },
+            {
+              "example": "Spiritual Administration of Muslims of Russia",
+              "id": "14",
+              "label": "Russia"
+            },
+            {
+              "example": "Moonsighting Committee Worldwide",
+              "id": "15",
+              "label": "Moonsighting"
+            },
+            {
+              "example": "Dubai (experimental)",
+              "id": "16",
+              "label": "Dubai"
+            },
+            {
+              "example": "Jabatan Kemajuan Islam Malaysia (JAKIM)",
+              "id": "17",
+              "label": "Malaysia"
+            },
+            {
+              "example": "Tunisia",
+              "id": "18",
+              "label": "Tunisia"
+            },
+            {
+              "example": "Algeria",
+              "id": "19",
+              "label": "Algeria"
+            },
+            {
+              "example": "Kementerian Agama Republik Indonesia",
+              "id": "20",
+              "label": "Indonesia"
+            },
+            {
+              "example": "Morocco",
+              "id": "21",
+              "label": "Morocco"
+            },
+            {
+              "example": "Comunidade Islamica de Lisboa",
+              "id": "22",
+              "label": "Lisbon"
+            },
+            {
+              "example": "Ministry of Awqaf, Islamic Affairs and Holy Places, Jordan",
+              "id": "23",
+              "label": "Jordan"
+            }
+          ],
+          "default": null,
+          "inherit": "calendar.prayer.method",
+          "key": "method",
+          "label": "Method",
+          "type": "choice"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "countdown",
+          "label": "Countdown",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "list",
+      "kind": "prayer-list",
+      "name": "Prayers",
+      "options": [
+        {
+          "affects": "self",
+          "default": [
+            "fajr",
+            "dhuhr",
+            "asr",
+            "maghrib",
+            "isha"
+          ],
+          "key": "prayers",
+          "label": "Prayers",
+          "min": 1,
+          "type": "prayers"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "dimPast",
+          "label": "Dim past",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "sky",
+          "pink"
+        ]
+      },
+      "icon": "arc",
+      "kind": "sun-arc",
+      "name": "Sun path",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "prayerTicks",
+          "label": "Prayer ticks",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "hourTicks",
+          "label": "Hour ticks",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "S": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "moon",
+      "kind": "moon",
+      "name": "Moon",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "next",
+          "label": "Next phase",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "M",
+        "S"
+      ]
+    },
+    {
+      "fits": {
+        "hero": [
+          "blue"
+        ]
+      },
+      "icon": "globe",
+      "kind": "world-map",
+      "name": "Map",
+      "options": [
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "home",
+          "key": "home",
+          "label": "Home",
+          "type": "place"
+        },
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "zones.strip",
+          "key": "cities",
+          "label": "Cities",
+          "max": 5,
+          "min": 0,
+          "type": "places"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "night",
+          "label": "Night",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "hero"
+      ]
+    },
+    {
+      "fits": {
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "clocks",
+      "kind": "city-clocks",
+      "name": "Cities",
+      "options": [
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "zones.strip",
+          "key": "cities",
+          "label": "Cities",
+          "max": 5,
+          "min": 1,
+          "type": "places"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "relative",
+          "label": "Time diff",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "strip"
+      ]
+    },
+    {
+      "fits": {
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "status",
+      "kind": "homelab-status",
+      "name": "Status",
+      "options": [
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "icon": "checks",
+              "id": "services",
+              "label": "Services"
+            },
+            {
+              "icon": "server",
+              "id": "pods",
+              "label": "Pods"
+            }
+          ],
+          "default": [
+            "services",
+            "pods"
+          ],
+          "key": "parts",
+          "label": "Parts",
+          "max": 2,
+          "min": 1,
+          "type": "multi"
+        }
+      ],
+      "sizes": [
+        "strip"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "server",
+      "kind": "machines",
+      "name": "Machines",
+      "options": [
+        {
+          "affects": "self",
+          "default": null,
+          "key": "machines",
+          "label": "Machines",
+          "max": 3,
+          "type": "machines"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "id": "cpu",
+              "label": "CPU"
+            },
+            {
+              "id": "mem",
+              "label": "Memory"
+            },
+            {
+              "id": "disk",
+              "label": "Disk"
+            }
+          ],
+          "default": [
+            "cpu",
+            "mem",
+            "disk"
+          ],
+          "key": "bars",
+          "label": "Bars",
+          "max": 3,
+          "min": 1,
+          "type": "multi"
+        }
+      ],
+      "sizes": [
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "strip": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "alert",
+      "kind": "needs-a-look",
+      "name": "Attention",
+      "options": [
+        {
+          "affects": "self",
+          "default": 2,
+          "key": "lines",
+          "label": "Lines",
+          "max": 3,
+          "min": 1,
+          "presets": [
+            1,
+            2,
+            3
+          ],
+          "type": "count"
+        }
+      ],
+      "sizes": [
+        "strip"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "checks",
+      "kind": "service-checks",
+      "name": "Services",
+      "options": [
+        {
+          "affects": "self",
+          "default": null,
+          "key": "checks",
+          "label": "Checks",
+          "type": "checks"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "id": "apps",
+              "label": "Apps"
+            },
+            {
+              "id": "platform",
+              "label": "Platform"
+            },
+            {
+              "id": "watching",
+              "label": "Watching"
+            }
+          ],
+          "default": [
+            "apps",
+            "platform",
+            "watching"
+          ],
+          "key": "groups",
+          "label": "Groups",
+          "max": 3,
+          "min": 1,
+          "type": "multi"
+        }
+      ],
+      "sizes": [
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "S": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "ticker",
+      "kind": "ticker",
+      "name": "Ticker",
+      "options": [
+        {
+          "affects": "self",
+          "default": "^GSPC",
+          "key": "symbol",
+          "label": "Symbol",
+          "type": "symbol"
+        },
+        {
+          "affects": "self",
+          "default": "",
+          "key": "label",
+          "label": "Label",
+          "maxLen": 14,
+          "type": "text"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "example": "49,281",
+              "id": "auto",
+              "label": "Auto"
+            },
+            {
+              "example": "56",
+              "id": "0",
+              "label": "None"
+            },
+            {
+              "example": "56.04",
+              "id": "2",
+              "label": "Two"
+            }
+          ],
+          "default": "auto",
+          "key": "decimals",
+          "label": "Decimals",
+          "type": "choice"
+        }
+      ],
+      "sizes": [
+        "S"
+      ]
+    },
+    {
+      "fits": {
+        "hero": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "board",
+      "kind": "ticker-board",
+      "name": "Board",
+      "options": [
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "markets",
+          "key": "symbols",
+          "label": "Symbols",
+          "max": 8,
+          "type": "symbols"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "closed",
+          "label": "Closed",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "hero"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "hero": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "events",
+      "kind": "events",
+      "name": "Events",
+      "options": [
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "icon": "events",
+              "id": "curated",
+              "label": "Curated"
+            },
+            {
+              "icon": "calendar",
+              "id": "calendar",
+              "label": "Calendar"
+            },
+            {
+              "icon": "holiday",
+              "id": "holidays",
+              "label": "Holidays"
+            }
+          ],
+          "default": [
+            "curated",
+            "calendar",
+            "holidays"
+          ],
+          "key": "sources",
+          "label": "Sources",
+          "max": 3,
+          "min": 1,
+          "type": "multi"
+        },
+        {
+          "affects": "self",
+          "default": 7,
+          "key": "rows",
+          "label": "Rows",
+          "max": 7,
+          "min": 3,
+          "presets": [
+            3,
+            5,
+            7
+          ],
+          "type": "count"
+        },
+        {
+          "affects": "self",
+          "default": 2,
+          "key": "near",
+          "label": "Near",
+          "max": 7,
+          "min": 1,
+          "presets": [
+            1,
+            2,
+            3,
+            7
+          ],
+          "type": "count"
+        },
+        {
+          "affects": "self",
+          "default": 7,
+          "key": "countdown",
+          "label": "Countdown",
+          "max": 7,
+          "min": 1,
+          "presets": [
+            1,
+            2,
+            7
+          ],
+          "type": "count"
+        }
+      ],
+      "sizes": [
+        "hero",
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "countdown",
+      "kind": "countdown",
+      "name": "Countdown",
+      "options": [
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "icon": "events",
+              "id": "curated",
+              "label": "Curated"
+            },
+            {
+              "icon": "calendar",
+              "id": "calendar",
+              "label": "Calendar"
+            },
+            {
+              "icon": "holiday",
+              "id": "holidays",
+              "label": "Holidays"
+            }
+          ],
+          "default": [
+            "curated",
+            "calendar",
+            "holidays"
+          ],
+          "key": "sources",
+          "label": "Sources",
+          "max": 3,
+          "min": 1,
+          "type": "multi"
+        },
+        {
+          "affects": "self",
+          "default": "",
+          "key": "match",
+          "label": "Match",
+          "maxLen": 24,
+          "type": "text"
+        },
+        {
+          "affects": "self",
+          "default": "",
+          "key": "label",
+          "label": "Label",
+          "maxLen": 24,
+          "type": "text"
+        }
+      ],
+      "sizes": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "fits": {
+        "L": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "M": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ],
+        "hero": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "calendar",
+      "kind": "agenda",
+      "name": "Agenda",
+      "options": [
+        {
+          "affects": "self",
+          "default": null,
+          "key": "feeds",
+          "label": "Feeds",
+          "type": "feeds"
+        },
+        {
+          "affects": "self",
+          "default": 3,
+          "key": "days",
+          "label": "Days",
+          "max": 7,
+          "min": 1,
+          "presets": [
+            1,
+            3,
+            5,
+            7
+          ],
+          "type": "count"
+        }
+      ],
+      "sizes": [
+        "hero",
+        "L",
+        "M"
+      ]
+    },
+    {
+      "fits": {
+        "full": [
+          "yellow",
+          "amber",
+          "red",
+          "blue",
+          "sky",
+          "pink",
+          "green",
+          "paper"
+        ]
+      },
+      "icon": "photo",
+      "kind": "photo",
+      "name": "Photo",
+      "options": [
+        {
+          "affects": "self",
+          "default": false,
+          "key": "caption",
+          "label": "Date taken",
+          "type": "toggle"
+        }
+      ],
+      "sizes": [
+        "full"
+      ]
+    },
+    {
+      "fits": {},
+      "icon": "bar",
+      "kind": "top-bar",
+      "name": "Top bar",
+      "options": [
+        {
+          "affects": "self",
+          "default": true,
+          "key": "clock",
+          "label": "Clock",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "seconds",
+          "label": "Seconds",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "example": "14:05",
+              "id": "24h",
+              "label": "24-hour"
+            },
+            {
+              "example": "2:05 PM",
+              "id": "12h",
+              "label": "12-hour"
+            }
+          ],
+          "default": null,
+          "inherit": "formats.clock",
+          "key": "format",
+          "label": "Format",
+          "type": "choice"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "date",
+          "label": "Date",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": null,
+          "inherit": "formats.date",
+          "key": "dateFormat",
+          "label": "Date format",
+          "type": "dateFormat"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "id": "off",
+              "label": "Off"
+            },
+            {
+              "example": "Thu",
+              "id": "short",
+              "label": "Short"
+            },
+            {
+              "example": "Thursday",
+              "id": "full",
+              "label": "Full"
+            }
+          ],
+          "default": "short",
+          "key": "weekday",
+          "label": "Weekday",
+          "type": "choice"
+        },
+        {
+          "affects": "self",
+          "default": false,
+          "key": "year",
+          "label": "Year",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": null,
+          "key": "secondClock",
+          "label": "Second clock",
+          "type": "place"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "alerts",
+          "label": "Alerts",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "default": true,
+          "key": "version",
+          "label": "Version",
+          "type": "toggle"
+        },
+        {
+          "affects": "self",
+          "choices": [
+            {
+              "id": "logo",
+              "label": "Vesper"
+            },
+            {
+              "id": "wall",
+              "label": "Wall's name"
+            },
+            {
+              "id": "screen",
+              "label": "Screen's name"
+            }
+          ],
+          "default": "logo",
+          "key": "left",
+          "label": "Left side",
+          "type": "choice"
+        }
+      ],
+      "sizes": []
+    }
+  ]
+}

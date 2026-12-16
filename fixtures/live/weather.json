@@ -1,0 +1,25 @@
+{
+  "id": "weather",
+  "ok": true,
+  "updatedAt": "2026-10-21T21:51:31.335Z",
+  "source": "Open-Meteo",
+  "stale": false,
+  "payload": {
+    "latitude": 30.02866,
+    "longitude": 31.219194,
+    "timezone": "Africa/Cairo",
+    "temperatureC": 20,
+    "humidityPct": 75,
+    "apparentC": 20.9,
+    "isDay": false,
+    "precipitationMm": 0,
+    "weatherCode": 2,
+    "windKmh": 6.8,
+    "units": {
+      "temperature": "°C",
+      "humidity": "%",
+      "precipitation": "mm",
+      "wind": "km/h"
+    }
+  }
+}

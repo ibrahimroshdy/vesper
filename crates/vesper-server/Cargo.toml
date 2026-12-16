@@ -1,0 +1,47 @@
+[package]
+name = "vesper-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vesper-types.workspace = true
+vesper-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+serde_path_to_error = "0.1"
+chrono.workspace = true
+chrono-tz.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+axum = { workspace = true, features = ["query"] }
+reqwest.workspace = true
+rusqlite = { version = "0.37", features = ["bundled"] }
+argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash"] }
+sha2 = "0.10"
+# X-Forwarded-For from trusted proxies only (already in the lockfile through reqwest).
+ipnet = "2"
+getrandom = "0.3"
+base64 = "0.22"
+png = "0.17"
+futures-util = { version = "0.3", default-features = false }
+jpeg-decoder = { version = "0.3", default-features = false }
+image-webp = "0.2"
+# Calendars added from the panel: their links and passwords sealed at rest (XChaCha20-Poly1305;
+# 0.10, as 0.11 needs Rust 1.85), and CalDAV's XML read namespace-aware, no DTD.
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+roxmltree = { version = "0.21", default-features = false, features = ["std"] }
+# Already in the lockfile through reqwest: CalDAV resolves hrefs against the address that answered.
+url = "2"
+# The lock held while the sealing key's file is made (already used by the vesper and kiosk crates).
+libc = "0.2"
+
+[dev-dependencies]
+rqrr = { version = "=0.10.1", default-features = false }
+tokio = { workspace = true, features = ["test-util"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+http-body-util = "0.1"

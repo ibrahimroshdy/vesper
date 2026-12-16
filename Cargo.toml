@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/vesper-types",
+  "crates/vesper-core",
+  "crates/vesper-server",
+  "crates/vesper-kiosk",
+  "crates/vesper",
+]
+
+[workspace.package]
+# MAJOR.MINOR of the next release; CI's version job takes the next patch from the git
+# tags (vMAJOR.MINOR.N). Bump this, never a tag, to start a new minor or major series.
+version = "0.6.0"
+edition = "2021"
+rust-version = "1.84"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+chrono-tz = "0.10"
+anyhow = "1"
+thiserror = "2"
+vesper-types = { path = "crates/vesper-types" }
+vesper-core = { path = "crates/vesper-core" }
+vesper-server = { path = "crates/vesper-server" }
+vesper-kiosk = { path = "crates/vesper-kiosk" }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "macros", "sync"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots"] }
+serde_yaml = "0.9"
+
+# Tests run the renderer over thousands of full frames: unoptimised, that took 11 of CI's
+# 15 minutes. Our crates at opt-level 1 (still debug assertions and overflow checks) and
+# dependencies at 3 make the same tests several times faster. Floating point is not
+# reordered at any level (no fast-math), so golden frames stay the same.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

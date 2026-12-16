@@ -1,0 +1,142 @@
+# Keep GHCR from growing without bound: a weekly prune of old image versions.
+#
+# Every push to main is a release here too (ci.yml: test, version, image, release),
+# and each release pushes a multi-arch index (amd64 + arm64, push-by-digest) plus
+# its per-arch children, so the package grows by three versions per push.
+#
+# Two floors, and a version must fall outside BOTH to be deleted:
+#   - everything from the last 14 days is kept, so a bad fortnight is
+#     recoverable by pulling rather than rebuilding;
+#   - at least 20 releases are kept regardless of age, so a quiet month
+#     cannot leave you with one image from an hour ago.
+#
+# Manifest-aware, and that part is not optional. A multi-arch tag is an index
+# pointing at per-arch children, and those children appear in the package list
+# as untagged versions. Deleting one leaves the tag present but unpullable,
+# discovered at the next pod restart, not at delete time. So every kept tag's
+# children are protected explicitly. The walls do not pull images (they fetch the
+# kiosk binary from the hub), so only the hub's rollback depends on these.
+#
+# The built-in GITHUB_TOKEN suffices because this package is linked to this
+# repository; no long-lived token with delete:packages exists anywhere.
+#
+# Images only. Git tags and GitHub releases are never touched: CI computes the
+# next version from `git tag -l`, so deleting tags would mint versions that
+# already exist. A pruned image is still rebuildable from its tag.
+name: Prune old container images
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"      # Sundays 03:17 UTC — off-peak, off the hour
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "List what would be deleted, delete nothing"
+        type: boolean
+        default: true
+
+permissions:
+  packages: write
+
+concurrency:
+  group: prune-images
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OWNER: ${{ github.repository_owner }}
+      PACKAGES: "vesper"
+      KEEP_DAYS: "14"
+      KEEP_MIN: "20"
+      # Scheduled runs delete. A hand-triggered run defaults to a dry run, so
+      # you can always see the list first.
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || 'false' }}
+    steps:
+      - name: Log in to GHCR
+        # imagetools needs registry auth to read a private manifest.
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Prune
+        run: |
+          python3 - "$PACKAGES" <<'PY'
+          import json, os, subprocess, sys
+          from datetime import datetime, timedelta, timezone
+
+          PACKAGES  = sys.argv[1].split(",")
+          KEEP_DAYS = int(os.environ["KEEP_DAYS"])
+          KEEP_MIN  = int(os.environ["KEEP_MIN"])
+          DRY       = os.environ["DRY_RUN"].lower() == "true"
+          OWNER     = os.environ["OWNER"]
+          API       = "user/packages/container"
+
+          def gh(*a):
+              return subprocess.run(["gh", *a], capture_output=True, text=True)
+
+          def versions(pkg):
+              raw = gh("api", "--paginate", f"{API}/{pkg}/versions?per_page=100").stdout
+              out, dec, i = [], json.JSONDecoder(), 0
+              while i < len(raw):
+                  s = raw[i:].lstrip()
+                  if not s: break
+                  i = len(raw) - len(s)
+                  obj, i = dec.raw_decode(raw, i)
+                  out.extend(obj if isinstance(obj, list) else [obj])
+              out.sort(key=lambda v: v["created_at"], reverse=True)
+              return out
+
+          def children(pkg, tag):
+              """Digests a tag's index points at — empty for a single-arch image.
+                 Deleting one of these leaves the tag present but unpullable."""
+              r = subprocess.run(["docker", "buildx", "imagetools", "inspect",
+                                  f"ghcr.io/{OWNER}/{pkg}:{tag}", "--raw"],
+                                 capture_output=True, text=True)
+              if r.returncode != 0:
+                  return None
+              return {m["digest"] for m in json.loads(r.stdout).get("manifests", [])}
+
+          cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
+          total_del = 0
+          for pkg in PACKAGES:
+              vs = versions(pkg)
+              if not vs:
+                  print(f"{pkg}: no versions, or no access with this token"); continue
+              tagged = [v for v in vs if v["metadata"]["container"]["tags"]]
+
+              # A release survives if it is inside the window OR inside the
+              # newest KEEP_MIN. Both floors, never just one.
+              keep = [v for i, v in enumerate(tagged)
+                      if i < KEEP_MIN
+                      or datetime.fromisoformat(v["created_at"].replace("Z", "+00:00")) >= cutoff]
+
+              protected = {v["name"] for v in keep}
+              for v in keep:
+                  tags = v["metadata"]["container"]["tags"]
+                  tag = next((t for t in tags if t.startswith("v")), tags[0])
+                  c = children(pkg, tag)
+                  if c is None:
+                      print(f"{pkg}: ABORT - cannot read the manifest for {tag}", file=sys.stderr)
+                      sys.exit(1)
+                  protected |= c
+
+              drop = [v for v in vs if v["name"] not in protected]
+              print(f"{pkg}: {len(vs)} versions ({len(tagged)} tagged) -> "
+                    f"keeping {len(keep)} releases and their layers "
+                    f"({len(protected)} digests), deleting {len(drop)}")
+              total_del += len(drop)
+              if DRY:
+                  for v in drop[:20]:
+                      t = ",".join(v["metadata"]["container"]["tags"]) or "(untagged)"
+                      print(f"    would delete {v['created_at'][:10]}  {t}")
+                  if len(drop) > 20:
+                      print(f"    ... and {len(drop) - 20} more")
+                  continue
+              ok = fail = 0
+              for v in reversed(drop):          # oldest first
+                  r = gh("api", "-X", "DELETE", f"{API}/{pkg}/versions/{v['id']}")
+                  ok, fail = (ok + 1, fail) if r.returncode == 0 else (ok, fail + 1)
+              print(f"    deleted {ok}, failed {fail}")
+          print(f"TOTAL {'would delete' if DRY else 'deleted'}: {total_del}")
+          PY

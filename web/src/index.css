@@ -1,0 +1,237 @@
+@import "./tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Inter, the wall's face: the repo's own variable file (assets/fonts-src), every weight. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/Inter-latin.woff2") format("woff2");
+}
+
+:root {
+  /* TREK's named layers. */
+  --z-bar: 60;
+  --z-nav: 200;
+  --z-modal: 10000;
+  --z-overlay: 99990;
+  --z-notice: 99998;
+  --z-toast: 100000;
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Phone shell: the dock is 64 px, 12 px above the home indicator. */
+  --dock-h: 64px;
+  --bottom-nav-h: calc(var(--dock-h) + 12px + env(safe-area-inset-bottom));
+  --m-safe-top: env(safe-area-inset-top);
+  --m-header-h: 56px;
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+@media (min-width: 768px) {
+  :root {
+    --bottom-nav-h: 0px;
+  }
+}
+
+html,
+body {
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Every figure in tabular digits, as the wall's clock. */
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Fields never trim with an ellipsis either (Chromium's search field does by default). */
+input,
+textarea {
+  text-overflow: clip;
+}
+/* A search field has the panel's own clear button; the browser's is a second, native one. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+body {
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: break-word;
+}
+
+/* A press on every control: 0.97. */
+.press {
+  transition: transform 140ms var(--ease-drawer), background-color 140ms var(--ease-drawer);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Focus: a hard yellow outline, signage style. */
+:focus-visible {
+  outline: 3px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+/* Content fades out under the dock on a phone: a solid band, then the page. */
+.dock-scrim {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: calc(var(--bottom-nav-h) + 4px);
+  background: rgb(var(--paper));
+  z-index: 50;
+  pointer-events: none;
+}
+
+/* Movement on the drawer curve: 140 ms small, 240 ms sheets. */
+@keyframes v-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes v-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes v-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes v-sink {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes v-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes v-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.m-fade {
+  animation: v-fade-in 240ms var(--ease-drawer);
+}
+.m-fade-out {
+  animation: v-fade-out 240ms var(--ease-drawer) forwards;
+}
+.m-sheet-in {
+  animation: v-rise 240ms var(--ease-drawer);
+}
+.m-sheet-out {
+  animation: v-sink 240ms var(--ease-drawer) forwards;
+}
+.m-card-in,
+.m-pop {
+  animation: v-pop 140ms var(--ease-drawer);
+}
+.m-card-out {
+  animation: v-pop-out 140ms var(--ease-drawer) forwards;
+}
+
+/* Reduced motion: movement becomes a 120 ms fade. */
+@media (prefers-reduced-motion: reduce) {
+  .m-fade,
+  .m-sheet-in,
+  .m-card-in,
+  .m-pop {
+    animation: v-fade-in 120ms linear;
+  }
+  .m-fade-out,
+  .m-sheet-out,
+  .m-card-out {
+    animation: v-fade-out 120ms linear forwards;
+  }
+  .press:active {
+    transform: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 120ms !important;
+  }
+}
+
+/* Page moves: a short cross-fade; the bars stay still. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+}
+.v-bar {
+  view-transition-name: v-bar;
+}
+.v-dock {
+  view-transition-name: v-dock;
+}
+
+/* The skeleton's pulse: a flat field fading, no shimmer gradient. */
+@keyframes v-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  animation: v-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* The change flash (spec B1.2): the changed area's outline holds, then fades, over 2 s. */
+@keyframes v-flash {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.v-flash {
+  animation: v-flash 2s linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v-flash {
+    animation: none;
+  }
+}
+
+/* Play: the wall's slide, four times as fast (0.9 s becomes 225 ms). */
+@keyframes v-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes v-slide-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+.v-slide-in {
+  animation: v-slide-in 225ms var(--ease-drawer);
+}
+.v-slide-out {
+  animation: v-slide-out 225ms var(--ease-drawer) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v-slide-in,
+  .v-slide-out {
+    animation: v-fade-in 120ms linear;
+  }
+}

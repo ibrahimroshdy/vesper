@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"container":"pve-exporter","endpoint":"metrics","id":"node/pve","instance":"10.42.0.23:9221","job":"pve-exporter","namespace":"pve-exporter","pod":"pve-exporter-68cb6b6958-gkng2","service":"pve-exporter"},"value":[1792630894.891,"21.3192318396883"]}]}}

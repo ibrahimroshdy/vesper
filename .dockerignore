@@ -1,0 +1,18 @@
+.git
+.superpowers
+target*
+docs
+!docs/design/decisions.md
+pi
+!pi/install.sh
+*.md
+# The panel is built inside the image (the `panel` stage) from its sources and lockfile.
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/*.tsbuildinfo
+# The docs are built inside the image (the `docs` stage); generated pages are rewritten there.
+docs-site/node_modules
+docs-site/dist
+docs-site/.astro

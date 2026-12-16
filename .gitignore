@@ -1,0 +1,11 @@
+.env
+data/
+*.log
+.DS_Store
+target*/
+.superpowers/
+node_modules/
+# Private working notes: the agent rules and the design plans and specs stay on this machine.
+CLAUDE.md
+AGENTS.md
+docs/superpowers/

@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"instance":"192.168.1.21:9100"},"value":[1792630894.207,"23.34759920423606"]},{"metric":{"instance":"192.168.1.246:9100"},"value":[1792630894.207,"25.006339955377417"]}]}}

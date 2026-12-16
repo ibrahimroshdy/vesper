@@ -1,0 +1,31 @@
+{
+  "latitude": 30.02866,
+  "longitude": 31.219194,
+  "generationtime_ms": 0.10144710540771484,
+  "utc_offset_seconds": 10800,
+  "timezone": "Africa/Cairo",
+  "timezone_abbreviation": "GMT+3",
+  "elevation": 22.0,
+  "current_units": {
+    "time": "iso8601",
+    "interval": "seconds",
+    "temperature_2m": "°C",
+    "relative_humidity_2m": "%",
+    "apparent_temperature": "°C",
+    "is_day": "",
+    "precipitation": "mm",
+    "weather_code": "wmo code",
+    "wind_speed_10m": "km/h"
+  },
+  "current": {
+    "time": "2026-10-18T20:30",
+    "interval": 900,
+    "temperature_2m": 24.6,
+    "relative_humidity_2m": 57,
+    "apparent_temperature": 24.3,
+    "is_day": 0,
+    "precipitation": 0.0,
+    "weather_code": 3,
+    "wind_speed_10m": 15.5
+  }
+}

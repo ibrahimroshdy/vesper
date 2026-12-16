@@ -1,0 +1,6 @@
+{
+  "zones": {
+    "home": "Africa/Cairo",
+    "strip": ["America/New_York", "Europe/London", "Asia/Tokyo", "Australia/Sydney"]
+  }
+}

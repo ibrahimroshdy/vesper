@@ -1,0 +1,253 @@
+[
+ {
+  "name": "adguard",
+  "group": "infrastructure",
+  "key": "infrastructure_adguard",
+  "results": [
+   {
+    "status": 200,
+    "hostname": "adguard-web.adguard.svc.cluster.local",
+    "duration": 3630170,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] < 400",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T21:59:45.053768225Z"
+   },
+   {
+    "status": 200,
+    "hostname": "adguard-web.adguard.svc.cluster.local",
+    "duration": 2794006,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] < 400",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:00:45.052911645Z"
+   },
+   {
+    "status": 200,
+    "hostname": "adguard-web.adguard.svc.cluster.local",
+    "duration": 3067702,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] < 400",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:01:45.052880552Z"
+   }
+  ]
+ },
+ {
+  "name": "proxmox",
+  "group": "infrastructure",
+  "key": "infrastructure_proxmox",
+  "results": [
+   {
+    "status": 200,
+    "hostname": "192.168.1.190",
+    "duration": 8517880,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] < 400",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T21:56:45.202820171Z"
+   },
+   {
+    "status": 200,
+    "hostname": "192.168.1.190",
+    "duration": 9004416,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] < 400",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T21:58:45.203224755Z"
+   },
+   {
+    "status": 200,
+    "hostname": "192.168.1.190",
+    "duration": 8577598,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] < 400",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:00:45.202682844Z"
+   }
+  ]
+ },
+ {
+  "name": "internet",
+  "group": "internet",
+  "key": "internet_internet",
+  "results": [
+   {
+    "status": 204,
+    "hostname": "www.gstatic.com",
+    "duration": 57836944,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] == 204",
+      "success": true
+     },
+     {
+      "condition": "[RESPONSE_TIME] < 1500",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:00:58.009549283Z"
+   },
+   {
+    "status": 204,
+    "hostname": "www.gstatic.com",
+    "duration": 57941373,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] == 204",
+      "success": true
+     },
+     {
+      "condition": "[RESPONSE_TIME] < 1500",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:01:28.008924091Z"
+   },
+   {
+    "status": 204,
+    "hostname": "www.gstatic.com",
+    "duration": 58526930,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] == 204",
+      "success": true
+     },
+     {
+      "condition": "[RESPONSE_TIME] < 1500",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:01:58.00960058Z"
+   }
+  ]
+ },
+ {
+  "name": "node-01",
+  "group": "nodes",
+  "key": "nodes_node-01",
+  "results": [
+   {
+    "hostname": "192.168.1.21",
+    "duration": 335863,
+    "conditionResults": [
+     {
+      "condition": "[CONNECTED] == true",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T21:59:58.030994109Z"
+   },
+   {
+    "hostname": "192.168.1.21",
+    "duration": 283567,
+    "conditionResults": [
+     {
+      "condition": "[CONNECTED] == true",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:00:58.032001257Z"
+   },
+   {
+    "hostname": "192.168.1.21",
+    "duration": 337799,
+    "conditionResults": [
+     {
+      "condition": "[CONNECTED] == true",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:01:58.031017779Z"
+   }
+  ]
+ },
+ {
+  "name": "kept",
+  "group": "tools",
+  "key": "tools_kept",
+  "results": [
+   {
+    "status": 200,
+    "hostname": "web.kept.svc.cluster.local",
+    "duration": 2361923,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] == 200",
+      "success": true
+     },
+     {
+      "condition": "[BODY].ok == true",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T21:59:53.682784121Z"
+   },
+   {
+    "status": 200,
+    "hostname": "web.kept.svc.cluster.local",
+    "duration": 3316286,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] == 200",
+      "success": true
+     },
+     {
+      "condition": "[BODY].ok == true",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:00:53.683295729Z"
+   },
+   {
+    "status": 200,
+    "hostname": "web.kept.svc.cluster.local",
+    "duration": 2254582,
+    "conditionResults": [
+     {
+      "condition": "[STATUS] == 200",
+      "success": true
+     },
+     {
+      "condition": "[BODY].ok == true",
+      "success": true
+     }
+    ],
+    "success": true,
+    "timestamp": "2026-10-21T22:01:53.682223999Z"
+   }
+  ]
+ }
+]

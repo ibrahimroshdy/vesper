@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+# Written by scripts/generate.mjs before every build.
+src/styles/tokens.gen.css
+src/content/docs/widgets/
+src/content/docs/templates/
+src/content/docs/design/decisions.md
+src/content/docs/design/palette.md
+src/content/docs/screens.md
+public/favicon.svg

@@ -1,0 +1,54 @@
+# The symbols the panel's symbol picker offers (plan C6): Yahoo Finance symbols with plain
+# English names, in the order the picker lists them, grouped as the panel's chips are.
+#
+# No symbol goes in unverified. Each one answered a live Yahoo chart request through the hub's
+# own quote client (widgets::markets::read_quote) with a usable price stamped within the last
+# week: `cargo test -p vesper-server -- --ignored every_catalogue_symbol_is_live`. Last run
+# 2026-11-12, all passing. The exchange words follow Yahoo's own exchange for the symbol.
+#
+# Left out on purpose: single EGX shares (COMI.CA, HRHO.CA, TMGH.CA, EAST.CA, SWDY.CA, ETEL.CA,
+# ABUK.CA, FWRY.CA, ORAS.CA, EFIH.CA). Yahoo answers for them, but every one of their prices is
+# stamped 2024-07-23: frozen, not live.
+
+- { symbol: "^GSPC", name: "S&P 500", kind: "Index", exchange: "New York", group: us }
+- { symbol: "^DJI", name: "Dow Jones", kind: "Index", exchange: "New York", group: us }
+- { symbol: "^IXIC", name: "Nasdaq Composite", kind: "Index", exchange: "New York", group: us }
+- { symbol: "^NDX", name: "Nasdaq 100", kind: "Index", exchange: "New York", group: us }
+- { symbol: "^RUT", name: "Russell 2000", kind: "Index", exchange: "Chicago", group: us }
+- { symbol: "^VIX", name: "VIX", kind: "Volatility", exchange: "Chicago", group: us }
+- { symbol: "^TNX", name: "US 10-year yield", kind: "Yield", exchange: "Chicago", group: us }
+- { symbol: "DX-Y.NYB", name: "Dollar index", kind: "Index", exchange: "New York", group: us }
+- { symbol: "SPY", name: "S&P 500 fund", kind: "Fund", exchange: "New York", group: us }
+- { symbol: "QQQ", name: "Nasdaq 100 fund", kind: "Fund", exchange: "Nasdaq", group: us }
+- { symbol: "AAPL", name: "Apple", kind: "Stock", exchange: "Nasdaq", group: us }
+- { symbol: "MSFT", name: "Microsoft", kind: "Stock", exchange: "Nasdaq", group: us }
+- { symbol: "NVDA", name: "Nvidia", kind: "Stock", exchange: "Nasdaq", group: us }
+- { symbol: "AMZN", name: "Amazon", kind: "Stock", exchange: "Nasdaq", group: us }
+- { symbol: "GOOGL", name: "Alphabet", kind: "Stock", exchange: "Nasdaq", group: us }
+- { symbol: "META", name: "Meta", kind: "Stock", exchange: "Nasdaq", group: us }
+- { symbol: "TSLA", name: "Tesla", kind: "Stock", exchange: "Nasdaq", group: us }
+
+- { symbol: "^CASE30", name: "EGX30", kind: "Index", exchange: "Cairo", group: egypt }
+
+- { symbol: "EGP=X", name: "Dollar in Egyptian pounds", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "EUREGP=X", name: "Euro in Egyptian pounds", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "GBPEGP=X", name: "Sterling in Egyptian pounds", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "EURUSD=X", name: "Euro in dollars", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "GBPUSD=X", name: "Sterling in dollars", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "JPY=X", name: "Dollar in yen", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "SAR=X", name: "Dollar in Saudi riyals", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "AED=X", name: "Dollar in UAE dirhams", kind: "Currency", exchange: "FX", group: currency }
+- { symbol: "BTC-USD", name: "Bitcoin", kind: "Crypto", exchange: "Crypto", group: currency }
+- { symbol: "ETH-USD", name: "Ether", kind: "Crypto", exchange: "Crypto", group: currency }
+
+- { symbol: "GC=F", name: "Gold", kind: "Metal", exchange: "New York", group: metals }
+- { symbol: "SI=F", name: "Silver", kind: "Metal", exchange: "New York", group: metals }
+- { symbol: "PL=F", name: "Platinum", kind: "Metal", exchange: "New York", group: metals }
+- { symbol: "PA=F", name: "Palladium", kind: "Metal", exchange: "New York", group: metals }
+- { symbol: "HG=F", name: "Copper", kind: "Metal", exchange: "New York", group: metals }
+
+- { symbol: "BZ=F", name: "Brent crude", kind: "Oil", exchange: "New York", group: energy }
+- { symbol: "CL=F", name: "WTI crude", kind: "Oil", exchange: "New York", group: energy }
+- { symbol: "NG=F", name: "Natural gas", kind: "Gas", exchange: "New York", group: energy }
+- { symbol: "RB=F", name: "Gasoline", kind: "Fuel", exchange: "New York", group: energy }
+- { symbol: "HO=F", name: "Heating oil", kind: "Fuel", exchange: "New York", group: energy }

@@ -1,0 +1,98 @@
+---
+/**
+ * The landing page's top: a poster field as the wall draws one (WORLD's blue, white type), VESPER
+ * in huge Inter, one line of purpose from the page's `hero.tagline`, and two square yellow
+ * buttons, the panel's act colour. Only the landing page has a hero.
+ *
+ * The buttons' links are made here from the base (import.meta.env.BASE_URL), so they follow the
+ * build: /docs/ on a hub, /<repo>/ on a published copy. A published copy also says which release
+ * it describes and that every hub serves its own (lib/base.mjs, astro.config.mjs).
+ */
+// Starlight's page title id (its PAGE_TITLE_ID, not exported): the skip link and #_top point at it.
+const PAGE_TITLE_ID = '_top';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline } = data.hero || {};
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const version = import.meta.env.VESPER_DOCS_VERSION;
+const published = import.meta.env.VESPER_DOCS_PUBLISHED;
+---
+
+<section class="vd-hero not-content" aria-labelledby={PAGE_TITLE_ID}>
+  <div class="vd-hero-inner">
+    <h1 id={PAGE_TITLE_ID} data-page-title>{title}</h1>
+    {tagline && <p class="vd-hero-line">{tagline}</p>}
+    <div class="vd-hero-actions">
+      <a class="vd-button" href={`${root}get-started/`}>Get started</a>
+      <a class="vd-button" href={`${root}screens/`}>See the screens</a>
+    </div>
+    {
+      published && (
+        <p class="vd-hero-note">
+          {version ? <>These pages describe Vesper {version}. </> : null}
+          Every hub serves the docs for its own release at <code>/docs</code>.
+        </p>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .vd-hero {
+    --vd-focus: rgb(var(--accent));
+    background: rgb(var(--blue));
+    color: rgb(var(--white));
+  }
+  .vd-hero-inner {
+    max-width: 67.5rem;
+    margin-inline: auto;
+    padding: clamp(2.5rem, 7vw, 5.5rem) var(--sl-content-pad-x) clamp(2.5rem, 6vw, 4.5rem);
+  }
+  h1 {
+    margin: 0;
+    font-weight: 900;
+    font-size: clamp(3.75rem, 17vw, 11rem);
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+    color: rgb(var(--white));
+  }
+  .vd-hero-line {
+    margin: 1.25rem 0 0;
+    max-width: 34ch;
+    font-size: clamp(1.25rem, 3.4vw, 1.875rem);
+    line-height: 1.25;
+    font-weight: 700;
+    color: rgb(var(--white));
+  }
+  .vd-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+  .vd-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 3rem;
+    padding: 0.75rem 1.5rem;
+    background: rgb(var(--yellow));
+    color: rgb(var(--ink));
+    font-weight: 800;
+    font-size: 1.0625rem;
+    text-decoration: none;
+  }
+  .vd-button:hover {
+    background: rgb(var(--white));
+    color: rgb(var(--black));
+  }
+  .vd-hero-note {
+    margin: 1.75rem 0 0;
+    font-size: 0.9375rem;
+    color: rgb(var(--white));
+  }
+  .vd-hero-note code {
+    color: rgb(var(--white));
+    background: transparent;
+    font-weight: 700;
+  }
+</style>

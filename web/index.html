@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The status bar takes the top bar's black (tokens.css --black; lib/theme.ts
+         THEME_COLOR). One tag; the script below sets it for the palette in use.
+         lib/contrast.test.ts holds the values together. -->
+    <meta name="theme-color" content="#0B0B0C" />
+    <script>
+      // Pre-paint palette: a pinned choice wins, else follow the system.
+      var dark = false;
+      try {
+        var t = localStorage.getItem("vesper-theme");
+        dark = t === "night" || (t !== "day" && matchMedia("(prefers-color-scheme: dark)").matches);
+      } catch (e) {}
+      if (dark) document.documentElement.classList.add("dark");
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#070402" : "#0B0B0C");
+      // Pre-paint frame: the sidebar's fold, remembered per device; the rail below 1024 px.
+      (function () {
+        var fold = null;
+        try {
+          fold = localStorage.getItem("vesper-sidebar");
+        } catch (e) {}
+        if (fold !== "full" && fold !== "rail") fold = window.innerWidth >= 1024 ? "full" : "rail";
+        document.documentElement.setAttribute("data-sidebar", fold);
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Vesper, the walls' control panel" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Vesper" />
+    <title>Vesper</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+[package]
+name = "vesper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vesper"
+path = "src/main.rs"
+
+[dependencies]
+vesper-core.workspace = true
+vesper-types.workspace = true
+vesper-server.workspace = true
+vesper-kiosk.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+axum.workspace = true
+
+# termios, to hide the password while `vesper hash-password` reads it (already in the lockfile).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tower = { version = "0.5", default-features = false, features = ["util"] }
+http-body-util = "0.1"

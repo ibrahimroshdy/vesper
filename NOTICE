@@ -1,0 +1,16 @@
+Vesper
+Copyright (C) 2026 Ibrahim Roshdy
+
+Vesper is free software: you can redistribute it and/or modify it under the terms of the GNU
+Affero General Public License, version 3 only (AGPL-3.0-only), as published by the Free Software
+Foundation. The licence's full text is in LICENSE. It covers every version of Vesper, including
+every commit made before this notice was added.
+
+Vesper is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero
+General Public License for more details.
+
+The embedded Inter font is licensed under the SIL Open Font License, Version 1.1: its copyright
+notice and licence are in assets/fonts-src/Inter-OFL.txt, and in THIRD-PARTY-NOTICES.txt.
+
+Third-party components and their licences are listed in THIRD-PARTY-NOTICES.txt.

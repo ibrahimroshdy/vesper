@@ -1,0 +1,22 @@
+name: installer
+# The wall installer (pi/install.sh) runs as root on every new wall, so it gets its own
+# check whenever it changes: shellcheck, then the installer in a Debian container against
+# a fake hub (pi/tests/run.sh). Separate from ci.yml so a release never waits on it.
+on:
+  push:
+    branches: [main]
+    paths: ["pi/**", ".github/workflows/installer.yml"]
+  pull_request:
+    paths: ["pi/**", ".github/workflows/installer.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh pi/tests/run.sh

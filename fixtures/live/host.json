@@ -1,0 +1,16 @@
+{
+  "id": "host",
+  "ok": true,
+  "updatedAt": "2026-10-21T21:58:02.465Z",
+  "source": "system",
+  "stale": false,
+  "payload": {
+    "hostname": "web-57b8dfcc6c-pblfg",
+    "cpuTempC": 70.908,
+    "load1": 3.7,
+    "memUsedBytes": 567123968,
+    "memTotalBytes": 949071872,
+    "uptimeS": 104275.09,
+    "coreCount": 4
+  }
+}

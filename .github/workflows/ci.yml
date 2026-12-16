@@ -1,0 +1,294 @@
+name: ci
+# TEST and IMAGE side by side, then TAG, then RELEASE. Nothing is tagged or released
+# unless the tests pass: the image legs push by digest only, and the merge job, which
+# needs the tests, is the one that names an image. PRs run TEST only. Every main push
+# is a release; Flux image automation elects the newest semver tag, so pushing to
+# main is the whole deploy procedure.
+#
+# Versions: Cargo.toml's [workspace.package] version owns MAJOR.MINOR (a minor or
+# major bump is a reviewed edit there); the git tags own PATCH. The version job takes
+# the next patch in that series, refuses a tag that exists or is not above every
+# earlier tag (Flux elects the highest, so a lower one would deploy nothing), and the
+# merge job creates the git tag BEFORE it names the image, so a run that fails after
+# that point never hands its number to the next run.
+#
+# Multi-arch since 2026-10-19 (ADR-0022): each leg builds natively on its own runner,
+# push-by-digest, and the image is named only once both digests exist. Both legs run
+# the same build: the panel and the docs (node stages), the hub for the leg's own
+# arch, and the wall binary for the other arch cross-built with zig, so every image
+# serves /kiosk/vesper?arch=aarch64 and ?arch=x86_64.
+#
+# Runners are pinned to `ubuntu-24.04` / `ubuntu-24.04-arm`: `ubuntu-latest` moving to
+# a new Ubuntu must never surprise a release. Revisit when 24.04 nears EOL.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Explicit version tag, vX.Y.Z, above every earlier tag. Blank = the next patch of Cargo.toml's MAJOR.MINOR."
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch, never two in parallel. The version job derives the next
+  # version by reading `git tag -l`, but the tag is only created by the merge job
+  # after the image legs, so two runs racing would both read the same latest and
+  # mint the same version. The group prevents that;
+  # the merge job's tag push, which fails on an existing tag, is the backstop.
+  #
+  # Cancelling is scoped to pull requests, where a run is tests only and killing
+  # a superseded one is free. A main push is a release: it pushes an image that
+  # Flux elects straight to production, so those queue instead of being killed
+  # part-way through.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Every date and market state on the wall resolves in this zone, and the
+      # timezone tests assert Cairo behaviour explicitly. A runner defaulting to
+      # UTC would pass a test that is wrong on the wall.
+      TZ: Africa/Cairo
+      # `target` is cached and the runner has about 14 GB free: no debug info and no incremental
+      # files keep it small enough to save (a full disk has failed a run whose tests passed).
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned to the workspace's rust-version: the lockfile is resolved against it.
+      - name: Rust toolchain
+        run: rustup toolchain install 1.84 --profile minimal --component clippy,rustfmt && rustup default 1.84
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          # Cargo.toml too: its profiles decide how everything is compiled. The fallback
+          # key keeps a near miss warm instead of starting cold.
+          key: cargo-${{ runner.os }}-1.84-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          restore-keys: cargo-${{ runner.os }}-1.84-
+      # The panel (web/) and the docs (docs-site/) are built first: crates/vesper/build.rs
+      # embeds web/dist and docs-site/dist, so the Rust tests run against the binary that
+      # ships. Node 22, as both package.json files ask and the Dockerfile's stages use.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            docs-site/package-lock.json
+      - name: Panel build
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build
+      # The docs: a page per catalog widget and template generated, every internal link and
+      # heading anchor checked (starlight-links-validator fails the build on a broken one).
+      - name: Docs build
+        working-directory: docs-site
+        run: npm ci --no-audit --no-fund && npm run build
+      # Every widget and template has its page, the environment table matches what crates/
+      # reads, no middle dots, emoji or ellipsis characters.
+      - name: Docs tests
+        working-directory: docs-site
+        run: npm test
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # THIRD-PARTY-NOTICES.txt ships in the binary (/notices.txt, `vesper notices`) and must
+      # list exactly what ships, every licence on the allowlist. After the npm installs, so
+      # node_modules is on disk. `cargo fetch` first: the build only downloads this runner's
+      # crates, but the offline `cargo metadata` in the script needs every crate in the lock
+      # file (Android and Windows ones too).
+      - name: Third-party notices are current
+        run: |
+          cargo fetch --locked
+          python3 tools/make_notices.py --check
+      # Typecheck and vitest. Here and not in the Dockerfile: the tokens test runs
+      # `cargo run -p vesper-core --example css-tokens`, so it needs this toolchain.
+      - name: Panel check
+        working-directory: web
+        run: npm run check
+
+  version:
+    # Not after the tests: the image legs start at once and push by digest only; the
+    # merge job, which names the image, waits for the tests.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.semver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Compute version
+        id: semver
+        env:
+          INPUT: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          BASE="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"/\1/p' Cargo.toml)"
+          case "$BASE" in
+            [0-9]*.[0-9]*) ;;
+            *) echo "no MAJOR.MINOR in Cargo.toml [workspace.package] version" >&2; exit 1 ;;
+          esac
+          if [ -n "$INPUT" ]; then
+            VERSION="$INPUT"
+          else
+            LAST="$(git tag -l "v$BASE.*" --sort=-v:refname | grep -E "^v$BASE\.[0-9]+$" | head -n1 || true)"
+            if [ -n "$LAST" ]; then VERSION="v$BASE.$(( ${LAST##*.} + 1 ))"; else VERSION="v$BASE.0"; fi
+          fi
+          if ! printf '%s\n' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "$VERSION is not vX.Y.Z" >&2; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            echo "$VERSION already exists; a version is never reused" >&2; exit 1
+          fi
+          NEWEST="$(git tag -l 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)"
+          if [ -n "$NEWEST" ] && [ "$(printf '%s\n%s\n' "$NEWEST" "$VERSION" | sort -V | tail -n1)" != "$VERSION" ]; then
+            echo "$VERSION is not above $NEWEST; Flux would never elect it" >&2; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION (after ${NEWEST:-none})"
+
+  docker:
+    needs: version
+    if: github.event_name != 'pull_request'
+    timeout-minutes: 45
+    # A red leg stops its sibling: nothing is named without both digests anyway.
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            key: amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            key: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          # No tags here on purpose: tags are minted by the merge job only once
+          # both arch digests exist (header comment).
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
+          # Stamped into the bundle and the health endpoint, so the running
+          # release can be identified without guessing.
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            APP_VERSION=${{ needs.version.outputs.version }}
+          # Scoped per platform so the two legs never share a cache namespace.
+          cache-from: type=gha,scope=buildkit-${{ matrix.key }}
+          cache-to: type=gha,mode=max,scope=buildkit-${{ matrix.key }}
+      - name: Export digest
+        run: echo "${{ steps.build.outputs.digest }}" > digest.txt
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.key }}
+          path: digest.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  # One manifest list per release, named only once the tests passed and both arch
+  # digests exist. The git tag comes first: once it exists the number is spent, so a
+  # failure after it can never hand the same number to the next run.
+  merge:
+    needs: [test, version, docker]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the git tag
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git tag "$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/$VERSION"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+      # vX.Y.Z is what Flux elects; latest is for people who follow every release.
+      - name: Create multi-arch manifest list
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/${{ github.repository }}
+          AMD=$(cat digests/digest-amd64/digest.txt)
+          ARM=$(cat digests/digest-arm64/digest.txt)
+          docker buildx imagetools create \
+            -t "$IMAGE:$VERSION" \
+            -t "$IMAGE:latest" \
+            "$IMAGE@$AMD" "$IMAGE@$ARM"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" | grep -E 'Platform|Digest'
+
+  release:
+    needs: [version, merge]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION exists, skipping."; exit 0
+          fi
+          PREV="$(git tag -l 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$VERSION" | head -n1 || true)"
+          {
+            echo "## Changes"
+            echo
+            if [ -n "$PREV" ]; then
+              git log --no-merges --format='- %s' "$PREV..$GITHUB_SHA"
+            else
+              git log --no-merges --format='- %s' "$GITHUB_SHA"
+            fi
+            echo
+            echo "## Image"
+            echo
+            echo '```'
+            echo "ghcr.io/${{ github.repository }}:$VERSION"
+            echo '```'
+          } > notes.md
+          gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file notes.md

@@ -1,0 +1,24 @@
+# Vesper's hub on Kubernetes, generic: edit, then `kubectl apply -k .` (or point your GitOps tool
+# here).
+#
+#   1. images: the release to run, vX.Y.Z.
+#   2. vesper.yaml: VESPER_WALL_URL (a node's LAN address and the NodePort).
+#   3. ingress.yaml: your host, ingress class and certificate.
+#   4. dashboard.yaml: your place and your sources (the docs' Config file page).
+#   5. The password, as a Secret the Deployment reads (never committed in plain text):
+#        kubectl -n vesper create secret generic vesper \
+#          --from-literal=VESPER_PASSWORD_HASH='$argon2id$...'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vesper
+resources:
+  - namespace.yaml
+  - vesper.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/ibrahimroshdy/vesper
+    newTag: vX.Y.Z
+configMapGenerator:
+  - name: vesper-config
+    files:
+      - dashboard.yaml

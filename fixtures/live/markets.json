@@ -1,0 +1,156 @@
+{
+  "id": "markets",
+  "ok": true,
+  "updatedAt": "2026-10-28T15:26:31.000Z",
+  "source": "Yahoo Finance",
+  "stale": false,
+  "payload": {
+    "provenance": "Yahoo Finance chart API (unofficial, delayed)",
+    "isFixture": false,
+    "quotes": [
+      {
+        "symbol": "^GSPC",
+        "market": "US",
+        "last": 7738.99,
+        "changeAbs": 16.389999999999418,
+        "changePct": 0.21223422163518801,
+        "isClosed": false,
+        "label": "S&P 500",
+        "asOf": 1793201181,
+        "currency": "USD"
+      },
+      {
+        "symbol": "^DJI",
+        "market": "US",
+        "last": 52536.1,
+        "changeAbs": 158.52999999999884,
+        "changePct": 0.3026677258987087,
+        "isClosed": false,
+        "label": "DOW",
+        "asOf": 1793201179,
+        "currency": "USD"
+      },
+      {
+        "symbol": "^IXIC",
+        "market": "US",
+        "last": 26473.31,
+        "changeAbs": -4.5,
+        "changePct": -0.016995363287219956,
+        "isClosed": false,
+        "label": "NASDAQ",
+        "asOf": 1793201185,
+        "currency": "USD"
+      },
+      {
+        "symbol": "^RUT",
+        "market": "US",
+        "last": 2816.169,
+        "changeAbs": -2.701000000000022,
+        "changePct": -0.09581853721526423,
+        "isClosed": false,
+        "label": "RUSSELL 2000",
+        "asOf": 1793200290,
+        "currency": "USD"
+      },
+      {
+        "symbol": "^VIX",
+        "market": "US",
+        "last": 17.26,
+        "changeAbs": -0.259999999999998,
+        "changePct": -1.48401826484017,
+        "isClosed": false,
+        "label": "VIX",
+        "asOf": 1793200276,
+        "currency": "USD"
+      },
+      {
+        "symbol": "^TNX",
+        "market": "US",
+        "last": 5.028,
+        "changeAbs": 0.034999999999999254,
+        "changePct": 0.7009813739234705,
+        "isClosed": false,
+        "label": "US 10Y",
+        "asOf": 1793200285,
+        "currency": "USD"
+      },
+      {
+        "symbol": "DX-Y.NYB",
+        "market": "US",
+        "last": 102.346,
+        "changeAbs": 0.027000000000001023,
+        "changePct": 0.026388060868454133,
+        "isClosed": false,
+        "label": "DOLLAR INDEX",
+        "asOf": 1793200591,
+        "currency": "USD"
+      },
+      {
+        "symbol": "^CASE30",
+        "market": "EGX",
+        "last": 49281.2,
+        "changeAbs": -823.6000000000058,
+        "changePct": -1.6437546901694189,
+        "isClosed": true,
+        "label": "EGX30",
+        "asOf": 1793186706,
+        "currency": "EGP"
+      },
+      {
+        "symbol": "EGP=X",
+        "market": "FX",
+        "last": 56.04,
+        "changeAbs": 0.07000000000000028,
+        "changePct": 0.12506700017866912,
+        "isClosed": false,
+        "label": "USD/EGP",
+        "asOf": 1793197995,
+        "currency": "EGP"
+      },
+      {
+        "symbol": "GC=F",
+        "market": "METAL",
+        "last": 4056.4,
+        "changeAbs": -18.199999999999818,
+        "changePct": -0.44666961174102404,
+        "isClosed": false,
+        "label": "GOLD",
+        "asOf": 1793200582,
+        "currency": "USD"
+      },
+      {
+        "symbol": "SI=F",
+        "market": "METAL",
+        "last": 53.645,
+        "changeAbs": -0.867999999999995,
+        "changePct": -1.5922807403738415,
+        "isClosed": false,
+        "label": "SILVER",
+        "asOf": 1793200593,
+        "currency": "USD"
+      },
+      {
+        "symbol": "BZ=F",
+        "market": "OIL",
+        "last": 111.77,
+        "changeAbs": 2.3599999999999994,
+        "changePct": 2.157024038022115,
+        "isClosed": false,
+        "label": "BRENT",
+        "asOf": 1793200583,
+        "currency": "USD"
+      },
+      {
+        "symbol": "CL=F",
+        "market": "OIL",
+        "last": 102.4,
+        "changeAbs": 2.5,
+        "changePct": 2.5025025025025016,
+        "isClosed": false,
+        "label": "WTI",
+        "asOf": 1793200590,
+        "currency": "USD"
+      }
+    ]
+  }
+}

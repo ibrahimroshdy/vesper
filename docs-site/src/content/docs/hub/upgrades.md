@@ -1,0 +1,58 @@
+---
+title: Upgrades and rollback
+description: How a release reaches the hub and every wall, what happens to the database, and how to go back.
+---
+
+## Upgrade
+
+Run the new release's image, `ghcr.io/ibrahimroshdy/vesper:vX.Y.Z`, in place of the old one, with
+the same volumes and environment ([releases](/docs/project/releases/) says what a release is).
+
+| Run with | Upgrade |
+|---|---|
+| Docker | `docker pull` the new tag, `docker rm -f vesper`, then the same `docker run` with the new tag |
+| Docker Compose | Change `VESPER_VERSION` in `.env`, then `docker compose up -d` |
+| Kubernetes | Change `newTag` in `kustomization.yaml` (or your GitOps tool's image policy), then apply |
+
+What follows:
+
+| Step | Who | When |
+|---|---|---|
+| The hub | It stops and starts on the new image | Seconds of downtime; walls draw through it |
+| The database | The hub runs any new migrations once, at start | As it starts |
+| Every drawing wall | The wall's own timer, `vesper-wall-update` | Within ten minutes of the hub |
+| Browser walls | The page sees the new version and loads itself again | Within ten minutes |
+| The panel | An installed panel says **A new version is ready**, Reload | On its next open |
+| These docs | Embedded in the hub: `/docs` is the new release's | With the hub |
+
+Before an upgrade you might want to undo, keep that day's nightly copy aside: going back past a
+change to the database needs it ([backups](/docs/hub/backups/)).
+
+## Walls update themselves
+
+Every ten minutes (and three minutes after boot) a drawing wall asks the hub for the checksum of
+its program. Only when it differs does it download, check, swap and restart, a few seconds of
+black. If the new program does not stay up, the old one is put back. Check or force it on the
+device:
+
+```sh
+systemctl list-timers vesper-wall-update.timer
+sudo vesper-wall-update
+vesper version
+```
+
+A wall follows its hub, never the newest release: a hub held back keeps its walls with it. The
+wall's top bar shows its version after VESPER, quietly; the panel shows it on the wall's page.
+
+## The database
+
+The schema is numbered migrations (`store/schema.sql`), run once by the hub at start, each in a
+transaction. A newer hub opens an older database. An older hub does not know a newer database's
+tables: to go back past a migration, restore the nightly copy from before the upgrade
+([backups](/docs/hub/backups/)).
+
+## Roll back
+
+Run the earlier tag the same way you upgraded. Never retag a release: tags are never moved or
+reused. If the newer release changed the database, restore the copy from before the upgrade too.
+Walls follow the hub within ten minutes.

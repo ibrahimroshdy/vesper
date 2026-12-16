@@ -1,0 +1,111 @@
+{
+  "rotation": [
+    {
+      "screen": "now",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "homelab",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "world",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "sky",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "weather",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "markets",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "money",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    },
+    {
+      "screen": "ahead",
+      "enabled": true,
+      "dwell": 14,
+      "colour": null
+    }
+  ],
+  "theme": "auto",
+  "formats": {
+    "date": "weekday-day-month",
+    "clock": "24h",
+    "temperature": "c"
+  },
+  "zones": {
+    "home": "Africa/Cairo",
+    "strip": [
+      "America/Edmonton",
+      "America/Toronto",
+      "America/Los_Angeles",
+      "America/New_York"
+    ]
+  },
+  "markets": [
+    "^GSPC",
+    "^DJI",
+    "^IXIC",
+    "^RUT",
+    "^VIX",
+    "^TNX",
+    "DX-Y.NYB"
+  ],
+  "money": [
+    "^CASE30",
+    "EGP=X",
+    "GC=F",
+    "SI=F",
+    "BZ=F",
+    "CL=F"
+  ],
+  "units": {
+    "wind": "kmh",
+    "rain": "mm"
+  },
+  "home": null,
+  "screens": {},
+  "custom": [],
+  "calendar": {
+    "rhythm": "prayer",
+    "instead": {
+      "now": "countdown",
+      "sky": "countdown"
+    },
+    "prayer": {
+      "method": null,
+      "school": "standard",
+      "highLatitude": "auto"
+    },
+    "hijri": null,
+    "holidays": {
+      "countries": null,
+      "public": true,
+      "islamic": true,
+      "christian": true,
+      "markets": true
+    }
+  }
+}

@@ -1,0 +1,174 @@
+---
+title: Photos
+description: Your photos on the wall - Immich albums or a folder, read by the hub, prepared at each wall's size, shown in the same shuffled order on every wall.
+---
+
+The hub shows photos from **Immich albums**, from **a folder** it can read, or from both. It lists
+them, prepares each one at the size of the wall that shows it, and keeps the prepared pictures on
+its disk. Walls never reach Immich or the folder: they get a finished picture from the hub.
+
+```yaml
+widgets:
+  photos:
+    immich:
+      url: https://immich.example.com
+      apiKeyEnv: IMMICH_API_KEY
+      albums: [00000000-0000-4000-8000-000000000001]
+    folder: /photos
+    cacheMb: 200
+```
+
+| | |
+|---|---|
+| Sources | `immich`, `folder` or both. Neither: the hub does not start, naming `widgets.photos` |
+| Needs | The hub (`DATA_DIR` set): the prepared pictures live under it, in `photos/cache`. Without it the hub does not start, and says so |
+| Listed | When the hub starts, then every 15 minutes, each source on its own. A source that fails keeps its last list, marked stale in the panel, and is tried again at the next minute; the other is untouched |
+| Unreachable | When Immich does not answer for a photo, it is left out for a minute and the folder fills its turns. A photo Immich no longer has is skipped |
+| Kept | At most `cacheMb` megabytes of prepared pictures (16 to 100000, default 200). The least recently shown go first |
+| Private | The Immich key never leaves the hub: not in `/api/v1/config`, a log line, an error, `/metrics` or the panel. The widget names a source by its kind only |
+| Built | Only when `widgets.photos` is in the config |
+
+Then add a screen from the [Photos](/docs/templates/photos/) template (**New screen** in a
+layout's rotation): no built-in screen shows photos.
+
+## Immich
+
+| Key | What it is |
+|---|---|
+| `url` | The server's address as you open its web page, `https://immich.example.com`. `http` or `https`, no query |
+| `apiKeyEnv` | The name of the environment variable that holds the API key, read once at start. Unset or empty: the hub does not start, naming the key and the variable, never a value |
+| `albums` | 1 to 32 album ids. An id is the last part of the album's address when it is open in Immich's web page, like `00000000-0000-4000-8000-000000000001` |
+
+**The key.** Make an API key in Immich for an account that can see the albums, with only these
+three permissions:
+
+| Permission | For |
+|---|---|
+| `album.read` | How many photos each album holds |
+| `asset.read` | The list of photos in the albums |
+| `asset.view` | Each photo's preview, the picture the hub prepares |
+
+Give it to the hub as an environment variable, never in the config file: in Compose, a line in
+`.env` (`IMMICH_API_KEY=...`); on Kubernetes, a key in the `vesper` Secret (both below).
+
+**What is read.** Written against Immich `v3.4.2` (commit `b6b4b80`, 2026-11-18), from its own
+OpenAPI document, and only these calls, all under `/api` with the key in the `x-api-key` header:
+
+| Call | What the hub takes |
+|---|---|
+| `GET /server/version` | The version. Older than 3.2: the source fails, saying the server is too old, as the search below changed form in 3.2 |
+| `GET /albums/{id}` | The album's photo count, to check the search against |
+| `POST /search/metadata` | The album's photos, 1000 a page: pictures only (not videos), on the timeline (not archived, not hidden), not in the trash |
+| `GET /assets/{id}/thumbnail?size=preview` | The preview Immich made (a JPEG, or a WebP when Immich is set to make those), upright already. Never the original file |
+
+A photo edited in Immich is prepared again. A photo removed from an album leaves the order at the
+next listing. Other Immich versions are not verified.
+
+**Redirects are not followed**, so the key is never sent to another address. If Immich's address
+answers with a redirect (to `https`, or to another name), the source fails and says so: set `url`
+to the address Immich itself answers on.
+
+## A folder
+
+| | |
+|---|---|
+| `folder` | An absolute path inside the hub's container, like `/photos`. Missing or not a folder: the hub does not start, naming `widgets.photos.folder` |
+| Read | JPEG, PNG and WebP files, by their extension, in the folder and every folder below it. Files and folders whose names start with `.` are skipped; links to folders are not followed |
+| Turned | By the photo's EXIF orientation, as a camera or phone writes it |
+| Left out | A file that is not a JPEG, PNG or WebP inside, cannot be read, is over 64 MB, or has more than 40 megapixels: counted in the panel as left out |
+
+Mount it **read-only**: the hub never writes there. The image runs as user 1000, so the files
+must be readable by that user (or by everyone).
+
+**Docker Compose**, under the `vesper` service in [compose.yaml](/docs/hub/compose/):
+
+```yaml
+    environment:
+      IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+    volumes:
+      - ./photos:/photos:ro
+```
+
+**Kubernetes**, in [vesper.yaml](/docs/hub/kubernetes/): the key from the `vesper` Secret, and
+the folder from a volume you already have (a PersistentVolumeClaim here; an `nfs:` volume works
+the same way), read-only:
+
+```yaml
+          env:
+            - name: IMMICH_API_KEY
+              valueFrom:
+                secretKeyRef: { name: vesper, key: IMMICH_API_KEY, optional: true }
+          volumeMounts:
+            - { name: photos, mountPath: /photos, readOnly: true }
+      volumes:
+        - name: photos
+          persistentVolumeClaim: { claimName: photos, readOnly: true }
+```
+
+## On the wall
+
+The [Photo](/docs/widgets/photo/) widget shows a different photo each time the rotation comes
+round to its screen. The order is shuffled, with no photo twice until all have been shown, and
+shuffled again for the next round, never starting with the photo the last round ended on. Every
+wall deals from that one order, and walls on the same layout show the same photo at the same turn.
+A photo added to a source joins at the next round. The order starts afresh when the hub restarts.
+The panel's previews show the photo a wall has, or the next one, and never take one from a wall.
+
+The photo fills the screen between the top bar and the tab bar when its shape is close (within a
+quarter either way), cropped at the edges; otherwise it is shown whole on black. **Date taken**,
+off by default, adds the day the photo was taken, when the photo says it. At night the photo is
+dimmed with the rest of the wall: half as bright at night, about a third in deep night. Never
+off.
+
+With no photo to show, the screen leaves the rotation. In the moment between a new turn and its
+picture arriving, the wall says **Photo on its way**; a drawing wall asks for the next photo while
+it shows this one, and holds no more than the two.
+
+Frame walls, the panel's pictures and the mirror get the photo drawn into the screen by the hub.
+
+## How a picture is prepared
+
+The hub fetches one picture at a time from each source, decodes one at a time, scales it to the
+wall's photo field, turns it when it is from the folder, and writes a JPEG. Decoding is held to a
+budget of about 10 megapixels, a 4K screen and a quarter:
+
+| | |
+|---|---|
+| Over 40 megapixels | Refused before it is decoded, counted as left out |
+| A baseline JPEG | Decoded at a half, a quarter or an eighth of its size where that covers the field, else the next size down, stretched at most twice; then shrunk row by row |
+| A progressive JPEG | Holds all its data while it decodes, so it is refused past 48 MiB of it: 16 megapixels with the colour halved each way (4:2:0, libjpeg's default), about 12 with it halved across (4:2:2), about 8 in full colour (4:4:4) |
+| A PNG | Shrunk row by row as it is read; one saved interlaced is held whole, refused over 16 megapixels |
+| A WebP | Held whole, refused over 16 megapixels |
+| A field over 3840 by 2160 | Made that size, keeping its shape; the wall scales it up |
+
+Measured on 2026-12-15 on an M-series Mac (the hub built from source, not the container image),
+signed in, with a folder holding one generated JPEG, a `cacheMb` of 64, and one wall asking for a
+3840 by 2160 field. Peak memory is the whole hub's:
+
+| The photo | Peak memory | First request |
+|---|---|---|
+| 7000 by 4000 (28 megapixels), baseline, full colour | 112.4 MiB | 0.74 s |
+| 4618 by 3464 (16 megapixels), progressive, half colour | 98.7 MiB | 0.65 s |
+| 3328 by 2496 (8.3 megapixels), progressive, full colour | 91.0 MiB | 0.61 s |
+| 4618 by 3464, progressive, full colour | Refused when listed: 38.8 MiB, the hub with no photo prepared | |
+
+The same request again, from the disk cache, took 0.002 s. Before this budget the 28 megapixel
+photo took the hub to 233.3 MiB and the refused one to 246.3 MiB. Signing in counts in every row
+(the password check alone takes about 19 MiB while it runs). Not measured: the container image on
+Linux, a Raspberry Pi as the hub, and a real Immich server (the tests use a stand-in that answers
+as the OpenAPI document says).
+
+**The cache's size.** A prepared picture is about 100 KB at 1920 by 900, and about 1 MB at 3840
+by 2160 (the generated photos above, full of fine noise, made 0.9 to 1.2 MB), so the default 200 MB
+holds about two thousand of the first or two hundred of the second. Walls of different shapes each get their own picture of a photo.
+
+## In the panel
+
+Settings, under **Photos**, lists each source, read only: how many photos it holds, when it was
+last listed, how many it left out, and whether it is stale, with the hub's reason. Under it: how
+much disk the prepared pictures take, of the most they may.
+
+## Not done
+
+Google Photos, iCloud, videos, live photos' motion, Immich's people, places and memories, and a
+per-wall or per-screen choice of album are not built ([not built](/docs/project/not-built/)).

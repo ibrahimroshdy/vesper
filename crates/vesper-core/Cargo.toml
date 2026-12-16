@@ -1,0 +1,22 @@
+[package]
+name = "vesper-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vesper-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
+fontdue = "=0.9.3"
+qrcodegen = "=1.8.0"
+jpeg-decoder = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+rqrr = { version = "=0.10.1", default-features = false }
+serde_json.workspace = true

@@ -1,0 +1,165 @@
+[
+  {
+    "id": "host",
+    "ok": true,
+    "updatedAt": "2026-10-22T09:29:30.000Z",
+    "source": "system",
+    "stale": false,
+    "payload": {
+      "hostname": "vesper",
+      "cpuTempC": null,
+      "load1": 0.4,
+      "memUsedBytes": 1610612736,
+      "memTotalBytes": 4294967296,
+      "uptimeS": 522000.0,
+      "coreCount": 4
+    }
+  },
+  {
+    "id": "homelab",
+    "ok": true,
+    "updatedAt": "2026-10-22T09:29:30.000Z",
+    "source": "Gatus",
+    "stale": false,
+    "payload": {
+      "provenance": "Demo checks for the documentation's pictures (fixtures/demo)",
+      "isFixture": false,
+      "proxmox": {
+        "node": "host",
+        "cpuPct": null,
+        "memPct": null,
+        "running": 0,
+        "guests": 0
+      },
+      "checks": [
+        {
+          "key": "tools_photos",
+          "label": "photos",
+          "latencyMs": 4.1,
+          "status": "UP"
+        },
+        {
+          "key": "tools_notes",
+          "label": "notes",
+          "latencyMs": 2.9,
+          "status": "UP"
+        },
+        {
+          "key": "tools_wiki",
+          "label": "wiki",
+          "latencyMs": 3.4,
+          "status": "UP"
+        },
+        {
+          "key": "tools_recipes",
+          "label": "recipes",
+          "latencyMs": 3.8,
+          "status": "UP"
+        },
+        {
+          "key": "tools_files",
+          "label": "files",
+          "latencyMs": 5.2,
+          "status": "UP"
+        },
+        {
+          "key": "tools_media",
+          "label": "media",
+          "latencyMs": 6.0,
+          "status": "UP"
+        },
+        {
+          "key": "infrastructure_dns",
+          "label": "dns",
+          "latencyMs": 1.9,
+          "status": "UP"
+        },
+        {
+          "key": "infrastructure_proxy",
+          "label": "proxy",
+          "latencyMs": 2.2,
+          "status": "UP"
+        },
+        {
+          "key": "infrastructure_storage",
+          "label": "storage",
+          "latencyMs": 3.1,
+          "status": "UP"
+        },
+        {
+          "key": "internet_internet",
+          "label": "internet",
+          "latencyMs": 41.7,
+          "status": "UP"
+        },
+        {
+          "key": "nodes_node-01",
+          "label": "node-01",
+          "latencyMs": 0.4,
+          "status": "UP"
+        },
+        {
+          "key": "monitoring_grafana",
+          "label": "grafana",
+          "latencyMs": 3.3,
+          "status": "UP"
+        },
+        {
+          "key": "monitoring_prometheus",
+          "label": "prometheus",
+          "latencyMs": 4.0,
+          "status": "UP"
+        },
+        {
+          "key": "monitoring_alertmanager",
+          "label": "alertmanager",
+          "latencyMs": 2.8,
+          "status": "UP"
+        }
+      ],
+      "summary": "UP"
+    }
+  },
+  {
+    "id": "cluster",
+    "ok": true,
+    "updatedAt": "2026-10-22T09:29:30.000Z",
+    "source": "Prometheus",
+    "stale": false,
+    "payload": {
+      "nodes": [
+        {
+          "name": "node-01",
+          "cpuPct": 18.4,
+          "memPct": 46.2,
+          "diskPct": 31.0,
+          "tempC": null,
+          "uptimeS": 522000.0,
+          "load1": 0.9
+        },
+        {
+          "name": "node-02",
+          "cpuPct": 9.7,
+          "memPct": 38.5,
+          "diskPct": 22.4,
+          "tempC": 48.0,
+          "uptimeS": 431000.0,
+          "load1": 0.5
+        }
+      ],
+      "podsRunning": 42,
+      "podsTotal": 42,
+      "podsUnhealthy": 0,
+      "alerts": [],
+      "proxmox": {
+        "name": "host",
+        "cpuPct": 12.6,
+        "memPct": 57.3,
+        "diskPct": 19.8,
+        "guestsRunning": 2,
+        "guestsTotal": 2,
+        "uptimeS": 523000.0
+      }
+    }
+  }
+]

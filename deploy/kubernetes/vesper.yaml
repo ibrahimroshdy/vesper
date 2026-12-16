@@ -1,0 +1,174 @@
+# Vesper's hub on Kubernetes: one Deployment, two volumes, two Services.
+#
+#   vesper        ClusterIP, behind the Ingress (ingress.yaml): the panel and the docs, over TLS
+#   vesper-walls  NodePort: the walls' door, plain HTTP on every node's address. A drawing wall
+#                 speaks only plain HTTP (no TLS client, on purpose), and needs no DNS or
+#                 certificate to keep drawing. VESPER_WALL_URL names this door.
+#
+# One replica, Recreate: SQLite on a ReadWriteOnce volume, and two pods writing one database file
+# is corruption. Walls keep drawing from their own copy for the seconds the hub is away.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vesper
+  labels: { app: vesper }
+spec:
+  type: ClusterIP
+  selector: { app: vesper }
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vesper-walls
+  labels: { app: vesper }
+spec:
+  type: NodePort
+  selector: { app: vesper }
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      # Any free port from 30000 to 32767; it is the port in VESPER_WALL_URL below.
+      nodePort: 30790
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vesper-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # vesper.db: walls, layouts and every version. A layout is a few KB. With photos, the
+  # prepared pictures too: widgets.photos.cacheMb, 200 MB by default.
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vesper-backups
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # 14 nightly database copies and 14 YAML exports.
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vesper
+  labels: { app: vesper }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: vesper }
+  template:
+    metadata:
+      labels: { app: vesper }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      # The image runs as uid and gid 1000 (numeric: it is `scratch`, with no passwd file).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vesper
+          # The tag is set in kustomization.yaml (images:).
+          image: ghcr.io/ibrahimroshdy/vesper
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # How walls reach the hub: a node's LAN address and the NodePort above.
+            - name: VESPER_WALL_URL
+              value: http://192.168.1.10:30790
+            # The panel is reached over TLS through the Ingress, so the session cookie is Secure.
+            - name: VESPER_COOKIE_SECURE
+              value: "1"
+            # The ingress controller's pods, whose X-Forwarded-For names the client: your cluster's
+            # pod range. Without it every sign-in is counted against the proxy's own address.
+            # - name: VESPER_TRUSTED_PROXIES
+            #   value: 10.42.0.0/16
+            # The owner's password, as its argon2id hash (Secret `vesper`, see kustomization.yaml).
+            # Optional: until it exists, sign-in answers 503 and walls still work.
+            - name: VESPER_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: vesper
+                  key: VESPER_PASSWORD_HASH
+                  optional: true
+            # The token that may send messages to the walls (`openssl rand -hex 32`), in the same
+            # Secret. Optional: without it only the panel sends them.
+            - name: VESPER_MESSAGE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vesper
+                  key: VESPER_MESSAGE_TOKEN
+                  optional: true
+            # Photos from Immich: the API key the config's apiKeyEnv names, in the same Secret
+            # (the docs' Photos page).
+            # - name: IMMICH_API_KEY
+            #   valueFrom:
+            #     secretKeyRef: { name: vesper, key: IMMICH_API_KEY, optional: true }
+          # The hub writes only to /data and /backups.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # Measured: about 6 MiB idle, under 50 MiB after drawing pictures (the docs'
+          # Requirements page).
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { memory: 192Mi }
+          # A bad config stops the hub before it listens, naming the key: a CrashLoopBackOff
+          # with one clear log line.
+          startupProbe:
+            httpGet: { path: /api/v1/health/ready, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /api/v1/health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/v1/health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: backups, mountPath: /backups }
+            # Photos from a folder, read-only: the config's widgets.photos.folder.
+            # - { name: photos, mountPath: /photos, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        # From configMapGenerator in kustomization.yaml: its content hash rolls the pod when
+        # dashboard.yaml changes (the hub reads it once, at start).
+        - name: config
+          configMap:
+            name: vesper-config
+        - name: data
+          persistentVolumeClaim: { claimName: vesper-data }
+        - name: backups
+          persistentVolumeClaim: { claimName: vesper-backups }
+        # A volume you already have that holds the photos (a PersistentVolumeClaim, or nfs:).
+        # - name: photos
+        #   persistentVolumeClaim: { claimName: photos, readOnly: true }

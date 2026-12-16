@@ -1,0 +1,48 @@
+# Market closures (spec 2026-11-12-vesper-your-calendar): the days an exchange on the wall's
+# boards is shut for a holiday, by the exchange's own date. Curated by hand from each exchange's
+# own page; never from memory. A board tile of that exchange says "Closed today" on these days.
+#
+# NYSE: https://www.nyse.com/trade/hours-calendars (where /markets/hours-calendars redirects),
+# read 2026-11-12: the 2026 and 2027 columns of its holiday table. Early closes at 1 p.m. are
+# not closures and are left out.
+#
+# EGX: https://egx.com.eg/en/Trading_calendar.aspx, read 2026-11-12 in a browser (the site
+# refuses plain HTTP clients): "Year 2026 Holidays". Its footnotes move five holidays to a
+# Thursday ("Thursday, 29th of January instead of it"): those are closed on the Thursday, not on
+# their own day. EGX had not published 2027 on 2026-11-12, so there are no 2027 rows: add them
+# from that page once it lists them.
+
+- { exchange: NYSE, date: 2026-01-01, name: "New Year's Day" }
+- { exchange: NYSE, date: 2026-01-19, name: "Martin Luther King, Jr. Day" }
+- { exchange: NYSE, date: 2026-02-16, name: "Washington's Birthday" }
+- { exchange: NYSE, date: 2026-04-03, name: "Good Friday" }
+- { exchange: NYSE, date: 2026-05-25, name: "Memorial Day" }
+- { exchange: NYSE, date: 2026-06-19, name: "Juneteenth" }
+- { exchange: NYSE, date: 2026-07-03, name: "Independence Day" }
+- { exchange: NYSE, date: 2026-09-07, name: "Labor Day" }
+- { exchange: NYSE, date: 2026-11-26, name: "Thanksgiving Day" }
+- { exchange: NYSE, date: 2026-12-25, name: "Christmas Day" }
+- { exchange: NYSE, date: 2027-01-01, name: "New Year's Day" }
+- { exchange: NYSE, date: 2027-01-18, name: "Martin Luther King, Jr. Day" }
+- { exchange: NYSE, date: 2027-02-15, name: "Washington's Birthday" }
+- { exchange: NYSE, date: 2027-03-26, name: "Good Friday" }
+- { exchange: NYSE, date: 2027-05-31, name: "Memorial Day" }
+- { exchange: NYSE, date: 2027-06-18, name: "Juneteenth" }
+- { exchange: NYSE, date: 2027-07-05, name: "Independence Day" }
+- { exchange: NYSE, date: 2027-09-06, name: "Labor Day" }
+- { exchange: NYSE, date: 2027-11-25, name: "Thanksgiving Day" }
+- { exchange: NYSE, date: 2027-12-24, name: "Christmas Day" }
+
+- { exchange: EGX, date: 2026-01-01, name: "Banks Holiday" }
+- { exchange: EGX, date: 2026-01-07, name: "Coptic Christmas" }
+- { exchange: EGX, date: 2026-01-29, name: "Police Day and 25 January Revolution" }
+- { exchange: EGX, date: 2026-03-19, days: 5, name: "Eid al-Fitr" }
+- { exchange: EGX, date: 2026-04-12, days: 2, name: "Easter and Sham El Nessim" }
+- { exchange: EGX, date: 2026-04-25, name: "Sinai Liberation Day" }
+- { exchange: EGX, date: 2026-05-07, name: "Labour Day" }
+- { exchange: EGX, date: 2026-05-26, days: 6, name: "Eid al-Adha" }
+- { exchange: EGX, date: 2026-06-18, name: "Islamic New Year" }
+- { exchange: EGX, date: 2026-07-02, name: "30 June Revolution" }
+- { exchange: EGX, date: 2026-07-23, name: "23 July Revolution" }
+- { exchange: EGX, date: 2026-08-27, name: "Prophet's Birthday" }
+- { exchange: EGX, date: 2026-10-08, name: "Armed Forces Day" }

@@ -1,0 +1,28 @@
+{
+  "id": "prayer",
+  "ok": true,
+  "updatedAt": "2026-10-21T21:01:31.084Z",
+  "source": "Aladhan",
+  "stale": false,
+  "payload": {
+    "date": "22-10-2026",
+    "weekday": "Thursday",
+    "hijri": {
+      "date": "11-05-1448",
+      "month": "Jumādá al-ūlá",
+      "year": "1448"
+    },
+    "prayers": {
+      "Fajr": "05:34",
+      "Dhuhr": "12:40",
+      "Asr": "15:53",
+      "Maghrib": "18:17",
+      "Isha": "19:35"
+    },
+    "method": {
+      "id": 5,
+      "name": "Egyptian General Authority of Survey"
+    },
+    "timezone": "Africa/Cairo"
+  }
+}
