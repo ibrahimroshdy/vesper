@@ -44,6 +44,26 @@ rc=$?
 rc_nonzero "refuses an unfilled placeholder" "$rc"
 contains "explains the missing address" "$OUT" "has no hub address"
 
+echo "--- https"
+VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "https://192.168.1.10:7900" >"$OUT" 2>&1
+rc=$?
+rc_nonzero "refuses an https hub address" "$rc"
+contains "says why" "$OUT" "walls speak plain http"
+
+echo "--- a desktop holds the screen"
+mkdir -p /tmp/fake
+cat >/tmp/fake/systemctl <<'FAKE'
+#!/bin/sh
+# Only the display manager is running here.
+[ "$*" = "is-active --quiet display-manager.service" ]
+FAKE
+chmod +x /tmp/fake/systemctl
+PATH="/tmp/fake:$PATH" sh "$I" --hub "$HUB" >"$OUT" 2>&1
+rc=$?
+rc_nonzero "stops under a desktop" "$rc"
+contains "says a desktop is running" "$OUT" "a desktop is running"
+absent "installed nothing" /usr/local/bin/vesper
+
 echo "--- hub answers badly"
 VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "http://127.0.0.1:9" >"$OUT" 2>&1
 rc=$?
@@ -64,6 +84,13 @@ rc_zero "exits zero" "$rc"
 for n in 1 2 3 4 5 6 7; do contains "printed step $n" "$OUT" "[$n/7]"; done
 contains "tells the owner to claim" "$OUT" "Open the panel, Walls, Claim"
 contains "prints what it would enable" "$OUT" "would run systemctl enable vesper-wall.service"
+# Run at the device's own keyboard, stopping the login prompt takes the installer's terminal
+# away: everything that must survive comes first (pi/tests/tty1.sh proves it on a real tty1).
+if grep -qF "disable --now getty" "$OUT"; then bad "leaves the login prompt to the wall's own start"; else ok "leaves the login prompt to the wall's own start"; fi
+line() { grep -nF "systemctl $1" "$OUT" | head -n 1 | cut -d: -f1; }
+for first in "enable vesper-wall.service" "enable --now vesper-wall-update.timer"; do
+  check "$first comes before the prompt goes" test "$(line "$first")" -lt "$(line "disable getty@tty1.service")"
+done
 check "binary runs" /usr/local/bin/vesper version
 check "user exists" id vesper
 check "state dir is 0700" sh -c "[ \"\$(stat -c %a /var/lib/vesper)\" = 700 ]"
@@ -75,6 +102,8 @@ contains "unit has the test display" "$U" "--display png:/tmp/x"
 contains "unit has the suggested name" "$U" '--suggest-name "Kitchen"'
 contains "unit has a memory ceiling" "$U" "MemoryMax=128M"
 contains "unit restarts always" "$U" "Restart=always"
+contains "unit's output goes to the journal" "$U" "StandardOutput=journal"
+contains "unit's errors go to the journal" "$U" "StandardError=journal"
 contains "unit frees tty1" "$U" "Conflicts=getty@tty1.service"
 check "update timer written" test -f /etc/systemd/system/vesper-wall-update.timer
 check "update helper is current" sh -c '/usr/local/bin/vesper-wall-update | grep -q "already current"'
@@ -88,6 +117,13 @@ rc=$?
 rc_zero "idempotent" "$rc"
 contains "rewritten unit keeps the display" "$U" "--display png:/tmp/x"
 if grep -qF "suggest-name" "$U"; then bad "no stale name"; else ok "no stale name"; fi
+
+echo "--- a run on a claimed wall"
+echo '{}' >/var/lib/vesper/layout.json
+VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "$HUB" >"$OUT" 2>&1
+rc_zero "exits zero" "$?"
+contains "says it is claimed already" "$OUT" "claimed already"
+if grep -qF "shows a claim code" "$OUT"; then bad "promises no claim code"; else ok "promises no claim code"; fi
 
 echo "--- uninstall"
 sh "$I" --uninstall >"$OUT" 2>&1

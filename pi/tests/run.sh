@@ -15,7 +15,7 @@ PI=$(dirname "$HERE")
 
 echo "== shellcheck"
 docker run --rm -v "$PI:/mnt:ro" "$SHELLCHECK_IMAGE" \
-  /mnt/install.sh /mnt/tests/run.sh /mnt/tests/container.sh
+  /mnt/install.sh /mnt/tests/run.sh /mnt/tests/container.sh /mnt/tests/tty1.sh
 echo "shellcheck clean"
 
 echo "== installer in $DEBIAN_IMAGE against a fake hub"

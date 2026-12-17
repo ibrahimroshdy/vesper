@@ -3,7 +3,7 @@
 A wall is any screen that shows Vesper. The hub (the Vesper server) decides what each wall shows;
 a wall only draws it. Walls are never cluster nodes.
 
-You need the hub's wall address, `http://<hub>:<port>` (the homelab's is on the LAN, plain HTTP).
+You need the hub's wall address, `http://<hub>:<port>` (a hub on your LAN, plain HTTP).
 Below it is written `HUB`.
 
 ## A Raspberry Pi
@@ -37,9 +37,11 @@ screen attached to the machine itself:
 curl -fsSL HUB/install | sudo sh
 ```
 
-The wall takes over the first console (`tty1`), so the login prompt on that screen goes away.
-Keep an SSH session open to get in. A VM needs a virtual display device (a graphics adapter that
-shows up as `/dev/dri/card0`, for example virtio-gpu); a VM with no display has nothing to draw on.
+The wall takes over the first console (`tty1`), so the login prompt on that screen goes away. The
+command works at the device's own keyboard too, but turn SSH on first: it is how you get in
+afterwards. A desktop (GNOME, KDE) holds the screen, so the installer stops there and says so.
+A VM needs a virtual display device (a graphics adapter that shows up as `/dev/dri/card0` or
+another `card*`, for example virtio-gpu); a VM with no display has nothing to draw on.
 
 ## A browser as a wall
 
@@ -55,7 +57,12 @@ program. When it differs, the wall downloads the new one, checks it, swaps it in
 
 ```sh
 systemctl list-timers vesper-wall-update.timer
-sudo vesper-wall-update            # check now
+```
+
+Check now:
+
+```sh
+sudo vesper-wall-update
 ```
 
 ## Uninstall
@@ -68,17 +75,36 @@ or, if you saved the script, `sudo sh install.sh --uninstall`. This stops the wa
 program, units, key, folder and user, and gives the login prompt on `tty1` back. Then open the
 panel, **Walls**, and forget the wall so its entry goes away.
 
+### When the hub is gone
+
+The command above needs the hub to answer. Without it, do the same by hand:
+
+```sh
+sudo systemctl disable --now vesper-wall.service vesper-wall-update.timer
+sudo rm -f /etc/systemd/system/vesper-wall.service /etc/systemd/system/vesper-wall-update.*
+sudo rm -f /usr/local/bin/vesper /usr/local/bin/vesper.prev /usr/local/bin/vesper-wall-update
+sudo systemctl daemon-reload
+sudo rm -rf /var/lib/vesper
+sudo userdel vesper
+sudo systemctl enable --now getty@tty1.service
+```
+
+The last line gives the login prompt on the screen back.
+
 ## Troubleshooting
 
 | What you see | What it means | What to do |
 |---|---|---|
 | `no display was found` | No `/dev/dri/card*` and no `/dev/fb0`. | Plug in the screen before boot and reboot. On a VM, add a graphics device. Or use the browser wall. |
-| `the hub ... did not answer` | The device can not reach the hub. | `curl HUB/api/v1/health` from the device. Check the address, the Wi-Fi, and that the hub is up. |
+| `a desktop is running on this device` | A desktop holds the screen, so a wall cannot draw there. | Use the browser wall on it. Or `sudo systemctl set-default multi-user.target`, reboot, run this again. |
+| `starts with https://` | A wall speaks plain http to the hub. | Use the hub's wall address, `http://` and a port. |
+| `the hub ... did not answer` | The device cannot reach the hub. | `curl HUB/api/v1/health` from the device. Check the address, the Wi-Fi, and that the hub is up. |
 | `does not match the hub's checksum` | A damaged download. | Run the command again. |
 | `does not run on this device` | The hub has no build for this device. | Check `uname -m` is `aarch64` or `x86_64`, and the hub runs the latest release. |
-| The screen is black and the log says `set_crtc` or `DRM master` | The display refused a non-root program. | The installer already retries once as root. If it still fails: `journalctl -u vesper-wall -n 30`. To do it by hand, set `User=root` in `/etc/systemd/system/vesper-wall.service`, then `sudo systemctl daemon-reload && sudo systemctl restart vesper-wall`. |
+| The screen is black and the log says `another program holds this screen` | A desktop or another display program started after the wall was installed. | Stop it; the wall tries again every few seconds. |
+| The screen is black and the log says `set_crtc` and nothing about another program | The display refused a non-root program. | The installer already retries once as root. If it still fails: `journalctl -u vesper-wall -n 30`. To do it by hand, set `User=root` in `/etc/systemd/system/vesper-wall.service`, then `sudo systemctl daemon-reload && sudo systemctl restart vesper-wall`. |
 | The login prompt keeps coming back | `getty@tty1` was started again. | `sudo systemctl disable --now getty@tty1`, then `sudo systemctl restart vesper-wall`. |
-| The code never appears, the screen shows OFFLINE | The wall can not reach the hub. | Same as "did not answer". The wall keeps showing its last layout and recovers by itself. |
+| The code never appears, the screen shows OFFLINE | The wall cannot reach the hub. | Same as "did not answer". The wall keeps showing its last layout and recovers by itself. |
 
 Useful commands:
 
@@ -95,3 +121,6 @@ a fake hub (Docker and python3 needed). With no display it must stop at step 1; 
 `VESPER_TEST_DISPLAY=png:/tmp/x` it must get through all seven steps; `--uninstall` must leave
 nothing behind.
 
+`sh pi/tests/tty1.sh` types the one command at a real `tty1`, in an Ubuntu container with systemd,
+and checks the wall is up after it and after a reboot. Run it by hand when step 7 or the service
+changes.

@@ -13,8 +13,9 @@ curl -fsSL HUB/install | sudo sh -s -- --name "Desk"
 | | |
 |---|---|
 | An old laptop | Its own panel is the wall. The lid stays open; set the power settings so it does not sleep |
-| A VM | Needs a virtual display device that shows up as `/dev/dri/card0` (virtio-gpu, for example). A VM with no display has nothing to draw on: use a [browser wall](/docs/walls/browser/) |
-| A desktop session | The wall takes `tty1`. A graphical login on `tty1` is replaced; keep an SSH session open to get in |
+| A VM | Needs a virtual display device that shows up as `/dev/dri/card0` or another `card*` (virtio-gpu, for example). A VM with no display has nothing to draw on: use a [browser wall](/docs/walls/browser/) |
+| A desktop (GNOME, KDE and the like) | It holds the screen, so a wall cannot draw there and the installer stops and says so. Keep the desktop and open `HUB/display` in its [browser](/docs/walls/browser/), or start without it: `sudo systemctl set-default multi-user.target`, reboot, run the command again |
+| The login prompt | The wall takes the first console (`tty1`) from it, and its keyboard does nothing from then on. Turn SSH on first (`sudo apt-get install -y openssh-server`): it is how you get in afterwards. The command itself can be typed at the device's own keyboard |
 | macOS, Windows | Not walls. Open `HUB/display` in a browser instead |
 
 For a test without a screen, a wall can draw to PNG files on any machine (from a checkout):

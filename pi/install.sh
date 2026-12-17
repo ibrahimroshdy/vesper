@@ -28,8 +28,10 @@ die() {
   exit 1
 }
 
+# Never fails: at the device's own keyboard, step 7 takes this terminal away, and the rest of
+# the step has to run all the same.
 say() {
-  printf '%s\n' "$*"
+  printf '%s\n' "$*" 2>/dev/null || true
 }
 
 usage() {
@@ -123,15 +125,16 @@ case $HUB in
 esac
 case $HUB in
   @@*) die "this script has no hub address. Download it from your hub (curl -fsSL http://<hub>/install) or pass --hub http://<hub>:<port>." ;;
-  http://* | https://*) ;;
-  *) die "the hub address '$HUB' must start with http:// or https://." ;;
+  http://*) ;;
+  https://*) die "the hub address '$HUB' starts with https://, and walls speak plain http to the hub. Use the hub's wall address, for example http://192.168.1.10:7900 (VESPER_WALL_URL on the hub)." ;;
+  *) die "the hub address '$HUB' must start with http://, for example http://192.168.1.10:7900." ;;
 esac
 HUB=${HUB%/}
 
 if [ -n "$NAME" ]; then
   case $NAME in
     *'"'* | *\\* | *\$* | *%* | *\`*)
-      die "the name can not contain a quote, backslash, dollar, percent or backtick. Choose a plainer name."
+      die "the name cannot contain a quote, backslash, dollar, percent or backtick. Choose a plainer name."
       ;;
   esac
   # A newline would break the unit file.
@@ -158,6 +161,10 @@ if [ -n "$TEST_DISPLAY" ]; then
   say "      test display: $DISPLAY_ARG"
 else
   DISPLAY_ARG=auto
+  # A desktop holds the screen: the wall would draw where nobody sees it.
+  if systemctl is-active --quiet display-manager.service 2>/dev/null; then
+    die "a desktop is running on this device and holds its screen, so a wall cannot draw there. Use the browser wall instead: open $HUB/display in a browser on it. Or start without the desktop: sudo systemctl set-default multi-user.target, then reboot and run this again."
+  fi
   FOUND=
   for node in /dev/dri/card* /dev/fb0; do
     if [ -e "$node" ]; then
@@ -235,6 +242,9 @@ if [ -n "$NAME" ]; then
   EXEC="$EXEC --suggest-name \"$NAME\""
 fi
 
+# StandardInput=tty would send the wall's own words to the screen it draws over, so its output
+# goes to the journal by name.
+#
 # MemoryMax is a ceiling for a leak, not a budget. DRM master: the first opener of the
 # card node becomes master when nothing else holds it. If the log says set_crtc was
 # refused, step 7 switches User= to root, the one documented fallback.
@@ -253,6 +263,8 @@ ExecStartPre=+/usr/bin/chown $WALL_USER:tty /dev/tty1
 ExecStartPre=+/usr/bin/chmod 660 /dev/tty1
 ExecStart=$EXEC
 StandardInput=tty
+StandardOutput=journal
+StandardError=journal
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
@@ -352,31 +364,43 @@ fi
 say "[7/$TOTAL] Starting the wall."
 
 sd daemon-reload
-# The wall takes the first console, so the login prompt there has to go.
-sd disable --now getty@tty1.service
+# The wall takes the first console, so the login prompt there has to go. Run at that console,
+# this script loses its terminal the moment the prompt stops: so the wall and its updates are
+# enabled first, the hang-up is ignored, and the prompt is only disabled here. The wall's own
+# start stops it (Conflicts= in its unit).
 sd enable vesper-wall.service
 sd enable --now vesper-wall-update.timer
+trap '' HUP
+sd disable getty@tty1.service
+say "      this screen's login prompt goes away now, so get in over SSH from here on."
+say "      If the prompt comes back instead of the wall, log in there and run:"
+say "      journalctl -u vesper-wall -n 30 --no-pager"
+sd restart --no-block vesper-wall.service
 
 if [ "$HAVE_SYSTEMD" = 1 ]; then
-  sd restart vesper-wall.service
   sleep 8
   if ! systemctl is-active --quiet vesper-wall.service; then
     say "      the wall did not stay up as $WALL_USER, trying once as root (the display may need DRM master)"
     journalctl -u vesper-wall -n 8 --no-pager || true
     sed -i "s/^User=$WALL_USER\$/User=root/" "$UNIT_DIR/vesper-wall.service"
     sd daemon-reload
-    sd restart vesper-wall.service
+    sd restart --no-block vesper-wall.service
     sleep 8
   fi
   if ! systemctl is-active --quiet vesper-wall.service; then
     journalctl -u vesper-wall -n 12 --no-pager || true
-    sd disable --now vesper-wall.service || true
+    sd disable --now vesper-wall.service vesper-wall-update.timer || true
     sd enable --now getty@tty1.service || true
-    die "the wall would not start, even as root. The last log lines are above. Fix the cause (see pi/README.md, Troubleshooting) and run this again; the login prompt is back on the screen."
+    die "the wall would not start, even as root. Its last log lines are above. $HUB/docs/walls/troubleshooting/ says what they mean. Fix the cause and run this again; the login prompt is back on the screen."
   fi
 else
   say "      (test: the wall would be running now)"
 fi
 
 say ""
-say "Done. This screen now shows a claim code. Open the panel, Walls, Claim, and type it."
+# The wall keeps its layout only while the hub knows it.
+if [ -s "$STATE/layout.json" ]; then
+  say "Done. This wall is claimed already, and this screen shows its layout."
+else
+  say "Done. This screen now shows a claim code. Open the panel, Walls, Claim, and type it."
+fi
