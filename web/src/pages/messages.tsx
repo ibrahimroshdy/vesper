@@ -112,7 +112,7 @@ function Write() {
             }
           }}
           error={tooLong ?? fieldError("text")}
-          hint={`${length(text)} of ${MESSAGE_TEXT_MAX} characters. Letters, digits and punctuation; no emoji.`}
+          hint={`${length(text)} of ${MESSAGE_TEXT_MAX} characters. The wall's font has Western European letters, digits and punctuation.`}
         />
         <TextField
           label="Title, if you want one"

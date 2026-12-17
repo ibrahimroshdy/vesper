@@ -11,13 +11,13 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, invalidateLayouts, useCatalog, useLayout, useVersions } from "../api";
+import { api, useCatalog, useLayout, useVersions } from "../api";
 import type { Catalog, Layout, LayoutDetail, Poster, Rect } from "../api/types";
 import { ChevronRight, Plus } from "../components/icons";
 import { ScreenPicture } from "../components/screen-picture";
 import { BarActions, BarTitle } from "../components/shell-bar";
 import { Thumb } from "../components/thumb";
-import { undoTo, useApply } from "../components/use-apply";
+import { type Change, useApply, useUndo } from "../components/use-apply";
 import { usePicture } from "../components/use-picture";
 import { useSymbolNames } from "../components/use-symbol-names";
 import { type Applied, useWidgetDraft, WidgetEditor } from "../components/widget-editor";
@@ -37,10 +37,11 @@ import { ToggleTrack } from "../components/ui/toggle";
 import { TextField } from "../components/ui/field";
 import { Button } from "../components/ui/button";
 import { editorKey, isTyping, nextRegion } from "../lib/editor-keys";
-import { errorMessage } from "../lib/errors";
 import { patchSlot } from "../lib/layout-edit";
 import { usePosterColour } from "../lib/poster-colour";
 import { useIsDesk } from "../lib/useBreakpoint";
+import { useCloseOnBack } from "../lib/useCloseOnBack";
+import { useUnsaved } from "../lib/useUnsaved";
 import { useUrlDetail } from "../lib/useUrlState";
 import { cn } from "../lib/utils";
 import { removeCustomScreen, renameCustomScreen, resolveScreen, type ResolvedScreen, screenPosters, screenTitle, valueChips } from "../lib/widgets";
@@ -66,7 +67,7 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
   const [region, setRegion] = useUrlDetail("region");
   const [naming, setNaming] = useUrlDetail("rename");
   const [flash, setFlash] = useState<Rect[]>([]);
-  const [lastUndo, setLastUndo] = useState<number | null>(null);
+  const [lastUndo, setLastUndo] = useState<Change | null>(null);
   const apply = useApply(slug);
   const toast = useToast();
   const confirm = useConfirm();
@@ -75,9 +76,10 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
   const symbolName = useSymbolNames();
   const s = resolveScreen(l, catalog, screen);
   const slot = l.rotation.find((x) => x.screen === screen);
-  const { draft, setDraft, dirty } = useWidgetDraft(detail, !!region);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  const { draft, setDraft, dirty, drop } = useWidgetDraft(detail, catalog, screen, region);
+  // The desktop's right pane asks like a sheet does; on a phone the sheet itself asks.
+  const edited = desk && dirty;
+  const mayLeave = useUnsaved(edited);
 
   // The picture as it is now, and the version before it (for the hold).
   const now = usePicture(["preview", slug, screen, JSON.stringify(l)], () => api.preview(slug, l, { screen }));
@@ -102,7 +104,7 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
   /** After any apply: the changed area flashes, and Cmd Z knows where to go back to. */
   const applied = useCallback(
     async (a: Applied) => {
-      setLastUndo(a.before);
+      setLastUndo({ before: a.before, made: a.rev });
       try {
         const r = await api.previewChanged(slug, a.layout, { screen, before: a.before });
         showFlash(r.changed);
@@ -119,31 +121,20 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
     else if (r.key !== undefined) toast.show(r.message, "error");
   };
 
+  const undoChange = useUndo();
   const undo = useCallback(async () => {
     if (lastUndo === null) return toast.show("Nothing to undo here yet");
-    try {
-      await undoTo(slug, lastUndo);
-      setLastUndo(null);
-      toast.show("Undone");
-      void invalidateLayouts();
-    } catch (e) {
-      toast.show(errorMessage(e), "error");
-    }
-  }, [lastUndo, slug, toast]);
+    if (await undoChange(slug, lastUndo)) setLastUndo(null);
+  }, [lastUndo, slug, toast, undoChange]);
 
-  /** Another part, asking first when an edit would be lost. */
+  /** Another part, or none, asking first when an edit would be lost. */
   const goRegion = useCallback(
     async (id: string) => {
-      if (id === region) return;
-      if (
-        dirtyRef.current &&
-        !(await confirm({ title: "Throw away this change?", body: "It has not been applied.", confirmLabel: "Throw away", cancelLabel: "Keep editing", tone: "danger" }))
-      )
-        return;
-      setRegion(id);
+      if (id !== region && (await mayLeave())) setRegion(id);
     },
-    [confirm, region, setRegion],
+    [mayLeave, region, setRegion],
   );
+  useCloseOnBack(edited, () => void goRegion(""), true, true);
 
   // The desktop's keys.
   useEffect(() => {
@@ -168,7 +159,7 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
         // Into the part's options.
         requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-pane] [data-option] button, [data-pane] [data-option] input")?.focus());
       } else if (a.kind === "close") {
-        if (region && !isTyping(e.target)) setRegion("");
+        if (region && !isTyping(e.target)) void goRegion("");
       } else if (a.kind === "undo") {
         e.preventDefault();
         void undo();
@@ -176,7 +167,7 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [desk, s, region, goRegion, setRegion, undo]);
+  }, [desk, s, region, goRegion, undo]);
 
   if (!s || !slot)
     return (
@@ -276,6 +267,7 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
       onCancel={() => setRegion("")}
       onApplied={(a) => {
         void applied(a);
+        drop();
         setRegion("");
       }}
     />
@@ -292,6 +284,7 @@ function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Ca
       onCancel={() => setRegion("")}
       onApplied={(a) => {
         void applied(a);
+        drop();
         setRegion("");
       }}
     />
@@ -521,8 +514,9 @@ function RenameScreen({ open, current, onClose, onSave }: { open: boolean; curre
       closeOnBack={false}
       title="Rename screen"
       dirty={name !== current}
+      onSubmit={() => void onSave(name.trim()).then(setErr)}
       footer={
-        <Button className="w-full" disabled={!name.trim() || tooLong || name === current} onClick={() => void onSave(name.trim()).then(setErr)}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || tooLong || name === current}>
           Apply
         </Button>
       }

@@ -3,8 +3,8 @@
  * the drawer curve and follows the visual viewport, so the keyboard never covers a field;
  * drag it down by its bar, or by its content once that is at the top, to dismiss it. From
  * 768 px a centred card. Back, Escape, the scrim and Close all close it, the top one first.
- * It ends in an explicit Apply (the caller's button); `dirty` asks before throwing an edit away
- * (TREK's discard guard).
+ * It ends in an explicit Apply (the caller's button, `type="submit"` with `onSubmit`, so Enter
+ * in a field presses it); `dirty` asks before throwing an edit away, whichever way out is taken.
  *
  * `closeOnBack={false}` for a sheet whose open state is the URL (`?screen=`): Back already
  * closes it.
@@ -14,12 +14,12 @@ import { attachSheetDrag } from "../../lib/sheet-drag";
 import { useIsPhone } from "../../lib/useBreakpoint";
 import { useCloseOnBack } from "../../lib/useCloseOnBack";
 import { useFocusTrap } from "../../lib/useFocusTrap";
+import { useUnsaved } from "../../lib/useUnsaved";
 import { useOverlayLayer } from "../../lib/useOverlayLayer";
 import { usePresence } from "../../lib/usePresence";
 import { cn } from "../../lib/utils";
 import { useVisibleBox } from "../../lib/visual-viewport";
 import { Close } from "../icons";
-import { useConfirm } from "./confirm";
 
 const KEYBOARD_PX = 80;
 
@@ -33,6 +33,7 @@ export function Sheet({
   dirty = false,
   variant = "bottom",
   wide = false,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -47,43 +48,34 @@ export function Sheet({
   variant?: "bottom" | "card";
   /** From 768 px a wider card (48 rem): for a picture that must be big (fitting a screen). */
   wide?: boolean;
+  /** Enter in a field, or the footer's submit button. */
+  onSubmit?: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const phone = useIsPhone();
   const card = variant === "card";
-  const confirm = useConfirm();
   const { shown, leaving } = usePresence(open, card || !phone ? 140 : 240);
 
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  const edited = open && dirty;
+  const mayLeave = useUnsaved(edited);
   const tryClose = useCallback(async () => {
-    if (
-      dirtyRef.current &&
-      !(await confirm({
-        title: "Throw away this change?",
-        body: "It has not been applied.",
-        confirmLabel: "Throw away",
-        cancelLabel: "Keep editing",
-        tone: "danger",
-      }))
-    )
-      return;
-    onClose();
-  }, [confirm, onClose]);
+    if (await mayLeave()) onClose();
+  }, [mayLeave, onClose]);
 
   const { dismissible } = useOverlayLayer(open, () => void tryClose());
   const box = useVisibleBox(open && phone);
-  useCloseOnBack(open, onClose, closeOnBack);
+  useCloseOnBack(open, () => void tryClose(), closeOnBack || edited, edited);
   useFocusTrap(panelRef, open);
 
   const drags = open && phone && !card;
   useEffect(() => {
     const panel = panelRef.current;
     if (!drags || !panel) return;
-    return attachSheetDrag(panel, { strip: stripRef.current, onDismiss: onClose, leaveMs: 240 });
-  }, [drags, onClose]);
+    // With an edit in it the sheet comes back up, and asks.
+    return attachSheetDrag(panel, { strip: stripRef.current, onDismiss: () => void tryClose(), stays: edited, leaveMs: 240 });
+  }, [drags, edited, tryClose]);
 
   if (!shown) return null;
   const keyboard =
@@ -95,6 +87,13 @@ export function Sheet({
       : { top: 0, bottom: 0 }),
     "--sheet-clear": clear,
   } as unknown as CSSProperties;
+
+  const inside = (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-4">{children}</div>
+      {footer && <div className="shrink-0 border-t-2 border-ink bg-paper px-4 py-3">{footer}</div>}
+    </>
+  );
 
   return (
     <div
@@ -147,8 +146,20 @@ export function Sheet({
             </button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-4">{children}</div>
-        {footer && <div className="shrink-0 border-t-2 border-ink bg-paper px-4 py-3">{footer}</div>}
+        {onSubmit ? (
+          <form
+            noValidate
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSubmit();
+            }}
+          >
+            {inside}
+          </form>
+        ) : (
+          inside
+        )}
       </div>
     </div>
   );

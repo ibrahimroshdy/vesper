@@ -37,10 +37,31 @@ export const useWalls = (q: { q?: string; status?: WallStatus | ""; page?: numbe
   useQuery({ queryKey: [...keys.walls, "list", q], queryFn: () => api.walls(q), refetchInterval: 15_000 });
 export const useWall = (slug: string) =>
   useQuery({ queryKey: [...keys.walls, "one", slug], queryFn: () => api.wall(slug), refetchInterval: 15_000 });
-export const useLayouts = (q: { q?: string; page?: number }) =>
-  useQuery({ queryKey: [...keys.layouts, "list", q], queryFn: () => api.layouts(q) });
+/** Every layout, newest change first: the hub answers 20 a page, and a picker shows them all. */
+export const useLayouts = () =>
+  useQuery({
+    queryKey: [...keys.layouts, "list"],
+    queryFn: async () => {
+      const { items, total } = await api.layouts({ page: 1 });
+      for (let page = 2; items.length < total; page++) {
+        const next = await api.layouts({ page });
+        if (!next.items.length) break;
+        items.push(...next.items);
+      }
+      return items;
+    },
+  });
 export const useLayout = (slug: string) =>
   useQuery({ queryKey: [...keys.layouts, "one", slug], queryFn: () => api.layout(slug), enabled: !!slug });
+/** The screens that come round with the data there is now (`lib/schedule` `playing`). */
+export const useTurns = (slug: string) =>
+  useQuery({
+    queryKey: [...keys.layouts, "turns", slug],
+    queryFn: () => api.turns(slug),
+    enabled: !!slug,
+    refetchInterval: 15_000,
+    select: (a) => a.turns,
+  });
 export const useVersions = (q: { layout?: string; q?: string; kind?: VersionKind | ""; page?: number }) =>
   useQuery({ queryKey: [...keys.versions, q], queryFn: () => api.versions(q) });
 export const useVersion = (id: number | null) =>

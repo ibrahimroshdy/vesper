@@ -107,6 +107,11 @@ describe("v2: widgets, options and custom screens in words", () => {
     off.rotation.at(-1)!.enabled = false;
     expect(changes(layout, off, cat)).toEqual(["Kitchen off"]);
   });
+  it("the rain's unit in words", () => {
+    const inches = { ...base, units: { ...base.units, rain: "in" as const } };
+    expect(changes(base, inches, cat)).toEqual(["Rain in inches"]);
+    expect(changes(inches, base, cat)).toEqual(["Rain in mm"]);
+  });
   it("without the catalog it still says which screen", () => {
     const b = withOption(base, cat, "weather", "tiles", "show", ["wind"]);
     expect(changes(base, b)).toEqual(["WEATHER: tiles changed"]);

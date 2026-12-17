@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, invalidateLayouts, useLayouts, useTemplates } from "../api";
-import type { LayoutListItem } from "../api/types";
+import { type LayoutListItem, PAGE_SIZE } from "../api/types";
 import { BarActions } from "../components/shell-bar";
 import { Button, ButtonLink } from "../components/ui/button";
 import { TextField } from "../components/ui/field";
@@ -28,13 +28,16 @@ const SPEC = {
 
 export default function LayoutsPage() {
   const { state, page, update } = useListState(SPEC);
-  const layouts = useLayouts({ q: state.q, page });
+  const layouts = useLayouts();
   const [creating, setCreating] = useUrlDetail("new");
 
-  // The hub filters by name and pages; "in use" is a filter on the page it sent.
-  const items = (layouts.data?.items ?? []).filter(
-    (l) => !state.use || (state.use === "used" ? l.walls.length > 0 : l.walls.length === 0),
+  const q = state.q.trim().toLowerCase();
+  const found = (layouts.data ?? []).filter(
+    (l) =>
+      (!q || l.name.toLowerCase().includes(q) || l.slug.includes(q)) &&
+      (!state.use || (state.use === "used" ? l.walls.length > 0 : l.walls.length === 0)),
   );
+  const items = found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const groups: { title: string | null; items: LayoutListItem[] }[] =
     state.group === "use"
       ? [
@@ -106,7 +109,7 @@ export default function LayoutsPage() {
           </Section>
         ))
       )}
-      {layouts.data && <Pager page={page} total={layouts.data.total} onPage={(p) => update({ page: p })} noun="layouts" />}
+      {layouts.data && <Pager page={page} total={found.length} onPage={(p) => update({ page: p })} noun="layouts" />}
       <NewLayoutSheet open={!!creating} onClose={() => setCreating("")} />
     </Page>
   );
@@ -114,7 +117,7 @@ export default function LayoutsPage() {
 
 export function NewLayoutSheet({ open, onClose, from }: { open: boolean; onClose: () => void; from?: string }) {
   const templates = useTemplates();
-  const layouts = useLayouts({});
+  const layouts = useLayouts();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [source, setSource] = useState<string | null>(null);
@@ -133,7 +136,7 @@ export function NewLayoutSheet({ open, onClose, from }: { open: boolean; onClose
 
   const options = [
     ...(templates.data ?? []).map((t) => ({ id: `t:${t.id}`, label: t.name, hint: "Template" })),
-    ...(layouts.data?.items ?? []).map((l) => ({ id: `l:${l.slug}`, label: `A copy of ${l.name}`, hint: "Layout" })),
+    ...(layouts.data ?? []).map((l) => ({ id: `l:${l.slug}`, label: `A copy of ${l.name}`, hint: "Layout" })),
   ];
 
   const create = async () => {
@@ -145,8 +148,8 @@ export function NewLayoutSheet({ open, onClose, from }: { open: boolean; onClose
         from: kind === "t" ? { template: Number(id) } : { layout: id },
       });
       void invalidateLayouts();
-      onClose();
-      navigate(`/layouts/${encodeURIComponent(made.slug)}`, { viewTransition: true });
+      // In the sheet's own place: closing it first is a step back, which would take this one back.
+      navigate(`/layouts/${encodeURIComponent(made.slug)}`, { viewTransition: true, replace: true });
     } catch (e) {
       setErr(errorMessage(e));
     } finally {
@@ -161,8 +164,9 @@ export function NewLayoutSheet({ open, onClose, from }: { open: boolean; onClose
       closeOnBack={false}
       title="New layout"
       dirty={!!name}
+      onSubmit={() => void create()}
       footer={
-        <Button className="w-full" disabled={!name.trim() || !source || busy} onClick={() => void create()}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || !source || busy}>
           Create
         </Button>
       }

@@ -112,7 +112,7 @@ export function changes(a: Layout, b: Layout, cat?: Catalog): string[] {
   out.push(...list("Money", a.money, b.money));
   if ((a.home?.name ?? null) !== (b.home?.name ?? null)) out.push(b.home ? `Home ${b.home.name}` : "Home from the zone");
   if (a.units && b.units && a.units.wind !== b.units.wind) out.push(`Wind in ${b.units.wind === "kmh" ? "km/h" : "mph"}`);
-  if (a.units && b.units && a.units.rain !== b.units.rain) out.push(`Rain in ${b.units.rain}`);
+  if (a.units && b.units && a.units.rain !== b.units.rain) out.push(`Rain in ${b.units.rain === "in" ? "inches" : b.units.rain}`);
   out.push(...calendarChanges(a, b, cat));
   out.push(...widgetChanges(a, b, cat, screenName, added, removed));
   return out;

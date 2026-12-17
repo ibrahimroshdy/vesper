@@ -22,7 +22,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, invalidateLayouts, useCatalog, useLayout, useTemplates } from "../api";
+import { api, invalidateLayouts, useCatalog, useLayout, useTemplates, useTurns } from "../api";
 import { HubError } from "../api/client";
 import type { Catalog, Layout, LayoutDetail, Place } from "../api/types";
 import { MAX_SCREEN_NAME } from "../api/types";
@@ -33,7 +33,7 @@ import { BarActions, BarTitle } from "../components/shell-bar";
 import { Thumb } from "../components/thumb";
 import { YourCalendar } from "../components/your-calendar";
 import { DateAndTime } from "../components/date-and-time";
-import { appliedWords, undoTo, useApply } from "../components/use-apply";
+import { appliedWords, useApply, useUndo } from "../components/use-apply";
 import { Button, PlainButton } from "../components/ui/button";
 import { useConfirm } from "../components/ui/confirm";
 import { TextField } from "../components/ui/field";
@@ -51,7 +51,7 @@ import { summary } from "../lib/diff";
 import { errorMessage } from "../lib/errors";
 import { moveSlot, patchSlot } from "../lib/layout-edit";
 import { localTime, placeLine, placePrompt } from "../lib/places";
-import { loopWords } from "../lib/schedule";
+import { loopWords, playing as plays } from "../lib/schedule";
 import { useUrlDetail } from "../lib/useUrlState";
 import { cn, plural } from "../lib/utils";
 import { addCustomScreen, screenTitle, withHome } from "../lib/widgets";
@@ -90,6 +90,8 @@ export default function LayoutPage() {
 function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catalog }) {
   const slug = d.slug;
   const l = d.layout;
+  const turns = useTurns(slug);
+  const loop = plays(l.rotation, turns.data);
   const apply = useApply(slug);
   const [sheet, setSheet] = useUrlDetail("do");
   const [creating, setCreating] = useUrlDetail("new");
@@ -126,7 +128,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
     <Page wide>
       <BarTitle>{d.name}</BarTitle>
       <BarActions>
-        <Button small onClick={() => setPlaying("1")} aria-label="Play the rotation" className="max-md:min-h-[40px]">
+        <Button small onClick={() => setPlaying("1")} aria-label="Play the rotation">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
             <path d="M6 4l14 8-14 8z" />
           </svg>
@@ -148,7 +150,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-small font-bold text-mute">
-          {loopWords(l.rotation)}
+          {loopWords(loop)}
           {d.walls.length ? `, on ${d.walls.join(", ")}` : ", on no wall yet"}
         </p>
         <p className="text-small font-bold text-mute">Hold to move</p>
@@ -158,6 +160,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
         detail={d}
         catalog={catalog}
         lit={lit}
+        skipped={turns.data ? l.rotation.filter((s) => s.enabled && !loop.some((p) => p.screen === s.screen)).map((s) => s.screen) : []}
         onChange={(next, screen) => {
           setLit(screen);
           void direct(next);
@@ -168,7 +171,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
       <WholeLayout detail={d} catalog={catalog} onChange={(next) => void direct(next)} />
 
       <p className="text-small">
-        <Link to="/templates" className="font-bold underline underline-offset-4">
+        <Link to="/templates" className="press inline-flex min-h-[44px] items-center font-bold underline underline-offset-4">
           Templates
         </Link>{" "}
         hold layouts to start from.
@@ -215,12 +218,15 @@ function Board({
   detail: d,
   catalog,
   lit,
+  skipped,
   onChange,
   onNew,
 }: {
   detail: LayoutDetail;
   catalog: Catalog;
   lit: string | null;
+  /** On, with nothing to show yet: walls skip them until there is. */
+  skipped: string[];
   onChange: (next: Layout, screen: string) => void;
   onNew: () => void;
 }) {
@@ -276,7 +282,7 @@ function Board({
     >
       <ol aria-label="Rotation" className="grid grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-3 xl:grid-cols-4">
         {on.map((s, i) => (
-          <Tile key={s.screen} slug={d.slug} layout={l} screen={s.screen} name={name(s.screen)} n={i + 1} dwell={s.dwell} lit={lit === s.screen} />
+          <Tile key={s.screen} slug={d.slug} layout={l} screen={s.screen} name={name(s.screen)} n={i + 1} dwell={s.dwell} lit={lit === s.screen} skipped={skipped.includes(s.screen)} />
         ))}
       </ol>
       <OffTray>
@@ -326,6 +332,7 @@ function Tile({
   lit,
   off,
   small,
+  skipped,
 }: {
   slug: string;
   layout: Layout;
@@ -336,6 +343,7 @@ function Tile({
   lit?: boolean;
   off?: boolean;
   small?: boolean;
+  skipped?: boolean;
 }) {
   const drag = useDraggable({ id: screen });
   const drop = useDroppable({ id: screen });
@@ -366,7 +374,7 @@ function Tile({
         ref={drag.setNodeRef}
         {...drag.listeners}
         {...drag.attributes}
-        aria-label={`${name}, ${off ? "off" : `${n} in the loop, ${dwell} seconds`}. Open it, or hold to move`}
+        aria-label={`${name}, ${off ? "off" : `${n} in the loop, ${dwell} seconds`}${skipped ? ", nothing to show yet, so walls skip it" : ""}. Open it, or hold to move`}
         aria-roledescription="sortable"
         aria-pressed={undefined}
         className="grid w-full touch-manipulation gap-1"
@@ -386,6 +394,7 @@ function Tile({
           <span className={cn("min-w-0", off && "text-mute")}>{name}</span>
           {!off && <span className="font-bold">{dwell} s</span>}
         </span>
+        {skipped && <span className="text-small text-mute">Nothing to show yet, so walls skip it</span>}
       </PlainButton>
     </li>
   );
@@ -517,8 +526,8 @@ function NewScreenSheet({ open, onClose, detail: d, catalog }: { open: boolean; 
       const { layout, id } = addCustomScreen(d.layout, catalog, template, name.trim());
       const r = await apply(d, layout, `New screen ${name.trim()}`);
       if (r.ok) {
-        onClose();
-        navigate(`/layouts/${encodeURIComponent(d.slug)}/screens/${encodeURIComponent(id)}`, { viewTransition: true });
+        // In the sheet's own place: closing it first is a step back, which would take this one back.
+        navigate(`/layouts/${encodeURIComponent(d.slug)}/screens/${encodeURIComponent(id)}`, { viewTransition: true, replace: true });
       } else setErr(r.message);
     } catch (e) {
       setErr(errorMessage(e));
@@ -533,8 +542,9 @@ function NewScreenSheet({ open, onClose, detail: d, catalog }: { open: boolean; 
       closeOnBack={false}
       title="New screen"
       dirty={!!name}
+      onSubmit={() => void create()}
       footer={
-        <Button className="w-full" disabled={!name.trim() || tooLong || busy} onClick={() => void create()}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || tooLong || busy}>
           Make it
         </Button>
       }
@@ -653,8 +663,9 @@ function RenameSheet({ open, onClose, detail }: { open: boolean; onClose: () => 
       closeOnBack={false}
       title="Rename layout"
       dirty={name !== detail.name}
+      onSubmit={() => save.mutate()}
       footer={
-        <Button className="w-full" disabled={!name.trim() || name === detail.name || save.isPending} onClick={() => save.mutate()}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || name === detail.name || save.isPending}>
           Apply
         </Button>
       }
@@ -708,8 +719,9 @@ export function NameSheet({
       closeOnBack={false}
       title={title}
       dirty={!!name}
+      onSubmit={() => void go()}
       footer={
-        <Button className="w-full" disabled={!name.trim() || busy} onClick={() => void go()}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || busy}>
           {action}
         </Button>
       }
@@ -726,6 +738,7 @@ function ApplyTemplateSheet({ open, onClose, detail }: { open: boolean; onClose:
   const templates = useTemplates();
   const [pick, setPick] = useState<string | null>(null);
   const toast = useToast();
+  const undo = useUndo();
   const confirm = useConfirm();
   useEffect(() => {
     if (open) setPick(null);
@@ -744,16 +757,7 @@ function ApplyTemplateSheet({ open, onClose, detail }: { open: boolean; onClose:
       void invalidateLayouts();
       onClose();
       toast.show(appliedWords(ans.appliedTo), "ok", {
-        action: {
-          label: "Undo",
-          onClick: () =>
-            void undoTo(detail.slug, detail.rev)
-              .then(() => {
-                toast.show("Undone");
-                return invalidateLayouts();
-              })
-              .catch((e) => toast.show(errorMessage(e), "error")),
-        },
+        action: { label: "Undo", onClick: () => void undo(detail.slug, { before: ans.rev - 1, made: ans.rev }) },
       });
     } catch (e) {
       toast.show(errorMessage(e), "error");

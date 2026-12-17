@@ -31,7 +31,12 @@ and searches.
 option. A value that breaks a rule is said at the field and not applied.
 
 The sheet ends in **Apply to N walls** and **Cancel**. The toast says what changed, in History's
-words, with **Undo** for ten seconds. Leaving an edited sheet asks first.
+words, with **Undo** for ten seconds.
+
+An edit is safe until you apply it or throw it away. Every way out of an edited sheet asks first:
+Cancel, Back, a tap outside, a link. When someone else changes the layout meanwhile, your edit
+stays and now sits on top of theirs: press Apply again. When the panel signs you out, the edit is
+there again after you sign in, in the same tab.
 
 ![The toast on a phone: WEATHER: Rain off, applied to 1 wall, with Undo](../../../assets/panel/applied-390.webp)
 

@@ -56,7 +56,7 @@ test("claim a browser wall from /display", async ({ page, browser }) => {
   await sheet.getByLabel("Name").fill("Hall");
   await shot(page, "claim-sheet");
   await sheet.getByRole("button", { name: "Claim", exact: true }).click();
-  await expect(page.getByText("Hall is claimed. It shows Living room within one poll.")).toBeVisible();
+  await expect(page.getByText("Hall is claimed. It shows Living room in a moment.")).toBeVisible();
   await expect(page.getByText(code, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("main").getByText("Hall", { exact: true })).toBeVisible();
 

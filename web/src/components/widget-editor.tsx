@@ -5,11 +5,12 @@
  * widgets that fit the region's size; Cancel, and Apply, which goes live with Undo. The same
  * body is a bottom sheet on a phone and the right pane of the three-pane editor on a desktop.
  */
-import { useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, SIGNED_OUT } from "../api";
 import type { Catalog, Layout, LayoutDetail } from "../api/types";
 import { summary } from "../lib/diff";
 import { usePosterColour } from "../lib/poster-colour";
+import { rebase, same } from "../lib/rebase";
 import { cn, plural } from "../lib/utils";
 import { isInherited, resolveScreen, valueOn, widgetsFitting, withOption, withWidget } from "../lib/widgets";
 import { Check } from "./icons";
@@ -28,17 +29,56 @@ export interface Applied {
   layout: Layout;
 }
 
-export function useWidgetDraft(detail: LayoutDetail, open: boolean) {
-  const [draft, setDraft] = useState<Layout>(detail.layout);
-  useEffect(() => {
-    if (open) setDraft(detail.layout);
-    // Only on opening: a background refetch must not wipe what is being chosen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-  // Only an open editor has an edit to lose.
-  const dirty = useMemo(() => open && JSON.stringify(draft) !== JSON.stringify(detail.layout), [open, draft, detail.layout]);
-  return { draft, setDraft, dirty };
+interface Edit {
+  /** Which part of which screen: another one starts clean. */
+  key: string;
+  /** The layout the edit was made on, and what it made of it. */
+  base: Layout;
+  mine: Layout;
 }
+
+const KEPT = "vesper.edit";
+
+/** An edit the end of the session cut short, once, for the same part. */
+function kept(key: string): Edit | null {
+  try {
+    const e = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as Edit | null;
+    return e && e.key === key ? e : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The change being made to one part (`part`, "" while none is open), always on the newest layout:
+ * what someone else applies meanwhile shows under it and is sent back as they left it.
+ */
+export function useWidgetDraft(detail: LayoutDetail, catalog: Catalog, screen: string, part: string) {
+  const key = part && `${detail.slug}/${screen}/${part}`;
+  const [edit, setEdit] = useState<Edit | null>(() => kept(key));
+  const mine = key && edit?.key === key ? edit : null;
+  // A part that closed or changed leaves nothing for the next time it opens.
+  useEffect(() => {
+    setEdit((e) => (e && e.key !== key ? null : e));
+    sessionStorage.removeItem(KEPT);
+  }, [key]);
+
+  const draft = useMemo(() => (mine ? rebase(catalog, mine.base, mine.mine, detail.layout) : detail.layout), [catalog, mine, detail.layout]);
+  const dirty = useMemo(() => !!mine && !same(draft, detail.layout), [mine, draft, detail.layout]);
+  const setDraft = useCallback((l: Layout) => setEdit({ key, base: detail.layout, mine: l }), [key, detail.layout]);
+  const drop = useCallback(() => setEdit(null), []);
+
+  useEffect(() => {
+    if (!mine) return; // Not `dirty`: an apply on its way already shows as applied.
+    const keep = () => sessionStorage.setItem(KEPT, JSON.stringify(mine));
+    window.addEventListener(SIGNED_OUT, keep);
+    return () => window.removeEventListener(SIGNED_OUT, keep);
+  }, [mine]);
+  return { draft, setDraft, dirty, drop };
+}
+
+/** Someone else's change came first: the edit is still here, on top of theirs now. */
+export const NOT_YET = "Not applied yet. Your change sits on the latest now: press Apply again.";
 
 /** The applied-to words on the button: "Apply to 1 wall", or "Apply" when no wall uses it. */
 export const applyWords = (walls: number) => (walls ? `Apply to ${plural(walls, "wall")}` : "Apply");
@@ -128,7 +168,7 @@ function EditorBody({
     const res = await apply(detail, draft, summary(detail.layout, draft, catalog));
     setBusy(false);
     if (res.ok) onApplied({ rev: res.rev, before: res.before, layout: draft });
-    else setErr(res.message);
+    else setErr(res.conflict ? NOT_YET : res.message);
   };
 
   const body = (

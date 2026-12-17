@@ -11,7 +11,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useWall } from "../api";
+import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useTurns, useWall } from "../api";
 import type { Catalog, LayoutDetail, ThemeChoice, WallSummary } from "../api/types";
 import { LivePicture } from "../components/mirror";
 import { Ring } from "../components/ring";
@@ -34,7 +34,7 @@ import { addWall } from "../lib/add-wall";
 import { errorMessage } from "../lib/errors";
 import { revLine, revMismatch, when } from "../lib/format";
 import { screenSize } from "../lib/screen-fit";
-import { rotationNow, scheduleAt, upNext } from "../lib/schedule";
+import { playing, rotationNow, scheduleAt, upNext } from "../lib/schedule";
 import { useIsDesk } from "../lib/useBreakpoint";
 import { useNow } from "../lib/useNow";
 import { useUrlDetail } from "../lib/useUrlState";
@@ -82,12 +82,16 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
   const mismatch = revMismatch(w);
   const size = screenSize(w);
   const shared = ld ? ld.walls.length : 0;
-  const rotation = ld?.layout.rotation ?? [];
+  const turns = useTurns(slug && w.layout.slug);
+  const rotation = playing(ld?.layout.rotation ?? [], turns.data);
   // The rotation's own clock: it stands still while messages are up (W24).
   const rot = rotationNow(w.hold, nowMs / 1000);
-  const at = scheduleAt(rotation, rot);
+  const first = scheduleAt(rotation, rot);
+  // An offline wall shows nothing now: its screens are listed, none of them lit or counted down.
+  const at = w.online ? first : null;
   const name = (id: string) => (ld ? screenTitle(ld.layout, catalog, id) : id.toUpperCase());
   const next = upNext(rotation, rot, desk ? 4 : 7);
+  const strip = first ? [first.screen, ...next] : [];
 
   const duplicate = useMutation({
     mutationFn: async () => {
@@ -101,11 +105,13 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
     onError: (e) => toast.show(errorMessage(e), "error"),
   });
 
-  const identify = () =>
+  const identify = () => {
+    if (!w.online) return toast.show(`${w.name} is offline, so it cannot show its name.`, "error");
     void api
       .identify(slug)
       .then(() => toast.show(`${w.name} shows its name for 10 seconds`))
       .catch((e) => toast.show(errorMessage(e), "error"));
+  };
 
   const forget = async () => {
     const ok = await confirm({
@@ -127,8 +133,10 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
 
   const mirror = (
     <Link to={`/walls/${encodeURIComponent(slug)}/mirror`} aria-label={`${w.name} full screen`} className="press relative block">
-      <LivePicture fetcher={() => api.mirror(slug)} alt={`What ${w.name} shows now`} width={size.width} height={size.height} deps={[slug]} />
-      <span className="absolute left-2 top-2 bg-yellow px-2 py-1 text-label text-ink">Live</span>
+      <LivePicture fetcher={() => api.mirror(slug)} alt={w.online ? `What ${w.name} shows now` : `What ${w.name} would show, if it were online`} width={size.width} height={size.height} deps={[slug]} />
+      <span className={cn("absolute left-2 top-2 px-2 py-1 text-label", w.online ? "bg-yellow text-ink" : "bg-black text-white outline outline-2 outline-white")}>
+        {w.online ? "Live" : "Offline"}
+      </span>
       {at && (
         <span className="absolute bottom-2 right-2 flex items-center gap-2 bg-black px-2.5 py-1.5 text-small font-bold text-white">
           <Ring left={at.left} of={at.dwell} />
@@ -178,8 +186,11 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
       </svg>
       <span className="grid min-w-0 flex-1">
         <span className="text-body font-bold">
-          {w.lastSeenAt ? `Heard from ${secondsAgo(w.lastSeenAt, nowMs)}` : "Not heard from yet"}
-          {w.screen ? `, on ${name(w.screen)}` : ""}
+          {!w.lastSeenAt
+            ? "Not heard from yet"
+            : w.online
+              ? `Heard from ${secondsAgo(w.lastSeenAt, nowMs)}${w.screen ? `, on ${name(w.screen)}` : ""}`
+              : `Offline since ${when(w.lastSeenAt, nowMs)}${w.screen ? `, last on ${name(w.screen)}` : ""}`}
         </span>
         <span className="text-small text-white">{revLine(w)}</span>
       </span>
@@ -227,23 +238,26 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
     </>
   );
 
-  const strip = ld && at && (
+  const film = ld && strip.length > 0 && (
     <Section
       title="Rotation"
       id="rotation"
       action={
-        <Link to={`/layouts/${encodeURIComponent(w.layout.slug)}`} className="text-small font-bold underline underline-offset-4">
+        <Link
+          to={`/layouts/${encodeURIComponent(w.layout.slug)}`}
+          className="press -my-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-end text-small font-bold underline underline-offset-4"
+        >
           Edit
         </Link>
       }
     >
       <ol aria-label="Rotation" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-1 [scrollbar-width:none] md:mx-0 md:px-0">
-        {[at.screen, ...next].map((id, k) => (
-          <li key={id} aria-current={k === 0 ? "true" : undefined} data-screen={id} className={cn("w-28 shrink-0", k === 0 && "outline outline-[3px] outline-accent")}>
+        {strip.map((id, k) => (
+          <li key={id} aria-current={at && k === 0 ? "true" : undefined} data-screen={id} className={cn("w-28 shrink-0", at && k === 0 && "outline outline-[3px] outline-accent")}>
             <Link to={`/layouts/${encodeURIComponent(w.layout.slug)}/screens/${encodeURIComponent(id)}`} className="press grid">
               <Thumb slug={w.layout.slug} layout={ld.layout} screen={id} alt="" wall={w} />
-              <span className={cn("px-1 py-0.5 text-label", k === 0 ? "bg-yellow text-ink" : "text-ink")}>
-                {k === 0 ? `${name(id)}, now` : k === 1 ? `${name(id)}, next` : name(id)}
+              <span className={cn("px-1 py-0.5 text-label", at && k === 0 ? "bg-yellow text-ink" : "text-ink")}>
+                {at && k === 0 ? `${name(id)}, on now` : at && k === 1 ? `${name(id)}, next` : name(id)}
               </span>
             </Link>
           </li>
@@ -280,11 +294,11 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
             {heard}
             <ScreenSection w={w} />
           </section>
-          <aside aria-label="Up next" className="grid gap-3">
-            <h2 className="text-label">Up next</h2>
+          <aside aria-label={at ? "Up next" : "Its screens"} className="grid gap-3">
+            <h2 className="text-label">{at ? "Up next" : "Its screens"}</h2>
             {ld && (
               <ol className="grid grid-cols-2 gap-2.5">
-                {next.map((id) => (
+                {(at ? next : strip.slice(0, 4)).map((id) => (
                   <li key={id}>
                     <Link to={`/layouts/${encodeURIComponent(w.layout.slug)}/screens/${encodeURIComponent(id)}`} className="press grid gap-1">
                       <Thumb slug={w.layout.slug} layout={ld.layout} screen={id} alt="" wall={w} />
@@ -309,7 +323,7 @@ function WallView({ w, layout: ld, catalog }: { w: WallSummary; layout: LayoutDe
         {facts}
         {mismatch && <p className="text-body font-bold text-hot">{mismatch}</p>}
       </div>
-      {strip}
+      {film}
       {buttons}
       {heard}
       <ScreenSection w={w} />
@@ -372,13 +386,13 @@ export function AddAWall() {
 }
 
 function LayoutSheet({ open, onClose, w }: { open: boolean; onClose: () => void; w: WallSummary }) {
-  const layouts = useLayouts({});
+  const layouts = useLayouts();
   const toast = useToast();
   const pick = useMutation({
     mutationFn: (l: string) => api.patchWall(w.slug, { layout: l }),
     onSuccess: (x) => {
       void invalidateLayouts();
-      toast.show(`${x.name} shows ${x.layout.name} from its next poll`);
+      toast.show(x.online ? `${x.name} shows ${x.layout.name} in a moment` : `${x.name} shows ${x.layout.name} when it is back online`);
       onClose();
     },
     onError: (e) => toast.show(errorMessage(e), "error"),
@@ -390,7 +404,7 @@ function LayoutSheet({ open, onClose, w }: { open: boolean; onClose: () => void;
           label="Layout this wall shows"
           value={w.layout.slug}
           onChange={(l) => l !== w.layout.slug && pick.mutate(l)}
-          options={(layouts.data?.items ?? []).map((l) => ({ id: l.slug, label: l.name, hint: plural(l.walls.length, "wall") }))}
+          options={(layouts.data ?? []).map((l) => ({ id: l.slug, label: l.name, hint: plural(l.walls.length, "wall") }))}
         />
         <ButtonLink to={`/layouts/${encodeURIComponent(w.layout.slug)}`} viewTransition>
           Edit {w.layout.name}
@@ -426,8 +440,9 @@ function RenameSheet({ open, onClose, current, slug }: { open: boolean; onClose:
       closeOnBack={false}
       title="Rename wall"
       dirty={name !== current}
+      onSubmit={() => save.mutate()}
       footer={
-        <Button className="w-full" disabled={!name.trim() || name === current || save.isPending} onClick={() => save.mutate()}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || name === current || save.isPending}>
           Apply
         </Button>
       }

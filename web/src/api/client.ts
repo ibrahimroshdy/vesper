@@ -49,6 +49,9 @@ import type {
   WallSummary,
 } from "./types";
 
+/** The hub's words as a sentence on the screen: its API writes them without the capital. */
+const sentence = (s: string) => (/^[a-z]+('[a-z]+)?[ ,:]/.test(s) ? s[0]!.toUpperCase() + s.slice(1) : s);
+
 export class HubError extends Error {
   constructor(
     readonly status: number,
@@ -131,7 +134,7 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     let key: string | undefined;
     try {
       const j = (await res.json()) as { error?: string; key?: string };
-      if (j.error) message = j.error;
+      if (j.error) message = sentence(j.error);
       key = j.key;
     } catch {
       /* not JSON: keep the plain sentence */
@@ -221,6 +224,8 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
       json<Page<LayoutListItem>>("GET", `/api/v1/layouts${qs(q)}`),
     createLayout: (body: NewLayoutBody) => json<LayoutDetail>("POST", "/api/v1/layouts", body),
     layout: (slug: string) => json<LayoutDetail>("GET", `/api/v1/layouts/${seg(slug)}`),
+    /** The screens that come round on a wall with this layout now, in order. */
+    turns: (slug: string) => json<{ turns: string[] }>("GET", `/api/v1/layouts/${seg(slug)}/turns`),
     saveLayout: (slug: string, body: SaveLayoutBody) =>
       json<SaveAnswer>("PUT", `/api/v1/layouts/${seg(slug)}`, body),
     renameLayout: (slug: string, name: string) =>

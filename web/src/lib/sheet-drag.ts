@@ -47,7 +47,13 @@ const NO_DRAG = "input, textarea, select, [contenteditable='true'], [data-sheet-
  */
 export function attachSheetDrag(
   panel: HTMLElement,
-  opts: { strip: HTMLElement | null; onDismiss: () => void; leaveMs?: number },
+  opts: {
+    strip: HTMLElement | null;
+    onDismiss: () => void;
+    /** It does not go by itself: it springs back, and `onDismiss` asks. */
+    stays?: boolean;
+    leaveMs?: number;
+  },
 ): () => void {
   let startX = 0;
   let startY = 0;
@@ -139,7 +145,9 @@ export function attachSheetDrag(
       panel.style.transition = "";
       return;
     }
-    settle(dismisses(dy, panel.getBoundingClientRect().height, velocity));
+    const goes = dismisses(dy, panel.getBoundingClientRect().height, velocity);
+    settle(goes && !opts.stays);
+    if (goes && opts.stays) opts.onDismiss();
     // The swallowed click arrives at once if it comes at all.
     setTimeout(() => {
       dragged = false;

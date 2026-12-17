@@ -59,6 +59,10 @@ describe("formats", () => {
     expect(revLine(wall({ rev: 2, layoutRev: 3, behind: false }))).toBe("Catching up with the latest change");
     expect(revLine(wall({ rev: 2, layoutRev: 3, behind: true }))).toBe("Not showing the latest change yet");
   });
+  it("an offline wall shows nothing now, so its line says what it has, or takes later", () => {
+    expect(revLine(wall({ online: false, rev: 3, layoutRev: 3 }))).toBe("It has the latest change");
+    expect(revLine(wall({ online: false, rev: 2, layoutRev: 3 }))).toBe("It takes the latest change when it is back");
+  });
   it("a display profile in words", () => {
     expect(profileLine(wall({}).profile)).toBe("1280 by 800, full colour, a frame a second");
     expect(

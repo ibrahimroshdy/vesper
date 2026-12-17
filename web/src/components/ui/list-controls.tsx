@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 import { PAGE_SIZE } from "../../api/types";
-import { cn } from "../../lib/utils";
+import { cn, plural } from "../../lib/utils";
 import { ChevronLeft, ChevronRight } from "../icons";
 import { IconButton } from "./button";
 import { SearchField } from "./field";
@@ -40,7 +40,7 @@ export function Pager({
   page: number;
   total: number;
   onPage: (p: number) => void;
-  /** "walls": the words say "21 to 40 of 52 walls". */
+  /** "walls": the words say "1 wall", or "21 to 40 of 52 walls". */
   noun: string;
 }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -49,7 +49,7 @@ export function Pager({
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-small text-mute">
-        {total === 0 ? `No ${noun}` : `${from} to ${to} of ${total} ${noun}`}
+        {total === 0 ? `No ${noun}` : pages === 1 ? plural(total, noun.replace(/s$/, "")) : `${from} to ${to} of ${total} ${noun}`}
       </p>
       {pages > 1 && (
         <div className="flex items-center gap-1">

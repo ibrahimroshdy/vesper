@@ -5,11 +5,11 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useMessages, useWalls } from "../api";
+import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useMessages, useTurns, useWalls } from "../api";
 import { type PendingWall, type WallSummary } from "../api/types";
 import { LivePicture } from "../components/mirror";
 import { Ring } from "../components/ring";
-import { rotationNow, scheduleAt } from "../lib/schedule";
+import { playing, rotationNow, scheduleAt } from "../lib/schedule";
 import { useNow } from "../lib/useNow";
 import { screenTitle } from "../lib/widgets";
 import { AddAWall, Status } from "./wall";
@@ -170,16 +170,17 @@ function Waiting({ p, onClaim }: { p: PendingWall; onClaim: () => void }) {
 function WallCard({ w }: { w: WallSummary }) {
   const mismatch = revMismatch(w);
   const layout = useLayout(w.layout.slug);
+  const turns = useTurns(w.layout.slug);
   const catalog = useCatalog();
   const now = useNow(1000);
-  const at = w.online && layout.data ? scheduleAt(layout.data.layout.rotation, rotationNow(w.hold, now / 1000)) : null;
+  const at = w.online && layout.data ? scheduleAt(playing(layout.data.layout.rotation, turns.data), rotationNow(w.hold, now / 1000)) : null;
   return (
     <li className="min-w-0">
       <Link to={`/walls/${encodeURIComponent(w.slug)}`} viewTransition className="press grid gap-2">
         <span className="relative block">
           <LivePicture
             fetcher={() => api.mirror(w.slug)}
-            alt={`What ${w.name} shows now`}
+            alt={w.online ? `What ${w.name} shows now` : `What ${w.name} would show, if it were online`}
             width={screenSize(w).width}
             height={screenSize(w).height}
             deps={[w.slug]}
@@ -204,7 +205,7 @@ function WallCard({ w }: { w: WallSummary }) {
 }
 
 function ClaimSheet({ code, onClose, pending }: { code: string; onClose: () => void; pending: PendingWall[] }) {
-  const layouts = useLayouts({});
+  const layouts = useLayouts();
   const toast = useToast();
   const [typed, setTyped] = useState("");
   const [name, setName] = useState("");
@@ -225,14 +226,14 @@ function ClaimSheet({ code, onClose, pending }: { code: string; onClose: () => v
     if (only) setTyped((t) => t || only);
   }, [only]);
   useEffect(() => {
-    if (!layout && layouts.data?.items[0]) setLayout(layouts.data.items[0].slug);
+    if (!layout && layouts.data?.[0]) setLayout(layouts.data[0].slug);
   }, [layout, layouts.data]);
 
   const claim = useMutation({
     mutationFn: () => api.claim({ code: typed.trim().toUpperCase(), name: name.trim(), layout: layout ?? "" }),
     onSuccess: (w) => {
       void invalidateLayouts();
-      toast.show(`${w.name} is claimed. It shows ${w.layout.name} within one poll.`);
+      toast.show(`${w.name} is claimed. It shows ${w.layout.name} in a moment.`);
       onClose();
     },
     onError: (e) => setErr({ key: (e as { key?: string }).key, text: errorMessage(e) }),
@@ -245,8 +246,9 @@ function ClaimSheet({ code, onClose, pending }: { code: string; onClose: () => v
       closeOnBack={false}
       title="Claim a wall"
       dirty={!!name}
+      onSubmit={() => claim.mutate()}
       footer={
-        <Button className="w-full" disabled={!typed.trim() || !name.trim() || !layout || claim.isPending} onClick={() => claim.mutate()}>
+        <Button type="submit" className="w-full" disabled={!typed.trim() || !name.trim() || !layout || claim.isPending}>
           Claim
         </Button>
       }
@@ -273,7 +275,7 @@ function ClaimSheet({ code, onClose, pending }: { code: string; onClose: () => v
           label="Layout"
           value={layout}
           onChange={setLayout}
-          options={(layouts.data?.items ?? []).map((l) => ({ id: l.slug, label: l.name }))}
+          options={(layouts.data ?? []).map((l) => ({ id: l.slug, label: l.name }))}
           error={err?.key === "layout" ? err.text : null}
         />
       </div>

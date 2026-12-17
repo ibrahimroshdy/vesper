@@ -1,8 +1,11 @@
 /**
  * What just happened, in a yellow block above the dock: "Applied to 2 walls", with Undo for
- * 10 seconds. An error is a red block and stays until dismissed.
+ * 10 seconds. An error is a red block and stays until dismissed. On a phone with a sheet open it
+ * sits at the top: at the bottom it lay over the sheet's own Apply.
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { useOverlayOpen } from "../../lib/overlays";
+import { useIsPhone } from "../../lib/useBreakpoint";
 import { cn } from "../../lib/utils";
 import { Close } from "../icons";
 
@@ -37,12 +40,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [drop],
   );
   const value = useMemo(() => ({ show }), [show]);
+  const phone = useIsPhone();
+  const over = useOverlayOpen() && phone;
 
   return (
     <Ctx.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-toast flex flex-col items-center gap-2 px-4 pb-[calc(var(--bottom-nav-h)+8px)] md:pb-6"
+        className={cn(
+          "pointer-events-none fixed inset-x-0 z-toast flex flex-col items-center gap-2 px-4",
+          over ? "top-0 pt-[calc(var(--m-safe-top)+8px)]" : "bottom-0 pb-[calc(var(--bottom-nav-h)+8px)] md:pb-6",
+        )}
         role="status"
         aria-live="polite"
       >

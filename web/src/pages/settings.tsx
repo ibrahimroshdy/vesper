@@ -8,6 +8,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, invalidateLayouts, queryClient, useHubVersion, useSessions } from "../api";
+import { HubError } from "../api/client";
 import { About } from "../components/about";
 import { CalendarFeeds } from "../components/calendar-feeds";
 import { PhotoSources } from "../components/photo-sources";
@@ -24,7 +25,6 @@ import { hubVersion, when } from "../lib/format";
 import { type ThemePref, useTheme } from "../lib/theme";
 import { plural } from "../lib/utils";
 
-declare const __PANEL_VERSION__: string;
 
 /** The hub's version as a row: nothing while it loads. */
 function SettingsVersion() {
@@ -105,10 +105,12 @@ export default function SettingsPage() {
       const ans = await api.importYaml(await f.text());
       void invalidateLayouts();
       toast.show(
-        `Imported ${plural(ans.layouts, "layout")}, ${plural(ans.snapshots, "snapshot")} and ${plural(ans.templates, "template")}`,
+        ans.layouts + ans.snapshots + ans.templates === 0
+          ? "Nothing to import: the hub already has all of it"
+          : `Imported ${plural(ans.layouts, "layout")}, ${plural(ans.snapshots, "snapshot")} and ${plural(ans.templates, "template")}`,
       );
     } catch (e) {
-      toast.show(errorMessage(e), "error");
+      toast.show(e instanceof HubError && e.status === 413 ? "That file is too big to import." : errorMessage(e), "error");
     } finally {
       setImporting(false);
     }
@@ -127,7 +129,15 @@ export default function SettingsPage() {
   };
 
   const signOut = async () => {
-    await api.logout().catch(() => undefined);
+    try {
+      await api.logout();
+    } catch (e) {
+      // The session is the hub's: without it, "signed out" would not be so. A 401 means it already is.
+      if (!(e instanceof HubError && e.status === 401)) {
+        toast.show("Can't reach the hub, so you are still signed in here. Try again.", "error");
+        return;
+      }
+    }
     queryClient.clear();
     navigate("/login", { replace: true });
   };
@@ -195,12 +205,11 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Password" id="password">
-        <p className="text-body">The password lives on the hub as a hash in its secret. Change it there; every session stays signed in until revoked above.</p>
+        <p className="text-body">The password lives on the hub as a hash in its secret. Change it there; every session stays signed in until signed out above.</p>
       </Section>
 
       <Section title="About" id="about">
         <SettingsVersion />
-        <p className="text-body">Panel {__PANEL_VERSION__}</p>
         <About />
       </Section>
 

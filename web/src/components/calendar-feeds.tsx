@@ -308,17 +308,19 @@ function AddCalendarSheet({ open, list, onClose }: { open: boolean; list: Calend
   };
 
   const icloud = form.provider === "icloud";
+  const listed = !!found && found.length > 0;
+  const submit = way === "link" ? addLink : listed ? addAccount : discover;
   const footer =
     way === "link" ? (
-      <Button className="w-full" disabled={busy} onClick={() => void addLink()}>
+      <Button type="submit" className="w-full" disabled={busy}>
         {busy ? "Reading the link" : "Add calendar"}
       </Button>
-    ) : found && found.length > 0 ? (
-      <Button className="w-full" disabled={busy || !ticked.length || Object.keys(problems).length > 0} onClick={() => void addAccount()}>
+    ) : listed ? (
+      <Button type="submit" className="w-full" disabled={busy || !ticked.length || Object.keys(problems).length > 0}>
         {busy ? "Adding" : ticked.length ? `Add ${plural(ticked.length, "calendar")}` : "Tick the calendars to add"}
       </Button>
     ) : (
-      <Button className="w-full" disabled={busy} onClick={() => void discover()}>
+      <Button type="submit" className="w-full" disabled={busy}>
         {busy ? "Signing in" : "Find calendars"}
       </Button>
     );
@@ -329,6 +331,7 @@ function AddCalendarSheet({ open, list, onClose }: { open: boolean; list: Calend
       onClose={onClose}
       title="Add calendar"
       dirty={!!(url || name || form.username || form.password || form.server)}
+      onSubmit={() => void submit()}
       footer={footer}
     >
       <div className="grid gap-4">
@@ -519,8 +522,9 @@ function EditCalendarSheet({ feed, list, onClose }: { feed: CalendarFeed | null;
       onClose={onClose}
       title={`Change ${shown?.name ?? "calendar"}`}
       dirty={changed}
+      onSubmit={() => void save()}
       footer={
-        <Button className="w-full" disabled={busy || !changed} onClick={() => void save()}>
+        <Button type="submit" className="w-full" disabled={busy || !changed}>
           {busy && url.trim() ? "Reading the link" : "Save"}
         </Button>
       }
@@ -598,8 +602,9 @@ function SignInAgainSheet({ account, help, onClose }: { account: CalendarFeed["a
       onClose={onClose}
       title="Sign in again"
       dirty={!!password}
+      onSubmit={() => void save()}
       footer={
-        <Button className="w-full" disabled={busy} onClick={() => void save()}>
+        <Button type="submit" className="w-full" disabled={busy}>
           {busy ? "Signing in" : "Save password"}
         </Button>
       }

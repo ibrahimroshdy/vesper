@@ -16,13 +16,13 @@ export const SOURCES: { name: string; what: string }[] = [
   { name: "Unicode CLDR", what: "The Windows time zone names in calendar feeds" },
 ];
 
-const link = "font-bold underline underline-offset-4";
+const link = "press inline-flex min-h-[44px] items-center font-bold underline underline-offset-4";
 
 export function About() {
   return (
     <div className="grid gap-2.5">
       <p className="text-body">Free software under AGPL-3.0-only, with no warranty.</p>
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-body">
+      <p className="flex flex-wrap gap-x-5 text-body">
         <a className={link} href="/licence.txt" target="_blank" rel="noreferrer">
           The licence
         </a>

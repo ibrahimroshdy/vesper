@@ -452,7 +452,7 @@ export function createHub(opts: HubOptions = {}) {
     const bad = undrawable(s).map(named);
     if (!bad.length) return;
     const list = bad.length === 1 ? bad[0] : `${bad.slice(0, -1).join(", ")} or ${bad[bad.length - 1]}`;
-    throw new Fail(422, `the wall cannot draw ${list} in ${what}; use letters, digits and punctuation`, key);
+    throw new Fail(422, `the wall's font cannot draw ${list} in ${what}: it has Western European letters, digits and punctuation`, key);
   }
   const squeeze = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
 
@@ -1312,6 +1312,11 @@ export function createHub(opts: HubOptions = {}) {
       const src = sourceLayout(b.from);
       const row = addLayout(b.name.trim(), src, "Created");
       return ok(detail(row), 201);
+    }
+    // The mock's homelab is always well, so every screen that is on comes round once.
+    if (m === "GET" && at(/^\/api\/v1\/layouts\/([^/]+)\/turns$/)) {
+      const row = layoutBySlug(decodeURIComponent(g![1]!));
+      return ok({ turns: detail(row).layout.rotation.filter((s) => s.enabled).map((s) => s.screen) });
     }
     if (at(/^\/api\/v1\/layouts\/([^/]+)(\/preview\.png)?$/)) {
       const row = layoutBySlug(decodeURIComponent(g![1]!));

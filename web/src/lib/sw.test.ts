@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { stampWorker } from "./sw-build";
 
 const src = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
 
@@ -26,6 +27,21 @@ function load() {
   };
   return { handlers, fetchEvent, self };
 }
+
+describe("a new release is a new worker", () => {
+  const files = ["index.html", "assets/index-aaa111.js", "assets/walls-bbb222.js"];
+  it("another build's files change sw.js, which is how a browser finds it", () => {
+    const one = stampWorker(src, files);
+    expect(one).not.toContain("@@");
+    expect(stampWorker(src, ["index.html", "assets/index-aaa111.js", "assets/walls-ccc333.js"])).not.toBe(one);
+  });
+  it("the same files are the same worker, in whatever order they are listed", () => {
+    expect(stampWorker(src, [...files].reverse())).toBe(stampWorker(src, files));
+  });
+  it("a worker without the mark fails the build", () => {
+    expect(() => stampWorker("const VERSION = 1;", files)).toThrow(/@@BUILD@@/);
+  });
+});
 
 describe("the service worker", () => {
   it("never answers /api, whatever it is", () => {

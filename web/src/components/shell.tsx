@@ -19,6 +19,7 @@ import { NAV, pageMeta, tabFor } from "../lib/nav";
 import { cn } from "../lib/utils";
 import { Mark } from "./brand";
 import { ChevronLeft, NavGlyph, Rail } from "./icons";
+import { PageBoundary } from "./page-boundary";
 import { ShellBarProvider, useBarSlot, useBarTitle } from "./shell-bar";
 import { IconButton } from "./ui/button";
 import { ListSkeleton } from "./ui/skeleton";
@@ -242,9 +243,11 @@ export function Shell() {
           <TopBar />
           <main id="scroll-root" className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
             <div className="w-full px-4 pb-[calc(var(--bottom-nav-h)+24px)] pt-[calc(var(--m-safe-top)+12px+var(--m-header-h)+20px)] md:px-8 md:pb-12 md:pt-6">
-              <Suspense fallback={<ListSkeleton />}>
-                <Outlet />
-              </Suspense>
+              <PageBoundary at={pathname}>
+                <Suspense fallback={<ListSkeleton />}>
+                  <Outlet />
+                </Suspense>
+              </PageBoundary>
             </div>
           </main>
           <div className="dock-scrim md:hidden" aria-hidden />

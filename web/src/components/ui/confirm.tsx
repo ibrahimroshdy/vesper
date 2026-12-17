@@ -6,7 +6,8 @@
  *   const confirm = useConfirm();
  *   if (!(await confirm({ title: "Forget Kitchen?", tone: "danger", confirmLabel: "Forget" }))) return;
  */
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { afterHistory } from "../../lib/useCloseOnBack";
 import { Button } from "./button";
 import { Sheet } from "./sheet";
 
@@ -24,6 +25,7 @@ const Ctx = createContext<(req: ConfirmRequest) => Promise<boolean>>(() => Promi
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [req, setReq] = useState<ConfirmRequest | null>(null);
   const settle = useRef<((ok: boolean) => void) | null>(null);
+  const answer = useRef<(() => void) | null>(null);
 
   const confirm = useCallback(
     (next: ConfirmRequest) =>
@@ -35,10 +37,19 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const close = useCallback((ok: boolean) => {
-    settle.current?.(ok);
+    const tell = settle.current;
     settle.current = null;
+    if (tell) answer.current = () => tell(ok);
     setReq(null);
   }, []);
+  // The answer comes once the question is gone, its history entry too: what it lets go on often
+  // closes a sheet or leaves the page, and that step back must be its own.
+  useEffect(() => {
+    if (req || !answer.current) return;
+    const tell = answer.current;
+    answer.current = null;
+    afterHistory(tell);
+  }, [req]);
   const value = useMemo(() => confirm, [confirm]);
 
   return (

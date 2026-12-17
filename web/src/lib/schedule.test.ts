@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Slot } from "../api/types";
-import { loopSeconds, loopWords, rotationNow, scheduleAt, upNext } from "./schedule";
+import { loopSeconds, loopWords, playing, rotationNow, scheduleAt, upNext } from "./schedule";
 
 const s = (screen: string, dwell = 14, enabled = true): Slot => ({ screen, dwell, enabled, colour: null });
 
@@ -27,6 +27,19 @@ describe("which screen the wall shows, as scene::schedule works it out", () => {
     const r = [s("now"), s("homelab"), s("world"), s("sky", 14, false), s("weather")];
     expect(upNext(r, 14 * 2 + 1, 3)).toEqual(["weather", "now", "homelab"]);
     expect(upNext(r, 0, 10)).toEqual(["homelab", "world", "weather"]);
+  });
+  it("plays the turns the hub says: without what has nothing to show, with HOMELAB between the others", () => {
+    const r = [s("now", 10), s("homelab", 5), s("world", 10), s("sky", 10, false)];
+    expect(playing(r).map((x) => x.screen)).toEqual(["now", "homelab", "world"]);
+    expect(playing(r, ["now", "world"]).map((x) => x.screen)).toEqual(["now", "world"]);
+    const bad = playing(r, ["now", "homelab", "world", "homelab"]);
+    expect(scheduleAt(bad, 11)).toEqual({ screen: "homelab", index: 1, left: 4, dwell: 5 });
+    expect(loopWords(bad)).toBe("3 screens, 30 s a loop");
+    // Each other screen once, whatever comes round twice.
+    expect(upNext(bad, 11, 7)).toEqual(["world", "now"]);
+    // Asked before the last change here: what is off now does not play, and never nothing at all.
+    expect(playing(r, ["now", "sky"]).map((x) => x.screen)).toEqual(["now"]);
+    expect(playing(r, ["sky"]).map((x) => x.screen)).toEqual(["now", "homelab", "world"]);
   });
   it("a loop in words", () => {
     const r = [s("now"), s("homelab"), s("world"), s("sky"), s("weather", 20), s("markets"), s("ahead", 12), s("money", 14, false)];

@@ -78,6 +78,7 @@ export function revMismatch(w: WallSummary): string | null {
 /** Where the wall stands with its layout's latest change, in words. */
 export function revLine(w: WallSummary): string {
   if (w.rev === null) return "Has not said what it shows yet";
+  if (!w.online) return w.rev === w.layoutRev ? "It has the latest change" : "It takes the latest change when it is back";
   if (w.behind) return "Not showing the latest change yet";
   return w.rev === w.layoutRev ? "Showing the latest change" : "Catching up with the latest change";
 }

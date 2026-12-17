@@ -19,7 +19,7 @@ import { Sheet } from "./ui/sheet";
 import { useApply } from "./use-apply";
 import { usePicture } from "./use-picture";
 import { useSymbolNames } from "./use-symbol-names";
-import { type Applied, applyWords } from "./widget-editor";
+import { type Applied, applyWords, NOT_YET } from "./widget-editor";
 
 export const barDef = (cat: Catalog): WidgetDef | undefined => cat.widgets.find((w) => w.kind === TOP_BAR);
 
@@ -93,7 +93,7 @@ export function BarEditor({
     const res = await apply(detail, draft, summary(detail.layout, draft, catalog));
     setBusy(false);
     if (res.ok) onApplied({ rev: res.rev, before: res.before, layout: draft });
-    else setErr(res.message);
+    else setErr(res.conflict ? NOT_YET : res.message);
   };
 
   const body = (

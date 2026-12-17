@@ -6,8 +6,9 @@
  *
  * The fallback never appears in the URL: a default view stays a clean one.
  */
-import { useCallback } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useRef } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { afterHistory, goBack, sheetsOver } from "./useCloseOnBack";
 
 export function useUrlState<T extends string>(
   key: string,
@@ -48,29 +49,38 @@ export function useUrlState<T extends string>(
 export function useUrlDetail(key: string): [string, (next: string) => void] {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const value = params.get(key) ?? "";
   const state = location.state as { detail?: string } | null;
   const openedHere = state?.detail === key;
+  // Closing is a step back, which takes a moment: a second call in it must not take another.
+  const closing = useRef(false);
 
   const set = useCallback(
-    (next: string) => {
-      if (!next && openedHere) {
-        navigate(-1);
-        return;
-      }
-      const opening = !!next && !value;
-      setParams(
-        (prev) => {
-          const p = new URLSearchParams(prev);
-          if (next) p.set(key, next);
-          else p.delete(key);
-          return p;
-        },
-        opening ? { state: { ...(state ?? {}), detail: key } } : { replace: true, state },
-      );
-    },
-    [key, navigate, openedHere, setParams, state, value],
+    (next: string) =>
+      afterHistory(() => {
+        const write = (opening: boolean, replace: boolean) =>
+          setParams(
+            (prev) => {
+              const p = new URLSearchParams(prev);
+              if (next) p.set(key, next);
+              else p.delete(key);
+              return p;
+            },
+            opening ? { replace, state: { ...(state ?? {}), detail: key } } : { replace: true, state },
+          );
+        // The entries of what is open over this address: a question, an edit's own, a menu's.
+        const over = sheetsOver();
+        if (!next && openedHere) {
+          if (closing.current) return;
+          closing.current = true;
+          void goBack(1 + over).then(() => {
+            closing.current = false;
+          });
+        } else if (next && !value) write(true, over > 0);
+        else if (over) void goBack(over).then(() => write(false, true));
+        else write(false, true);
+      }),
+    [key, openedHere, setParams, state, value],
   );
   return [value, set];
 }

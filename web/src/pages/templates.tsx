@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { api, invalidateLayouts, keys, queryClient, useLayouts, useTemplates } from "../api";
 import type { TemplateItem } from "../api/types";
-import { appliedWords, undoTo } from "../components/use-apply";
+import { appliedWords, useUndo } from "../components/use-apply";
 import { PictureFailed } from "../components/picture-failed";
 import { usePicture } from "../components/use-picture";
 import { Button } from "../components/ui/button";
@@ -139,28 +139,20 @@ function TemplatePicture({ id, name }: { id: number; name: string }) {
 }
 
 function ApplySheet({ template, onClose }: { template: TemplateItem | null; onClose: () => void }) {
-  const layouts = useLayouts({});
+  const layouts = useLayouts();
   const [pick, setPick] = useState<string | null>(null);
   const toast = useToast();
+  const undo = useUndo();
   useEffect(() => setPick(null), [template]);
   const go = async () => {
-    const l = layouts.data?.items.find((x) => x.slug === pick);
+    const l = layouts.data?.find((x) => x.slug === pick);
     if (!template || !l) return;
     try {
       const ans = await api.applyTemplate(template.id, l.slug);
       void invalidateLayouts();
       onClose();
       toast.show(appliedWords(ans.appliedTo), "ok", {
-        action: {
-          label: "Undo",
-          onClick: () =>
-            void undoTo(l.slug, l.rev)
-              .then(() => {
-                toast.show("Undone");
-                return invalidateLayouts();
-              })
-              .catch((e) => toast.show(errorMessage(e), "error")),
-        },
+        action: { label: "Undo", onClick: () => void undo(l.slug, { before: ans.rev - 1, made: ans.rev }) },
       });
     } catch (e) {
       toast.show(errorMessage(e), "error");
@@ -180,7 +172,7 @@ function ApplySheet({ template, onClose }: { template: TemplateItem | null; onCl
     >
       <div className="grid gap-3">
         <p className="text-body">The layout becomes a copy of this template, as a new version. Undo brings it back.</p>
-        <Select label="Layout" value={pick} onChange={setPick} options={(layouts.data?.items ?? []).map((l) => ({ id: l.slug, label: l.name }))} />
+        <Select label="Layout" value={pick} onChange={setPick} options={(layouts.data ?? []).map((l) => ({ id: l.slug, label: l.name }))} />
       </div>
     </Sheet>
   );
@@ -211,8 +203,9 @@ function RenameTemplate({ template, onClose }: { template: TemplateItem | null; 
       closeOnBack={false}
       title="Rename template"
       dirty={!!template && name !== template.name}
+      onSubmit={() => void go()}
       footer={
-        <Button className="w-full" disabled={!name.trim() || name === template?.name} onClick={() => void go()}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || name === template?.name}>
           Apply
         </Button>
       }

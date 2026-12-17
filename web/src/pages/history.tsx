@@ -38,7 +38,7 @@ const SPEC = {
 
 export default function HistoryPage() {
   const { state, page, update } = useListState(SPEC);
-  const layouts = useLayouts({});
+  const layouts = useLayouts();
   const walls = useWalls({});
   const wallLayout = walls.data?.items.find((w) => w.slug === state.wall)?.layout.slug;
   const layout = state.wall ? (wallLayout ?? "") : state.layout;
@@ -69,7 +69,7 @@ export default function HistoryPage() {
           <ChipButton current={state.kind === "snapshot"} onClick={() => update({ kind: state.kind === "snapshot" ? "" : "snapshot" })}>
             Snapshots
           </ChipButton>
-          {(layouts.data?.items ?? []).map((l) => (
+          {(layouts.data ?? []).map((l) => (
             <ChipButton key={l.slug} current={layout === l.slug} onClick={() => update({ layout: layout === l.slug ? "" : l.slug, wall: "" })}>
               {l.name}
             </ChipButton>
@@ -90,7 +90,7 @@ export default function HistoryPage() {
                 <Pair
                   key={v.id}
                   v={v}
-                  live={layouts.data?.items.find((l) => l.slug === v.layout.slug)?.rev === v.rev}
+                  live={layouts.data?.find((l) => l.slug === v.layout.slug)?.rev === v.rev}
                   onOpen={() => setOpen(String(v.id))}
                   onRestore={() => void restore(v)}
                   onSnapshot={() => setSnapshotOf(v.id)}

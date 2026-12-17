@@ -19,5 +19,5 @@ description: The panel's colours, the calendars and how to add one, the photo so
 | Signed in | Every session: the browser, when it signed in, when last seen. **Sign out** on any |
 | Export and import | Every layout, snapshot and template as one YAML file, `vesper-export-YYYY-MM-DD.yaml` (the nightly backup's are `vesper-YYYY-MM-DD.yaml`, [backups](/docs/hub/backups/)) |
 | Password | Set on the hub, as a hash ([sign-in](/docs/hub/sign-in/)) |
-| Version | The hub's and the panel's |
-| Sign out | This browser |
+| Version | The hub's; the panel comes with it |
+| Sign out | This browser. When the hub cannot be reached you are still signed in, and it says so |

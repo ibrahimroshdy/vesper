@@ -7,9 +7,11 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, queryClient, SIGNED_OUT } from "./api";
+import { PageBoundary } from "./components/page-boundary";
 import { Shell } from "./components/shell";
+import { ButtonLink } from "./components/ui/button";
 import { ConfirmProvider } from "./components/ui/confirm";
-import { ErrorState } from "./components/ui/states";
+import { EmptyState, ErrorState } from "./components/ui/states";
 import { ToastProvider } from "./components/ui/toast";
 import { loginPath } from "./lib/next";
 import LoginPage from "./pages/login";
@@ -32,6 +34,8 @@ function Gate() {
 
   useEffect(() => {
     const out = () => {
+      // Several reads at once each say so; the first has already left, and knows the way back.
+      if (window.location.pathname === "/login") return;
       queryClient.setQueryData(["me"], false);
       navigate(loginPath(window.location.pathname, window.location.search), { replace: true });
     };
@@ -59,7 +63,14 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route element={<Gate />}>
-                <Route path="/walls/:slug/mirror" element={<WallMirror />} />
+                <Route
+                  path="/walls/:slug/mirror"
+                  element={
+                    <PageBoundary at="mirror">
+                      <WallMirror />
+                    </PageBoundary>
+                  }
+                />
                 <Route element={<Shell />}>
                 <Route path="/" element={<Navigate to="/walls" replace />} />
                 <Route path="/walls" element={<Walls />} />
@@ -83,5 +94,7 @@ export default function App() {
 }
 
 function NotFound() {
-  return <p className="text-body">Nothing here. Pick a tab below.</p>;
+  return (
+    <EmptyState action={<ButtonLink to="/walls">Go to Walls</ButtonLink>}>There is no page here.</EmptyState>
+  );
 }

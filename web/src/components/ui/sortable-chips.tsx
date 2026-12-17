@@ -129,7 +129,7 @@ function SortableChip({ item, onRemove }: { item: ChipItem; onRemove: () => void
       ref={drop.setNodeRef}
       data-chip={item.id}
       className={cn(
-        "relative flex min-h-[40px] items-stretch bg-black text-white",
+        "relative flex min-h-[40px] items-stretch bg-black text-white max-md:min-h-[44px]",
         drop.isOver && !drag.isDragging && "outline outline-[3px] outline-offset-1 outline-accent",
         drag.isDragging && "z-bar",
       )}
@@ -149,7 +149,7 @@ function SortableChip({ item, onRemove }: { item: ChipItem; onRemove: () => void
         type="button"
         aria-label={`Remove ${item.label}`}
         onClick={onRemove}
-        className="press flex w-10 items-center justify-center text-white hover:bg-white/15"
+        className="press flex w-10 items-center justify-center text-white max-md:w-11 hover:bg-white/15"
       >
         <Close className="h-4 w-4" />
       </button>

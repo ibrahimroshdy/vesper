@@ -44,6 +44,20 @@ describe("the overlay stack", () => {
     expect(s.settled(1400)).toBe(true);
   });
 
+  it("tells whoever watches when something opens or closes, and only then", () => {
+    const s = createOverlayStack();
+    const sizes: number[] = [];
+    const stop = s.watch(() => sizes.push(s.size()));
+    s.push(1);
+    s.push(1);
+    s.remove(1, 0);
+    s.remove(1, 0);
+    expect(sizes).toEqual([1, 0]);
+    stop();
+    s.push(2);
+    expect(sizes).toEqual([1, 0]);
+  });
+
   it("removing something not on the stack changes nothing", () => {
     const s = createOverlayStack();
     s.remove(9, 1000);

@@ -21,7 +21,9 @@ Walls that share a layout change together.
 ## The rotation
 
 `/layouts/<name>`: every screen as the hub draws it, numbered in its order, with how long it stays.
-A picture the hub could not draw says **Could not draw this**, with **Retry**.
+A picture the hub could not draw says **Could not draw this**, with **Retry**. A screen with
+nothing to show yet, HOMELAB before a homelab is connected for one, says **Nothing to show yet, so
+walls skip it** and is left out of the loop's length.
 
 <div class="vd-pair">
 
@@ -41,7 +43,9 @@ A picture the hub could not draw says **Could not draw this**, with **Retry**.
 
 Every move applies at once, with **Undo** for ten seconds. Quick changes in a row go to the hub
 one after the other, each on top of the last, so none is lost. Only a change made elsewhere first
-(another phone, another tab) stops yours: the panel says so and shows the latest.
+(another phone, another tab) stops yours: the panel says so and shows the latest. **Undo** brings
+back the layout from before your change; when someone changed it again since, the panel asks first,
+because the later changes go as well ([History](/docs/panel/history/) keeps them).
 
 A new hub's layouts start with **MARKETS** and **MONEY** in **Off**: drag them out to show them.
 Their quotes come from Yahoo Finance through an unofficial endpoint, for personal use only; the

@@ -8,10 +8,9 @@
  *
  * A new worker waits until the owner says Reload (src/lib/sw.ts, the update prompt).
  */
-/* v3: /display left the panel (a browser wall is the hub's own page); a v2 worker could have kept
- * that page in the shell's place, so v2's cache is dropped. v4: the same for /licence.txt and
- * /notices.txt, which a v3 worker would have stored as the shell. */
-const VERSION = "vesper-panel-v4";
+/* The build writes its own mark here (src/lib/sw-build.ts): another build is another worker, which
+ * is how an open panel learns of it, with a cache of its own. */
+const VERSION = "vesper-panel-@@BUILD@@";
 /** The hub's own pages beside the panel: the docs, the browser wall's page, the browser mirror
  * and its frames, the wall installer and binaries, the metrics, the licence and the notices.
  * Never answered here, never put in the shell's place. */

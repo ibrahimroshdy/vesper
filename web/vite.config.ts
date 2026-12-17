@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
+import { stampWorker } from "./src/lib/sw-build";
 
 /** The browser wall's page: the hub's own files (crates/vesper-server/src/wall_page), not the panel. */
 const WALL_PAGE: Record<string, { file: URL; type: string }> = {
@@ -83,13 +84,22 @@ function mockHub(): Plugin {
   };
 }
 
+/** The built service worker names the build it belongs to, so a tab left open learns of a new one. */
+function workerBuild(): Plugin {
+  return {
+    name: "vesper-worker-build",
+    apply: "build",
+    writeBundle(out, bundle) {
+      const file = `${out.dir}/sw.js`;
+      writeFileSync(file, stampWorker(readFileSync(file, "utf8"), Object.keys(bundle)));
+    },
+  };
+}
+
 const mock = process.env.VITE_MOCK === "1";
 
-const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
-
 export default defineConfig({
-  define: { __PANEL_VERSION__: JSON.stringify(pkg.version) },
-  plugins: [react(), ...(mock ? [mockHub()] : [])],
+  plugins: [react(), workerBuild(), ...(mock ? [mockHub()] : [])],
   server: {
     port: Number(process.env.PORT ?? 5173),
     strictPort: true,

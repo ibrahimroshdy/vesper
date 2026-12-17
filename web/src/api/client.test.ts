@@ -100,6 +100,18 @@ describe("the hub client speaks the contract", () => {
     expect(onSignedOut).toHaveBeenCalledTimes(1);
   });
 
+  it("the hub's words start like a sentence, and a name or a key in front stays as it is", async () => {
+    const said = async (error: string) => {
+      const r = recorder(() => json(422, { error }));
+      return ((await createClient(r.fetchImpl).catalog().catch((x) => x)) as HubError).message;
+    };
+    expect(await said("place search is not answering")).toBe("Place search is not answering");
+    expect(await said("the wall's font cannot draw X")).toBe("The wall's font cannot draw X");
+    expect(await said("caldav.example.com did not answer")).toBe("caldav.example.com did not answer");
+    expect(await said("iCloud refused that")).toBe("iCloud refused that");
+    expect(await said("layouts[0]: no such widget")).toBe("layouts[0]: no such widget");
+  });
+
   it("an error with no JSON body still says something plain", async () => {
     const r = recorder(() => new Response("upstream", { status: 502 }));
     const e = await createClient(r.fetchImpl)
