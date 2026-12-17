@@ -49,65 +49,117 @@ pub fn solar_elevation(unix: f64, lat: f64, lon: f64) -> f64 {
 /// Standard sunrise/sunset altitude: the sun's upper limb plus refraction.
 pub const HORIZON: f64 = -0.833;
 
+/// Half a sun's day: from its noon back to the midnight before, or on to the midnight after.
+const HALF_DAY: f64 = 43200.0;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SunDay {
-    /// Unix seconds of the first upward / downward horizon crossing in the window.
+    /// Unix seconds of the sunrise before this day's noon and of the sunset after it, which in a
+    /// northern June can be past the clock's midnight. `None` where the sun does not cross.
     pub sunrise: Option<f64>,
     pub sunset: Option<f64>,
-    /// Instant of highest elevation in the window, and that elevation.
+    /// Instant of highest elevation in the local day, and that elevation.
     pub noon: f64,
     pub noon_elevation: f64,
 }
 
-/// Scan a 24 h window starting at `start` (unix seconds) at one-minute steps,
-/// linearly interpolating each crossing. The caller owns the day boundary
-/// (a Cairo day starts at Cairo midnight, not UTC).
-pub fn sun_day(start: f64, lat: f64, lon: f64) -> SunDay {
-    let mut sunrise = None;
-    let mut sunset = None;
-    let mut best = (start, f64::MIN);
-    let mut prev = solar_elevation(start, lat, lon) - HORIZON;
-    for m in 1..=1440 {
-        let t = start + m as f64 * 60.0;
-        let e = solar_elevation(t, lat, lon);
-        let r = e - HORIZON;
-        if e > best.1 {
-            best = (t, e);
+impl SunDay {
+    /// Seconds the sun is up, from the sun's midnight before its noon to the one after: 0 in a
+    /// polar night, a whole day when it never sets.
+    pub fn daylight(&self) -> f64 {
+        if self.noon_elevation < HORIZON {
+            return 0.0;
         }
-        if prev < 0.0 && r >= 0.0 && sunrise.is_none() {
-            sunrise = Some(t - 60.0 * r / (r - prev));
-        }
-        if prev >= 0.0 && r < 0.0 && sunset.is_none() {
-            sunset = Some(t - 60.0 * r / (r - prev));
-        }
-        prev = r;
+        self.sunset.unwrap_or(self.noon + HALF_DAY) - self.sunrise.unwrap_or(self.noon - HALF_DAY)
     }
-    SunDay {
-        sunrise,
-        sunset,
-        noon: best.0,
-        noon_elevation: best.1,
+
+    /// What the wall says of a day the sun neither rises nor sets in.
+    pub fn polar(&self) -> Option<&'static str> {
+        match (self.sunrise, self.sunset) {
+            (None, None) if self.noon_elevation >= HORIZON => Some("Sun up all day"),
+            (None, None) => Some("No sun today"),
+            _ => None,
+        }
     }
 }
 
-/// When the sun climbs past `elev` degrees and when it sinks below it again, in the day from
-/// `start` (a local midnight), to the minute and interpolated: the first of each. `None` where it
-/// never crosses that day (polar day or night, or a twilight that never ends).
-pub fn crossings(start: f64, lat: f64, lon: f64, elev: f64) -> (Option<f64>, Option<f64>) {
-    let (mut up, mut down) = (None, None);
-    let mut prev = solar_elevation(start, lat, lon) - elev;
-    for m in 1..=1440 {
-        let t = start + m as f64 * 60.0;
-        let r = solar_elevation(t, lat, lon) - elev;
-        if prev < 0.0 && r >= 0.0 && up.is_none() {
-            up = Some(t - 60.0 * r / (r - prev));
+/// The sun's day whose noon is in the 24 hours from `start` (unix seconds). The caller owns the
+/// day boundary (a Cairo day starts at Cairo midnight, not UTC). The rise and the set are the ones
+/// either side of that noon, not the first in the window: Reykjavik's sun of 21 June sets at 00:04
+/// on the 22nd, and the one that set at 00:03 was the day before's.
+pub fn sun_day(start: f64, lat: f64, lon: f64) -> SunDay {
+    // The highest minute, near the highest half hour: there is one peak a day.
+    let highest = |from: i64, to: i64, step: usize| {
+        (from..=to)
+            .step_by(step)
+            .map(|m| (m, solar_elevation(start + m as f64 * 60.0, lat, lon)))
+            .fold((from, f64::MIN), |a, b| if b.1 > a.1 { b } else { a })
+    };
+    let (near, _) = highest(30, 1440, 30);
+    let (minute, noon_elevation) = highest((near - 30).max(1), (near + 30).min(1440), 1);
+    let noon = start + minute as f64 * 60.0;
+    let (sunrise, sunset) = crossings(noon, lat, lon, HORIZON);
+    SunDay {
+        sunrise,
+        sunset,
+        noon,
+        noon_elevation,
+    }
+}
+
+/// Minutes in which a sun `off` degrees from a line cannot reach it: it moves a quarter of a
+/// degree a minute at most. 1 when it may be reached in the next.
+fn clear_minutes(off: f64) -> i64 {
+    ((off.abs() / 0.26) as i64).max(1)
+}
+
+/// When the sun climbs past `elev` degrees before `noon` and when it sinks below it after, each
+/// within half a day, at one-minute steps and interpolated. `None` where it never crosses (polar
+/// day or night, or a twilight that never ends).
+pub fn crossings(noon: f64, lat: f64, lon: f64, elev: f64) -> (Option<f64>, Option<f64>) {
+    let from_noon = |step: f64| {
+        let mut above = solar_elevation(noon, lat, lon) - elev;
+        let mut m = 0;
+        while above >= 0.0 {
+            m += clear_minutes(above);
+            if m > 720 {
+                return None;
+            }
+            let t = noon + m as f64 * step;
+            let r = solar_elevation(t, lat, lon) - elev;
+            if r < 0.0 {
+                return Some(t - step * r / (r - above));
+            }
+            above = r;
         }
-        if prev >= 0.0 && r < 0.0 && down.is_none() {
-            down = Some(t - 60.0 * r / (r - prev));
+        None
+    };
+    (from_noon(-60.0), from_noon(60.0))
+}
+
+/// When the sun is up between `from` and `to`, as (start, end) spans in order: two where it sets
+/// after midnight, the whole of it in a polar day, none in a polar night.
+pub fn up_spans(from: f64, to: f64, lat: f64, lon: f64) -> Vec<(f64, f64)> {
+    let mut out = Vec::new();
+    let mut prev = solar_elevation(from, lat, lon) - HORIZON;
+    let mut since = (prev >= 0.0).then_some(from);
+    let mut t = from;
+    while t < to {
+        t += clear_minutes(prev) as f64 * 60.0;
+        let r = solar_elevation(t, lat, lon) - HORIZON;
+        let at = t - 60.0 * r / (r - prev);
+        match since {
+            None if r >= 0.0 => since = Some(at),
+            Some(s) if r < 0.0 => {
+                out.push((s, at));
+                since = None;
+            }
+            _ => {}
         }
         prev = r;
     }
-    (up, down)
+    out.extend(since.map(|s| (s, to)));
+    out
 }
 
 /// Where it is darker than `elev` degrees, as a boundary over longitude: for each longitude

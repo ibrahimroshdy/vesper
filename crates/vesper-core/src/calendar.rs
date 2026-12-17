@@ -123,12 +123,13 @@ pub struct SunEvent {
 }
 
 /// The sun's day from `start` (a local midnight): dawn, sunrise, the evening's golden hour,
-/// sunset and dusk, those that happen, in order.
+/// sunset and dusk, those that happen, in order. The last of them can fall after the next
+/// midnight (a northern June).
 pub fn sun_events(start: f64, lat: f64, lon: f64) -> Vec<SunEvent> {
     let sd = astro::sun_day(start, lat, lon);
-    let (dawn, dusk) = astro::crossings(start, lat, lon, TWILIGHT);
-    let (_, golden) = astro::crossings(start, lat, lon, GOLDEN);
-    let mut out: Vec<SunEvent> = [
+    let (dawn, dusk) = astro::crossings(sd.noon, lat, lon, TWILIGHT);
+    let (_, golden) = astro::crossings(sd.noon, lat, lon, GOLDEN);
+    [
         ("Dawn", dawn),
         ("Sunrise", sd.sunrise),
         ("Golden hour", golden),
@@ -137,32 +138,57 @@ pub fn sun_events(start: f64, lat: f64, lon: f64) -> Vec<SunEvent> {
     ]
     .into_iter()
     .filter_map(|(name, at)| at.map(|at| SunEvent { name, at }))
-    .collect();
-    out.sort_by(|a, b| a.at.total_cmp(&b.at));
-    out
+    .collect()
 }
 
-/// The next of sunrise, golden hour and sunset after `now`; after today's sunset, tomorrow's
-/// sunrise.
+/// The local midnights that start yesterday, today and tomorrow.
+fn days_around(now: f64, tz: Tz) -> [f64; 3] {
+    let today = timez::day_start(now, tz);
+    [
+        timez::day_start(today - 12.0 * 3600.0, tz),
+        today,
+        timez::day_start(today + 36.0 * 3600.0, tz),
+    ]
+}
+
+/// The local midnight that starts the sun's day the wall tells at `now`: today's, or yesterday's
+/// for the minutes its sunset or dusk is still to come after midnight.
+pub fn sun_start(now: f64, tz: Tz, lat: f64, lon: f64) -> f64 {
+    let [yesterday, today, _] = days_around(now, tz);
+    match sun_events(yesterday, lat, lon).last() {
+        Some(e) if e.at > now => yesterday,
+        _ => today,
+    }
+}
+
+/// The sun's moments between `from` and `to`, whichever day they belong to, in order.
+pub fn sun_events_between(from: f64, to: f64, tz: Tz, lat: f64, lon: f64) -> Vec<SunEvent> {
+    days_around(from, tz)
+        .into_iter()
+        .flat_map(|start| sun_events(start, lat, lon))
+        .filter(|e| e.at >= from && e.at < to)
+        .collect()
+}
+
+/// The next of sunrise, golden hour and sunset after `now`, up to tomorrow's; `None` in a polar
+/// day or night with none of them coming.
 pub fn next_sun(now: f64, tz: Tz, lat: f64, lon: f64) -> Option<SunEvent> {
-    let main = |start: f64| {
+    days_around(now, tz).into_iter().find_map(|start| {
         sun_events(start, lat, lon)
             .into_iter()
-            .filter(|e| matches!(e.name, "Sunrise" | "Golden hour" | "Sunset"))
-            .collect::<Vec<_>>()
-    };
-    let today = timez::day_start(now, tz);
-    main(today).into_iter().find(|e| e.at > now).or_else(|| {
-        let tomorrow = timez::day_start(today + 36.0 * 3600.0, tz);
-        main(tomorrow).into_iter().find(|e| e.at > now)
+            .find(|e| matches!(e.name, "Sunrise" | "Golden hour" | "Sunset") && e.at > now)
     })
 }
 
-/// Seconds of daylight left today, while the sun is up.
+/// Seconds of daylight left, while the sun is up and will set.
 pub fn daylight_left(now: f64, tz: Tz, lat: f64, lon: f64) -> Option<f64> {
-    let sd = astro::sun_day(timez::day_start(now, tz), lat, lon);
-    match (sd.sunrise, sd.sunset) {
-        (Some(rise), Some(set)) if now >= rise && now < set => Some(set - now),
-        _ => None,
+    if astro::solar_elevation(now, lat, lon) < astro::HORIZON {
+        return None;
     }
+    days_around(now, tz).into_iter().find_map(|start| {
+        let sd = astro::sun_day(start, lat, lon);
+        let risen = sd.sunrise.is_none_or(|rise| rise <= now);
+        let left = sd.sunset? - now;
+        (risen && left > 0.0 && left <= 86400.0).then_some(left)
+    })
 }

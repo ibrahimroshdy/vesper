@@ -321,6 +321,14 @@ pub(crate) fn old_at<P>(m: &Model, w: &vesper_types::WidgetData<P>, after: f64) 
     timez::parse_iso(&w.updated_at).filter(|t| out && m.now - t > after)
 }
 
+/// How many days before `today` the prayer times are for: 0 is today's, `None` a date nobody can
+/// read.
+pub(crate) fn prayer_age(p: &vesper_types::PrayerPayload, today: &Local) -> Option<i64> {
+    let of = chrono::NaiveDate::parse_from_str(&p.date, "%d-%m-%Y").ok()?;
+    let today = chrono::NaiveDate::from_ymd_opt(today.year, today.month, today.day)?;
+    Some((today - of).num_days())
+}
+
 /// Which screen shows at `m.now`, how far into its dwell, and the slide. Each screen stays for
 /// its own dwell; the rotation repeats every sum of them, counted on the rotation's clock
 /// (`message::rotation_now`: the wall's own, less the time messages held it).
@@ -582,7 +590,8 @@ impl<'a> Ctx<'a> {
     }
 
     /// The size, from `size` down to `min`, at which `left` and `right` fit side by side in
-    /// `width` with a gap between them (a prayer's name and its time on one line).
+    /// `width` with a gap between them (a prayer's name and its time on one line); `None` when
+    /// they do not at `min`.
     pub(crate) fn fit_pair(
         &mut self,
         size: f32,
@@ -590,17 +599,17 @@ impl<'a> Ctx<'a> {
         width: f32,
         left: &str,
         right: &str,
-    ) -> f32 {
+    ) -> Option<f32> {
         let mut s = size;
-        while s > min
-            && self.cv.measure(self.fonts, Face::Black, s, 0.0, left)
-                + self.cv.measure(self.fonts, Face::Black, s, 0.0, right)
-                + 24.0
-                > width
-        {
+        while s >= min {
+            let w = self.cv.measure(self.fonts, Face::Black, s, 0.0, left)
+                + self.cv.measure(self.fonts, Face::Black, s, 0.0, right);
+            if w + 24.0 <= width {
+                return Some(s);
+            }
             s -= 2.0;
         }
-        s
+        None
     }
 
     /// The layout's home place's name, when it has one ("London"); `None` is the home zone's
@@ -628,15 +637,19 @@ impl<'a> Ctx<'a> {
     }
 
     /// The prayer times for `place`, the same way: matched by the place's zone (the payload
-    /// carries no coordinates).
+    /// carries no coordinates). Yesterday's stand in until the hub reads again (they are a minute
+    /// or two out); older ones are no prayer times at all.
     pub(crate) fn prayer_at(
         &self,
         place: Option<&vesper_types::Place>,
     ) -> Result<&'a vesper_types::WidgetData<vesper_types::PrayerPayload>, Option<String>> {
         let w = self.m.widgets.prayer.as_ref().ok_or(None)?;
+        let there = timez::local(self.m.now, timez::zone(&w.payload.timezone));
         match place {
             Some(p) if w.payload.timezone != p.zone => Err(Some(p.name.clone())),
-            _ => Ok(w),
+            // A wall's clock a little behind the hub's holds tomorrow's for a moment.
+            _ if matches!(prayer_age(&w.payload, &there), Some(-1..=1)) => Ok(w),
+            _ => Err(None),
         }
     }
 

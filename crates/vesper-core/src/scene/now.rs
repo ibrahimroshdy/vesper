@@ -12,6 +12,7 @@ use crate::calendar;
 use crate::font::{Anchor, Face, Fonts};
 use crate::format;
 use crate::gfx::Canvas;
+use crate::palette::Rgb;
 use crate::timez::{self, Local, WEEKDAYS};
 use crate::widgets::{self, Opts, Rect, Region, Scope, Widget};
 use vesper_types::{Choice, DataKey, HolidayKind, Layout, OptionSpec, Rhythm, Size};
@@ -112,7 +113,9 @@ impl Widget for Date {
         if !hijri_on(o, cx.m.layout) {
             return r.h;
         }
-        if let Some(pr) = &cx.m.widgets.prayer {
+        // Another day's would be a wrong date: none is drawn until today's is in.
+        let prayer = cx.m.widgets.prayer.as_ref();
+        if let Some(pr) = prayer.filter(|w| super::prayer_age(&w.payload, &l) == Some(0)) {
             let h = &pr.payload.hijri;
             let day = h
                 .date
@@ -384,69 +387,111 @@ impl Widget for SunBar {
     }
 }
 
+/// "10h 17m".
+fn hours_minutes(secs: f64) -> String {
+    let m = (secs / 60.0).round() as i64;
+    format!("{}h {:02}m", m / 60, m % 60)
+}
+
+/// The sun's day the wall tells: today's, or yesterday's until its last moment has passed.
+fn sun_today(cx: &Ctx) -> astro::SunDay {
+    let start = calendar::sun_start(cx.m.now, cx.tz, cx.lat, cx.lon);
+    astro::sun_day(start, cx.lat, cx.lon)
+}
+
+/// A rise or a set in the layout's clock; a day at the edge of a polar season has only one.
+fn sun_time(cx: &Ctx, at: Option<f64>) -> String {
+    at.map_or("None".into(), |t| cx.hm(&timez::local(t, cx.tz)))
+}
+
 fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
     let p = cx.pal;
     let l = cx.home.clone();
-    let fmt = cx.m.formats();
     cx.block(r.x, r.y, r.w, r.h, p.yellow);
-    // The sun's day as a bar: black night, white day, a red marker for now.
+    // Today as a bar: black night, white wherever the sun is up (past midnight too), a red
+    // marker for now.
     let start = timez::day_start(cx.m.now, cx.tz);
-    let sd = astro::sun_day(start, cx.lat, cx.lon);
-    let tz = cx.tz;
     let (bx, by, bw, bh) = (r.x + 28.0, r.y + 18.0, r.w - 64.0, 30.0);
     cx.block(bx, by, bw, bh, p.black);
-    if let (Some(rise), Some(set)) = (sd.sunrise, sd.sunset) {
-        let f = |t: f64| ((t - start) / 86400.0) as f32;
-        cx.block(bx + bw * f(rise), by, bw * (f(set) - f(rise)), bh, p.land);
-        let nx = bx + bw * f(cx.m.now);
-        cx.block(nx - 7.0, by - 12.0, 14.0, bh + 24.0, p.hot);
-        let at = |t: f64| format::local_hm(fmt, &timez::local(t, tz));
-        let ink = p.ink;
-        let (ly, vy) = (r.y + 104.0, r.y + 152.0);
-        if o.flag("sunrise") {
-            cx.label(Anchor::Left, bx, ly, "SUNRISE", ink);
-            cx.t(
-                Face::Black,
-                46.0,
-                0.0,
+    let f = |t: f64| ((t - start) / 86400.0) as f32;
+    let end = start + 86400.0;
+    for (rise, set) in astro::up_spans(start, end, cx.lat, cx.lon) {
+        let (mut x, mut w) = (bx + bw * f(rise), bw * (f(set) - f(rise)));
+        if set == end {
+            // To the bar's very edge: a block's corner and its width are floored apart.
+            x = x.floor();
+            w = bx + bw - x;
+        }
+        cx.block(x, by, w, bh, p.land);
+    }
+    let nx = bx + bw * f(cx.m.now).min(1.0);
+    cx.block(nx - 7.0, by - 12.0, 14.0, bh + 24.0, p.hot);
+
+    let sd = sun_today(cx);
+    let facts: Vec<(Anchor, f32, &str, String)> = match sd.polar() {
+        Some(words) => vec![(Anchor::Left, bx, "DAYLIGHT", words.to_string())],
+        None => [
+            (
+                "sunrise",
                 Anchor::Left,
                 bx,
-                vy,
-                ink,
-                1.0,
-                &at(rise),
-            );
-        }
-        if o.flag("daylight") {
-            let mid = bx + bw / 2.0;
-            cx.label(Anchor::Center, mid, ly, "DAYLIGHT", ink);
-            let len = ((set - rise) / 60.0).round() as i64;
-            cx.t(
-                Face::Black,
-                46.0,
-                0.0,
+                "SUNRISE",
+                sun_time(cx, sd.sunrise),
+            ),
+            (
+                "daylight",
                 Anchor::Center,
-                mid,
-                vy,
-                ink,
-                1.0,
-                &format!("{}h {:02}m", len / 60, len % 60),
-            );
-        }
-        if o.flag("sunset") {
-            cx.label(Anchor::Right, bx + bw, ly, "SUNSET", ink);
-            cx.t(
-                Face::Black,
-                46.0,
-                0.0,
+                bx + bw / 2.0,
+                "DAYLIGHT",
+                hours_minutes(sd.daylight()),
+            ),
+            (
+                "sunset",
                 Anchor::Right,
                 bx + bw,
-                vy,
-                ink,
-                1.0,
-                &at(set),
-            );
+                "SUNSET",
+                sun_time(cx, sd.sunset),
+            ),
+        ]
+        .into_iter()
+        .filter(|(id, ..)| o.flag(id))
+        .map(|(_, anchor, x, label, value)| (anchor, x, label, value))
+        .collect(),
+    };
+    // A shorter strip (a bigger text size) draws them in what is left under the bar.
+    let vy = (r.h - 12.0).min(152.0);
+    let ly = (vy - 48.0).max(84.0);
+    // One size for the three, as big as keeps them apart (a 12-hour clock's "7:36 AM" is wide).
+    let mut size = ((vy - ly - 8.0) / 0.73).clamp(22.0, 46.0);
+    while size > 22.0 {
+        let mut half = [0.0f32; 2];
+        for (anchor, _, _, v) in &facts {
+            let w = cx.cv.measure(cx.fonts, Face::Black, size, 0.0, v);
+            match anchor {
+                Anchor::Left => half[0] += w,
+                Anchor::Center => half = half.map(|h| h + w / 2.0 + 24.0),
+                Anchor::Right => half[1] += w,
+            }
         }
+        let room = if sd.polar().is_some() { bw } else { bw / 2.0 };
+        if half[0] <= room && half[1] <= room {
+            break;
+        }
+        size -= 2.0;
+    }
+    for (anchor, x, label, value) in &facts {
+        cx.label(*anchor, *x, r.y + ly, label, p.ink);
+        cx.t(
+            Face::Black,
+            size,
+            0.0,
+            *anchor,
+            *x,
+            r.y + vy,
+            p.ink,
+            1.0,
+            value,
+        );
     }
     // The place line under the times, where the strip is tall enough for it (NOW's is).
     if r.h < 250.0 {
@@ -465,11 +510,18 @@ fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
             format!("{}:{:02}", off.abs() / 60, off.abs() % 60)
         }
     );
-    let place = format!("{city}, {utc}");
+    // A long name shrinks, then goes without its offset.
+    let mut place = format!("{city}, {utc}");
+    let mut place_size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, bw, &place);
+    let mut place_w = cx.cv.measure(cx.fonts, Face::Bold, place_size, 0.0, &place);
+    if place_w > bw {
+        place = city;
+        place_size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, bw, &place);
+        place_w = cx.cv.measure(cx.fonts, Face::Bold, place_size, 0.0, &place);
+    }
     // On a holiday the line ends with it ("Today: Coptic Christmas"); the place gives way when
     // both do not fit.
     let today = today_holiday(cx).map(|n| format!("Today: {n}"));
-    let place_w = cx.cv.measure(cx.fonts, Face::Bold, 28.0, 0.0, &place);
     let show_place = match &today {
         Some(t) => {
             let size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, bw, t);
@@ -493,7 +545,7 @@ fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
     if show_place {
         cx.t(
             Face::Bold,
-            28.0,
+            place_size,
             0.0,
             Anchor::Left,
             bx,
@@ -516,42 +568,52 @@ pub(crate) fn today_holiday(cx: &Ctx) -> Option<String> {
         .map(|x| x.name.clone())
 }
 
-fn sun_times(cx: &mut Ctx, r: &Region, o: &Opts) {
-    let p = cx.pal;
-    let clock = cx.m.formats();
-    let start = timez::day_start(cx.m.now, cx.tz);
-    let sd = astro::sun_day(start, cx.lat, cx.lon);
-    let tz = cx.tz;
-    cx.block(r.x, r.y, r.w, r.h, p.paper);
-    if r.h < 179.5 || r.w < 400.0 {
-        return sun_times_compact(cx, r, o, &sd, start);
+/// The sun's times as labelled figures, and the line of daylight under them. A polar day or
+/// night has one figure, its words, and no daylight to add.
+fn sun_facts(cx: &Ctx, o: &Opts) -> (Vec<(&'static str, String)>, Option<String>) {
+    let sd = sun_today(cx);
+    let noon = || ("noon", "NOON", sun_time(cx, Some(sd.noon)));
+    if let Some(words) = sd.polar() {
+        // Where the sun is up all day, its highest still says something; below it, nothing.
+        let line = (o.flag("noon") && sd.noon_elevation >= astro::HORIZON)
+            .then(|| format!("Highest at {}", noon().2));
+        return (vec![("DAYLIGHT", words.to_string())], line);
     }
-    let at = |t: Option<f64>| {
-        t.map(|t| format::local_hm(clock, &timez::local(t, tz)))
-            .unwrap_or_else(|| "--:--".into())
-    };
-    let facts: Vec<(&str, String)> = [
-        ("sunrise", "SUNRISE", at(sd.sunrise)),
-        ("noon", "NOON", at(Some(sd.noon))),
-        ("sunset", "SUNSET", at(sd.sunset)),
+    let facts = [
+        ("sunrise", "SUNRISE", sun_time(cx, sd.sunrise)),
+        noon(),
+        ("sunset", "SUNSET", sun_time(cx, sd.sunset)),
     ]
     .into_iter()
-    .filter(|(k, _, _)| o.flag(k))
-    .map(|(_, lab, v)| (lab, v))
+    .filter(|(id, _, _)| o.flag(id))
+    .map(|(_, label, value)| (label, value))
     .collect();
+    let line = o
+        .flag("daylight")
+        .then(|| format!("{} of daylight", hours_minutes(sd.daylight())));
+    (facts, line)
+}
+
+fn sun_times(cx: &mut Ctx, r: &Region, o: &Opts) {
+    let p = cx.pal;
+    cx.block(r.x, r.y, r.w, r.h, p.paper);
+    let (facts, line) = sun_facts(cx, o);
+    if r.h < 179.5 || r.w < 400.0 {
+        return sun_times_compact(cx, r, facts, line);
+    }
     // Three columns, 166 units each where there is room (SKY), narrower in a card. One size
     // for the three, as big as their columns let it be (a 12-hour clock's "12:39 PM" is wider
     // than "12:39").
-    let col = if r.w >= 520.0 {
-        166.0
-    } else {
-        (r.w - 48.0) / 3.0
+    let col = match facts.len() {
+        1 => r.w - 48.0,
+        _ if r.w >= 520.0 => 166.0,
+        _ => (r.w - 48.0) / 3.0,
     };
     let mut size = 42.0;
-    while size > 26.0
+    while size > 22.0
         && facts
             .iter()
-            .any(|(_, v)| cx.cv.measure(cx.fonts, Face::Black, size, 0.0, v) > col - 10.0)
+            .any(|(_, v)| cx.cv.measure(cx.fonts, Face::Black, size, 0.0, v) > col - 24.0)
     {
         size -= 2.0;
     }
@@ -570,8 +632,7 @@ fn sun_times(cx: &mut Ctx, r: &Region, o: &Opts) {
             &v,
         );
     }
-    if let (Some(rise), Some(set), true) = (sd.sunrise, sd.sunset, o.flag("daylight")) {
-        let len = ((set - rise) / 60.0).round() as i64;
+    if let Some(line) = line {
         cx.t(
             Face::Bold,
             28.0,
@@ -581,48 +642,51 @@ fn sun_times(cx: &mut Ctx, r: &Region, o: &Opts) {
             r.y + 156.0,
             p.mute,
             1.0,
-            &format!("{}h {:02}m of daylight", len / 60, len % 60),
+            &line,
         );
     }
 }
 
-/// The sun's times in a block smaller than SKY's (a bigger text size): the three columns'
-/// labels and times as big as the width and height allow, the daylight line while there is room.
-fn sun_times_compact(cx: &mut Ctx, r: &Region, o: &Opts, sd: &astro::SunDay, _start: f64) {
+/// The sun's times in a block smaller than SKY's (a bigger text size): the columns' labels and
+/// times as big as the width and height allow, the daylight line while there is room. Columns
+/// too narrow for equal shares take what each needs; where even that is too much, noon goes.
+fn sun_times_compact(
+    cx: &mut Ctx,
+    r: &Region,
+    mut facts: Vec<(&'static str, String)>,
+    daylight: Option<String>,
+) {
     let p = cx.pal;
-    let clock = cx.m.formats();
-    let tz = cx.tz;
-    let at = |t: Option<f64>| {
-        t.map(|t| format::local_hm(clock, &timez::local(t, tz)))
-            .unwrap_or_else(|| "--:--".into())
-    };
-    let facts: Vec<(&str, String)> = [
-        ("sunrise", "SUNRISE", at(sd.sunrise)),
-        ("noon", "NOON", at(Some(sd.noon))),
-        ("sunset", "SUNSET", at(sd.sunset)),
-    ]
-    .into_iter()
-    .filter(|(k, _, _)| o.flag(k))
-    .map(|(_, lab, v)| (lab, v))
-    .collect();
-    let n = facts.len().max(1) as f32;
-    let col = (r.w - 40.0) / n;
-    let mut size = 42.0f32;
-    while size > 22.0
-        && facts.iter().any(|(lab, v)| {
-            cx.cv.measure(cx.fonts, Face::Black, size, 0.0, v) > col - 12.0
-                || cx.cv.measure(cx.fonts, Face::Black, 22.0, 1.5, lab) > col - 12.0
+    let inner = r.w - 40.0;
+    // Where each column starts with the times at `size`, a clear gap after each; `None` when
+    // they do not fit.
+    let columns = |cx: &mut Ctx, facts: &[(&str, String)], size: f32| -> Option<Vec<f32>> {
+        let wide: Vec<f32> = facts
+            .iter()
+            .map(|(lab, v)| {
+                let label = cx.cv.measure(cx.fonts, Face::Black, 22.0, 1.5, lab);
+                label.max(cx.cv.measure(cx.fonts, Face::Black, size, 0.0, v))
+            })
+            .collect();
+        let share = inner / facts.len().max(1) as f32;
+        if wide.iter().all(|w| w + 16.0 <= share) {
+            return Some((0..facts.len()).map(|i| share * i as f32).collect());
+        }
+        let gaps = facts.len().saturating_sub(1).max(1) as f32;
+        let gap = (inner - wide.iter().sum::<f32>()) / gaps;
+        (gap >= 16.0).then(|| {
+            let next = |x: &mut f32, w: &f32| Some(std::mem::replace(x, *x + w + gap));
+            wide.iter().scan(0.0, next).collect()
         })
-    {
+    };
+    if columns(cx, &facts, 22.0).is_none() {
+        facts.retain(|(lab, _)| *lab != "NOON");
+    }
+    let mut size = 42.0f32;
+    while size > 22.0 && columns(cx, &facts, size).is_none() {
         size -= 2.0;
     }
-    let daylight = match (sd.sunrise, sd.sunset, o.flag("daylight")) {
-        (Some(rise), Some(set), true) => {
-            let len = ((set - rise) / 60.0).round() as i64;
-            Some(format!("{}h {:02}m of daylight", len / 60, len % 60))
-        }
-        _ => None,
-    };
+    let at = columns(cx, &facts, size).unwrap_or_else(|| vec![0.0; facts.len()]);
     let mut rows = vec![
         Row::new("SUNRISE", Face::Black, 22.0, 22.0),
         Row::new("00:00", Face::Black, size, 22.0f32.min(size)),
@@ -634,8 +698,8 @@ fn sun_times_compact(cx: &mut Ctx, r: &Region, o: &Opts, sd: &astro::SunDay, _st
         }
     }
     let pos = stack(&rows, r.h, 14.0, 6.0);
-    for (i, (lab, v)) in facts.iter().enumerate() {
-        let x = r.x + 20.0 + i as f32 * col;
+    for ((lab, v), dx) in facts.iter().zip(at) {
+        let x = r.x + 20.0 + dx;
         if let Some((b, _)) = pos[0] {
             cx.label(Anchor::Left, x, r.y + b, lab, p.mute);
         }
@@ -687,6 +751,14 @@ const WIDE_CARD: PrayerCard = PrayerCard {
     count_dy: 176.0,
 };
 
+fn card_of(r: &Region) -> PrayerCard {
+    if r.w >= 500.0 {
+        WIDE_CARD
+    } else {
+        NOW_CARD
+    }
+}
+
 impl Widget for NextPrayer {
     fn kind(&self) -> &'static str {
         "next-prayer"
@@ -727,149 +799,122 @@ impl Widget for NextPrayer {
     }
     fn draw(&self, cx: &mut Ctx, r: &Region, o: &Opts) -> f32 {
         let p = cx.pal;
-        let clock = cx.m.formats();
-        let c = if r.w >= 500.0 { WIDE_CARD } else { NOW_CARD };
         cx.block(r.x, r.y, r.w, r.h, p.black);
         if cx.m.layout.calendar.rhythm == Rhythm::Sun {
-            sun_card(cx, r, o, &c);
+            sun_card(cx, r, o);
             return r.h;
         }
-        if r.h < 199.5 || r.w < 440.0 {
-            next_prayer_compact(cx, r, o);
-            return r.h;
-        }
-        // A tall region holds the card's lines in its middle.
-        let r = &Region {
-            y: r.y
-                + if r.h > 240.0 {
-                    (r.h - 200.0) / 2.0
-                } else {
-                    0.0
-                },
-            ..*r
-        };
-        cx.label(
-            Anchor::Left,
-            r.x + 24.0,
-            r.y + c.label_dy,
-            "NEXT PRAYER",
-            p.accent,
-        );
         let found = cx.prayer_at(cx.m.layout.home.as_ref());
-        if let Err(Some(elsewhere)) = &found {
-            cx.t(
-                Face::Bold,
-                30.0,
-                0.0,
-                Anchor::Left,
-                r.x + 24.0,
-                r.y + 120.0,
-                p.white,
-                1.0,
-                &format!("No prayer times for {elsewhere}"),
-            );
-            return r.h;
-        }
         let next = found
+            .as_ref()
             .ok()
             .and_then(|pr| super::sky::next_prayer_in(&pr.payload, cx.m.now));
         if let Some((name, hhmm, secs)) = next {
-            let at = format::hm_str(clock, &hhmm);
-            // Name and time shrink together until both fit ("Maghrib 18:17" is wider than the
-            // card at 62).
-            let size = cx.fit_pair(c.size, 40.0, r.w - 48.0, &name, &at);
-            cx.t(
-                Face::Black,
-                size,
-                0.0,
-                Anchor::Left,
-                r.x + 24.0,
-                r.y + c.name_dy,
-                p.white,
-                1.0,
-                &name,
-            );
-            cx.t(
-                Face::Black,
-                size,
-                0.0,
-                Anchor::Right,
-                r.x + r.w - 24.0,
-                r.y + c.name_dy,
-                p.accent,
-                1.0,
-                &at,
-            );
-            let (h, m) = ((secs / 3600.0) as u32, ((secs % 3600.0) / 60.0) as u32);
-            if !o.flag("countdown") {
-                return r.h;
-            }
-            cx.t(
-                Face::Black,
-                c.count_size,
-                0.0,
-                Anchor::Left,
-                r.x + 24.0,
-                r.y + c.count_dy,
-                p.white,
-                1.0,
-                &format!("in {h} h {m:02} m"),
-            );
+            let at = format::hm_str(cx.m.formats(), &hhmm);
+            let line = o
+                .flag("countdown")
+                .then(|| format!("in {}", hm_words(secs)));
+            rhythm_card(cx, r, "NEXT PRAYER", &name, &at, line.as_deref());
         } else {
-            cx.t(
-                Face::Bold,
-                30.0,
-                0.0,
-                Anchor::Left,
-                r.x + 24.0,
-                r.y + 120.0,
-                p.white,
-                1.0,
-                "No prayer times",
-            );
+            let text = match found {
+                Err(Some(elsewhere)) => format!("No prayer times for {elsewhere}"),
+                _ => "No prayer times".to_string(),
+            };
+            notice(cx, &in_middle(r), "NEXT PRAYER", p.accent, &text, p.white);
         }
         r.h
     }
 }
 
-/// The next of the sun's moments in the prayer card's place (the `sun` rhythm): "Golden hour
-/// 16:32", then the daylight left while the sun is up, else how long until it.
-fn sun_card(cx: &mut Ctx, r: &Region, o: &Opts, c: &PrayerCard) {
-    let p = cx.pal;
-    let (now, tz, lat, lon) = (cx.m.now, cx.tz, cx.lat, cx.lon);
-    let Some(next) = calendar::next_sun(now, tz, lat, lon) else {
-        // A polar day or night: no sunrise or sunset to count to.
-        let rows = [
-            Row::new("SUN", Face::Black, 22.0, 22.0),
-            Row::new("No sunrise or sunset today", Face::Bold, 30.0, 22.0),
-        ];
-        let at = stack(&rows, r.h, 14.0, 6.0);
-        if let Some((b, _)) = at[0] {
-            cx.label(Anchor::Left, r.x + 24.0, r.y + b, "SUN", p.accent);
+/// A tall region holds a card's lines in its middle.
+fn in_middle(r: &Region) -> Region {
+    let dy = if r.h > 240.0 {
+        (r.h - 200.0) / 2.0
+    } else {
+        0.0
+    };
+    Region {
+        y: r.y + dy,
+        h: r.h - 2.0 * dy,
+        ..*r
+    }
+}
+
+/// `text` over as many lines as it takes at `size`, a place's name on lines of its own ("No
+/// weather for" over "San Francisco").
+pub(super) fn lines_of(cx: &mut Ctx, face: Face, size: f32, width: f32, text: &str) -> Vec<String> {
+    if cx.cv.measure(cx.fonts, face, size, 0.0, text) <= width {
+        return vec![text.to_string()];
+    }
+    match text.split_once(" for ") {
+        Some((what, place)) => {
+            let mut lines = super::wrap(cx, face, size, width, &format!("{what} for"));
+            lines.extend(super::wrap(cx, face, size, width, place));
+            lines
         }
-        if let Some((b, s)) = at[1] {
-            let s = cx.fit_size(Face::Bold, s, 22.0, 0.0, r.w - 48.0, &rows[1].text);
-            cx.t(
-                Face::Bold,
-                s,
-                0.0,
-                Anchor::Left,
-                r.x + 24.0,
-                r.y + b,
-                p.white,
-                1.0,
-                &rows[1].text,
-            );
+        None => super::wrap(cx, face, size, width, text),
+    }
+}
+
+/// A card with nothing to show: its label and why ("No weather for London"), on one line where
+/// that fits, else on more, as big as its longest word lets it be: a long place name stays whole
+/// and inside.
+pub(super) fn notice(cx: &mut Ctx, r: &Region, label: &str, lc: Rgb, text: &str, tc: Rgb) {
+    let card = r.h >= 199.5;
+    let side = if card { 24.0 } else { 22.0 };
+    let (x, inner) = (r.x + side, r.w - 2.0 * side);
+    // A little smaller keeps it on one line; past that, its longest word sets the size.
+    let mut size = cx.fit_size(Face::Bold, 30.0, 26.0, 0.0, inner, text);
+    if cx.cv.measure(cx.fonts, Face::Bold, size, 0.0, text) > inner {
+        size = text.split_whitespace().fold(30.0, |s, word| {
+            cx.fit_size(Face::Bold, s, 22.0, 0.0, inner, word)
+        });
+    }
+    let lines = lines_of(cx, Face::Bold, size, inner, text);
+    if card && lines.len() <= 3 {
+        let dy = card_of(r).label_dy;
+        cx.label(Anchor::Left, x, r.y + dy, label, lc);
+        let first = r.y + 120.0 - 19.0 * (lines.len() - 1) as f32;
+        for (i, l) in lines.iter().enumerate() {
+            let y = first + 38.0 * i as f32;
+            cx.t(Face::Bold, size, 0.0, Anchor::Left, x, y, tc, 1.0, l);
         }
         return;
+    }
+    let mut rows = vec![Row::new(label, Face::Black, 22.0, 22.0).optional()];
+    rows.extend(
+        lines
+            .into_iter()
+            .map(|l| Row::new(l, Face::Bold, size, 22.0)),
+    );
+    let at = stack(&rows, r.h, 14.0, 6.0);
+    for (i, (row, a)) in rows.iter().zip(at).enumerate() {
+        if let Some((b, s)) = a {
+            let (c, track) = if i == 0 { (lc, 1.5) } else { (tc, 0.0) };
+            let y = r.y + b;
+            cx.t(row.face, s, track, Anchor::Left, x, y, c, 1.0, &row.text);
+        }
+    }
+}
+
+/// The next of the sun's moments in the prayer card's place (the `sun` rhythm): "Golden hour
+/// 16:32", then the daylight left while the sun is up, else how long until it. A polar day or
+/// night says so.
+fn sun_card(cx: &mut Ctx, r: &Region, o: &Opts) {
+    let (now, tz, lat, lon) = (cx.m.now, cx.tz, cx.lat, cx.lon);
+    let polar = sun_today(cx).polar();
+    let Some(next) = calendar::next_sun(now, tz, lat, lon) else {
+        let words = polar.unwrap_or("No sunrise or sunset today");
+        return rhythm_card(cx, r, "SUN", words, "", None);
     };
     let at = cx.hm(&timez::local(next.at, tz));
-    let line = match calendar::daylight_left(now, tz, lat, lon) {
-        Some(left) => format!("Daylight left {}", hm_words(left)),
-        None => format!("in {}", hm_words(next.at - now)),
+    let line = match (calendar::daylight_left(now, tz, lat, lon), polar) {
+        (Some(left), _) => format!("Daylight left {}", hm_words(left)),
+        (None, Some(words)) if next.name == "Golden hour" => words.to_string(),
+        _ => format!("in {}", hm_words(next.at - now)),
     };
     let line = o.flag("countdown").then_some(line);
-    rhythm_card(cx, r, c, "SUN", next.name, &at, line.as_deref());
+    rhythm_card(cx, r, "SUN", next.name, &at, line.as_deref());
 }
 
 /// "3 h 10 m".
@@ -878,59 +923,115 @@ fn hm_words(secs: f64) -> String {
     format!("{} h {:02} m", m / 60, m % 60)
 }
 
-/// The prayer card's layout for any label, name, time and line: as NOW's or SKY's card where
-/// the region is that size, stacked to fit where it is smaller.
-#[allow(clippy::too_many_arguments)]
-fn rhythm_card(
-    cx: &mut Ctx,
-    r: &Region,
-    c: &PrayerCard,
-    label: &str,
-    name: &str,
-    at: &str,
-    line: Option<&str>,
-) {
+/// A moment's name when there is no room for all of it.
+pub(super) fn short_name(name: &str) -> &str {
+    match name {
+        "Golden hour" => "Golden",
+        _ => name,
+    }
+}
+
+/// A card for any label, name, time and line: as NOW's or SKY's where the region is that size,
+/// stacked to fit where it is smaller. The name and the time shrink together until they stand
+/// apart; where they would be too small to read from the sofa each takes its own line, and where
+/// there is no height for that the name is a shorter one.
+fn rhythm_card(cx: &mut Ctx, r: &Region, label: &str, name: &str, at: &str, line: Option<&str>) {
     let p = cx.pal;
-    if r.h < 199.5 || r.w < 440.0 {
-        let (x, inner) = (r.x + 22.0, r.w - 44.0);
-        let pair = cx.fit_pair(62.0, 30.0, inner, name, at);
-        let mut rows = vec![
-            Row::new(label, Face::Black, 22.0, 22.0),
-            Row::new(format!("{name} {at}"), Face::Black, pair, 30.0),
-        ];
-        if let Some(l) = line {
-            let cs = cx.fit_size(Face::Black, 38.0, 22.0, 0.0, inner, l);
-            rows.push(Row::new(l, Face::Black, cs, 22.0).optional());
-        }
-        let pos = stack(&rows, r.h, 14.0, 6.0);
-        if let Some((b, _)) = pos[0] {
-            cx.label(Anchor::Left, x, r.y + b, label, p.accent);
-        }
-        if let Some((b, s)) = pos[1] {
+    let c = card_of(r);
+    let card = r.h >= 199.5 && r.w >= 440.0;
+    let side = if card { 24.0 } else { 22.0 };
+    let (x, right, inner) = (r.x + side, r.x + r.w - side, r.w - 2.0 * side);
+    let big = if card { c.size } else { 62.0 };
+    let pair = cx.fit_pair(big, 30.0, inner, name, at);
+    if let (true, Some(size)) = (card, pair) {
+        let y = in_middle(r).y;
+        let line_size = line.map(|l| cx.fit_size(Face::Black, c.count_size, 22.0, 0.0, inner, l));
+        cx.label(Anchor::Left, x, y + c.label_dy, label, p.accent);
+        let name_y = y + c.name_dy;
+        cx.t(
+            Face::Black,
+            size,
+            0.0,
+            Anchor::Left,
+            x,
+            name_y,
+            p.white,
+            1.0,
+            name,
+        );
+        cx.t(
+            Face::Black,
+            size,
+            0.0,
+            Anchor::Right,
+            right,
+            name_y,
+            p.accent,
+            1.0,
+            at,
+        );
+        if let (Some(l), Some(s)) = (line, line_size) {
+            let line_y = y + c.count_dy;
             cx.t(
                 Face::Black,
                 s,
                 0.0,
                 Anchor::Left,
                 x,
-                r.y + b,
+                line_y,
                 p.white,
                 1.0,
-                name,
-            );
-            cx.t(
-                Face::Black,
-                s,
-                0.0,
-                Anchor::Right,
-                r.x + r.w - 22.0,
-                r.y + b,
-                p.accent,
-                1.0,
-                at,
+                l,
             );
         }
-        if let (Some((b, s)), Some(l)) = (pos.get(2).copied().flatten(), line) {
+        return;
+    }
+    let r = &in_middle(r);
+    // What each row says, left and right, and its size.
+    let name_size = cx.fit_size(Face::Black, big, 22.0, 0.0, inner, name);
+    let at_size = cx.fit_size(Face::Black, big, 22.0, 0.0, inner, at);
+    let short = short_name(name);
+    let short_pair = cx.fit_pair(big, 22.0, inner, short, at);
+    let mut ways: Vec<Vec<(&str, &str, f32)>> = Vec::new();
+    match pair {
+        Some(s) => ways.push(vec![(name, at, s)]),
+        None => {
+            ways.push(vec![(name, "", name_size), ("", at, at_size)]);
+            ways.extend(short_pair.map(|s| vec![(short, at, s)]));
+        }
+    }
+    let last = ways.len() - 1;
+    for (i, way) in ways.iter().enumerate() {
+        let mut rows = vec![Row::new(label, Face::Black, 22.0, 22.0)];
+        rows.extend(way.iter().map(|(n, a, s)| {
+            let least = if way.len() > 1 { 30.0 } else { 22.0 };
+            Row::new(format!("{n}{a}"), Face::Black, *s, least)
+        }));
+        if let Some(l) = line {
+            let s = cx.fit_size(Face::Black, 38.0, 22.0, 0.0, inner, l);
+            rows.push(Row::new(l, Face::Black, s, 22.0).optional());
+        }
+        let at = stack(&rows, r.h, 14.0, 6.0);
+        if i < last && at.iter().any(|a| a.is_none()) {
+            continue;
+        }
+        if let Some((b, _)) = at[0] {
+            cx.label(Anchor::Left, x, r.y + b, label, p.accent);
+        }
+        for ((n, a, _), pos) in way.iter().zip(&at[1..]) {
+            if let Some((b, s)) = *pos {
+                let y = r.y + b;
+                cx.t(Face::Black, s, 0.0, Anchor::Left, x, y, p.white, 1.0, n);
+                // Its own line reads from the left, as the name above it does.
+                let (anchor, ax) = if n.is_empty() {
+                    (Anchor::Left, x)
+                } else {
+                    (Anchor::Right, right)
+                };
+                cx.t(Face::Black, s, 0.0, anchor, ax, y, p.accent, 1.0, a);
+            }
+        }
+        if let (Some((b, s)), Some(l)) = (at.get(way.len() + 1).copied().flatten(), line) {
             cx.t(
                 Face::Black,
                 s,
@@ -944,141 +1045,6 @@ fn rhythm_card(
             );
         }
         return;
-    }
-    let y = r.y
-        + if r.h > 240.0 {
-            (r.h - 200.0) / 2.0
-        } else {
-            0.0
-        };
-    cx.label(Anchor::Left, r.x + 24.0, y + c.label_dy, label, p.accent);
-    let size = cx.fit_pair(c.size, 40.0, r.w - 48.0, name, at);
-    cx.t(
-        Face::Black,
-        size,
-        0.0,
-        Anchor::Left,
-        r.x + 24.0,
-        y + c.name_dy,
-        p.white,
-        1.0,
-        name,
-    );
-    cx.t(
-        Face::Black,
-        size,
-        0.0,
-        Anchor::Right,
-        r.x + r.w - 24.0,
-        y + c.name_dy,
-        p.accent,
-        1.0,
-        at,
-    );
-    if let Some(l) = line {
-        let cs = cx.fit_size(Face::Black, c.count_size, 22.0, 0.0, r.w - 48.0, l);
-        cx.t(
-            Face::Black,
-            cs,
-            0.0,
-            Anchor::Left,
-            r.x + 24.0,
-            y + c.count_dy,
-            p.white,
-            1.0,
-            l,
-        );
-    }
-}
-
-/// The next prayer in a card shorter or narrower than NOW's (a bigger text size): the label,
-/// the name and time as big as they fit together, the countdown under them while there is room.
-fn next_prayer_compact(cx: &mut Ctx, r: &Region, o: &Opts) {
-    let p = cx.pal;
-    let clock = cx.m.formats();
-    let (x, inner) = (r.x + 22.0, r.w - 44.0);
-    let found = cx.prayer_at(cx.m.layout.home.as_ref());
-    let next = found
-        .as_ref()
-        .ok()
-        .and_then(|pr| super::sky::next_prayer_in(&pr.payload, cx.m.now));
-    let Some((name, hhmm, secs)) = next else {
-        let text = match &found {
-            Err(Some(elsewhere)) => format!("No prayer times for {elsewhere}"),
-            _ => "No prayer times".to_string(),
-        };
-        let lines = super::wrap(cx, Face::Bold, 26.0, inner, &text);
-        let mut rows = vec![Row::new("NEXT PRAYER", Face::Black, 22.0, 22.0).optional()];
-        rows.extend(
-            lines
-                .iter()
-                .map(|l| Row::new(l.clone(), Face::Bold, 26.0, 22.0)),
-        );
-        let at = stack(&rows, r.h, 14.0, 6.0);
-        for (i, (row, a)) in rows.iter().zip(at).enumerate() {
-            if let Some((b, s)) = a {
-                let (c, t) = if i == 0 {
-                    (p.accent, 1.5)
-                } else {
-                    (p.white, 0.0)
-                };
-                cx.t(row.face, s, t, Anchor::Left, x, r.y + b, c, 1.0, &row.text);
-            }
-        }
-        return;
-    };
-    let at = format::hm_str(clock, &hhmm);
-    let pair = cx.fit_pair(62.0, 30.0, inner, &name, &at);
-    let (h, m) = ((secs / 3600.0) as u32, ((secs % 3600.0) / 60.0) as u32);
-    let count = format!("in {h} h {m:02} m");
-    let mut rows = vec![
-        Row::new("NEXT PRAYER", Face::Black, 22.0, 22.0),
-        Row::new(format!("{name} {at}"), Face::Black, pair, 30.0),
-    ];
-    if o.flag("countdown") {
-        let cs = cx.fit_size(Face::Black, 38.0, 22.0, 0.0, inner, &count);
-        rows.push(Row::new(count.clone(), Face::Black, cs, 22.0).optional());
-    }
-    let pos = stack(&rows, r.h, 14.0, 6.0);
-    if let Some((b, _)) = pos[0] {
-        cx.label(Anchor::Left, x, r.y + b, "NEXT PRAYER", p.accent);
-    }
-    if let Some((b, s)) = pos[1] {
-        cx.t(
-            Face::Black,
-            s,
-            0.0,
-            Anchor::Left,
-            x,
-            r.y + b,
-            p.white,
-            1.0,
-            &name,
-        );
-        cx.t(
-            Face::Black,
-            s,
-            0.0,
-            Anchor::Right,
-            r.x + r.w - 22.0,
-            r.y + b,
-            p.accent,
-            1.0,
-            &at,
-        );
-    }
-    if let Some((b, s)) = pos.get(2).copied().flatten() {
-        cx.t(
-            Face::Black,
-            s,
-            0.0,
-            Anchor::Left,
-            x,
-            r.y + b,
-            p.white,
-            1.0,
-            &count,
-        );
     }
 }
 
