@@ -1,7 +1,8 @@
 # An example config for your own hub: where the data comes from, and the place a fresh hub's
 # first layout starts at. Mounted at /config/dashboard.yaml (compose.yaml, kubernetes/). The hub
-# checks it at start and refuses to run on a bad key, naming it. Every key is on the docs'
-# Config file page (the hub's /docs/hub/config/).
+# checks it at start: a bad value stops it, naming the key, and a key it does not know is ignored
+# with a warning in the log. Every key is on the docs' Config file page (/docs/hub/config/ on the
+# hub).
 #
 # deploy/kubernetes/dashboard.yaml is the same file, for Kustomize; keep the two equal (a docs test
 # checks it).
@@ -12,7 +13,7 @@ zones:
   # The home clock and the sky; the nightly backup runs at 03:15 here.
   home: Europe/London
   # The cities on WORLD for a fresh layout. Later, the panel changes them per layout.
-  strip: [America/New_York, Asia/Tokyo]
+  strip: [America/New_York, Asia/Tokyo, Australia/Sydney]
 
 # Weather (Open-Meteo) and prayer times (Aladhan) need no key and are on by default: every layout
 # reads them at its own place. Set either to false to read nothing from that source.
@@ -21,8 +22,9 @@ sources:
   prayer: true
 
 widgets:
-  # The default place: a fresh hub's first layout starts here, and a layout without a place of
-  # its own reads the weather here.
+  # The default place. A fresh hub's first layout starts here, on its first start only: after
+  # that, change the layout's place in the panel. A city that is not its zone's own can be named:
+  # { name: Austin, latitude: 30.2672, longitude: -97.7431, timezone: America/Chicago }
   weather: { latitude: 51.5085, longitude: -0.1257, timezone: Europe/London }
   # The city the default prayer times are for. method 3: the Muslim World League.
   prayer: { city: London, country: United Kingdom, timezone: Europe/London, method: 3 }

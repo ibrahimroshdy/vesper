@@ -1,6 +1,6 @@
 //! Config: one YAML file, validated at load. The process refuses to start on
 //! anything invalid, naming the offending key (a half-configured screen is
-//! worse than no screen). Same schema as the Node server's config.ts.
+//! worse than no screen); a key it does not know is ignored, with a warning.
 
 use chrono_tz::Tz;
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
@@ -54,6 +54,9 @@ pub struct Zones {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WeatherCfg {
+    /// What to call the place; else the prayer block's city, else the zone's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub latitude: f64,
     pub longitude: f64,
     pub timezone: Zone,
@@ -404,6 +407,12 @@ impl Config {
     /// The checks serde cannot express: ranges, non-empty lists, URLs.
     fn validate(&self) -> Result<(), ConfigError> {
         if let Some(w) = &self.widgets.weather {
+            if w.name.as_ref().is_some_and(|n| n.trim().is_empty()) {
+                return Err(ConfigError::new(
+                    "widgets.weather.name",
+                    "must not be empty",
+                ));
+            }
             if !(-90.0..=90.0).contains(&w.latitude) {
                 return Err(ConfigError::new(
                     "widgets.weather.latitude",
@@ -694,7 +703,111 @@ pub fn parse_config_with(
     Ok(cfg)
 }
 
-/// Load, parse and validate a config file.
+/// The keys each part of the config reads, where its type ignores any other. The rest (`sources`,
+/// `widgets.calendars`, `widgets.photos`) refuse a key they do not know.
+const KEYS: [(&str, &[&str]); 9] = [
+    ("", &["timezone", "zones", "sources", "widgets"]),
+    ("zones", &["home", "strip"]),
+    (
+        "widgets",
+        &[
+            "weather",
+            "prayer",
+            "events",
+            "homelab",
+            "host",
+            "calendar",
+            "calendars",
+            "cluster",
+            "photos",
+        ],
+    ),
+    (
+        "widgets.weather",
+        &["name", "latitude", "longitude", "timezone"],
+    ),
+    ("widgets.prayer", &["city", "country", "timezone", "method"]),
+    ("widgets.events", &["timezone", "pastDays"]),
+    ("widgets.homelab", &["show", "gatusUrl"]),
+    ("widgets.calendar", &["url", "homeZone", "horizonDays"]),
+    ("widgets.cluster", &["prometheusUrl"]),
+];
+
+/// Blocks older configs still have: ignored on purpose.
+const OLD_KEYS: [&str; 2] = ["markets", "widgets.markets"];
+
+/// Each key the hub does not read, in words: its path, and the real key it looks like. Ignoring
+/// one is not refusing to start: that would stop a hub whose config worked until it was updated.
+fn ignored_keys(text: &str) -> Vec<String> {
+    let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(text) else {
+        return Vec::new(); // `parse_config` says why.
+    };
+    let path = |at: &str, key: &str| match at {
+        "" => key.to_owned(),
+        _ => format!("{at}.{key}"),
+    };
+    let known = |at: &str| KEYS.iter().find(|(p, _)| *p == at).map(|(_, keys)| *keys);
+    let mut out = Vec::new();
+    // `host` is read and has no keys.
+    for (at, keys) in KEYS.into_iter().chain([("widgets.host", &[][..])]) {
+        let part = at
+            .split('.')
+            .filter(|k| !k.is_empty())
+            .try_fold(&doc, |v, k| v.get(k));
+        for key in part.and_then(|v| v.as_mapping()).into_iter().flatten() {
+            let Some(key) = key.0.as_str() else { continue };
+            let full = path(at, key);
+            if keys.contains(&key) || OLD_KEYS.contains(&full.as_str()) {
+                continue;
+            }
+            // Misspelled here, else the one place this key does belong (a line badly indented).
+            let near = known(at)
+                .into_iter()
+                .flatten()
+                .map(|k| (distance(key, k), path(at, k)))
+                .filter(|(d, k)| *d <= 2 && *d * 2 < k.len() - at.len())
+                .min()
+                .map(|(_, k)| k)
+                .or_else(|| {
+                    let mut real = KEYS
+                        .iter()
+                        .filter(|(_, keys)| keys.contains(&key))
+                        .map(|(at, _)| path(at, key));
+                    real.next().filter(|_| real.next().is_none())
+                });
+            let near = near.map_or(String::new(), |n| format!(" Did you mean {n}?"));
+            out.push(format!(
+                "{full} is not a key this hub reads, so it is ignored.{near}"
+            ));
+        }
+    }
+    out
+}
+
+/// How many letters to add, drop or change to turn one key into the other, capitals, hyphens
+/// and underscores aside.
+fn distance(a: &str, b: &str) -> usize {
+    let plain = |s: &str| -> Vec<char> {
+        s.chars()
+            .filter(|c| !matches!(c, '_' | '-'))
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let (a, b) = (plain(a), plain(b));
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.iter().enumerate() {
+        let mut corner = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let change = corner + usize::from(x != y);
+            corner = row[j + 1];
+            row[j + 1] = change.min(row[j] + 1).min(corner + 1);
+        }
+    }
+    row[b.len()]
+}
+
+/// Load, parse and validate a config file, saying in the log which of its keys do nothing.
 pub fn load_config(path: &Path) -> Result<Config, ConfigError> {
     let text = std::fs::read_to_string(path).map_err(|e| {
         ConfigError::new(
@@ -702,6 +815,9 @@ pub fn load_config(path: &Path) -> Result<Config, ConfigError> {
             format!("cannot read config file: {e}"),
         )
     })?;
+    for said in ignored_keys(&text) {
+        crate::log::warn_!("config: {said}");
+    }
     parse_config(&text)
 }
 
@@ -752,6 +868,106 @@ widgets: {}
     fn missing_required_key_is_named() {
         let e = parse_config("timezone: Africa/Cairo\n").unwrap_err();
         assert!(e.message.contains("zones"), "{e}");
+    }
+
+    #[test]
+    fn an_ignored_key_is_said_with_its_path_and_the_nearest_real_one() {
+        let said = |extra: &str| {
+            ignored_keys(&format!(
+                "timezone: Europe/London\nzones: {{home: Europe/London}}\n{extra}"
+            ))
+        };
+        let none = said(
+            "sources: {weather: true}\nwidgets:\n  weather: {latitude: 51.5, longitude: -0.1, \
+             timezone: Europe/London, name: London}\n  homelab: {show: []}\n  host: {}\n",
+        );
+        assert!(none.is_empty(), "{none:?}");
+        // Misspelled, with capitals or underscores of its own, and nothing like a real key.
+        for (extra, key, near) in [
+            (
+                "widgets: {wether: {}}",
+                "widgets.wether",
+                Some("widgets.weather"),
+            ),
+            (
+                "widgets: {events: {timezone: UTC, pastDays: 3, past_days: 4}}",
+                "widgets.events.past_days",
+                Some("widgets.events.pastDays"),
+            ),
+            (
+                "widgets: {homelab: {gatusURL: 'http://x'}}",
+                "widgets.homelab.gatusURL",
+                Some("widgets.homelab.gatusUrl"),
+            ),
+            ("colour: blue", "colour", None),
+            ("widgets: {host: {cpu: 1}}", "widgets.host.cpu", None),
+            // Badly indented: a real key, one level out or in.
+            (
+                "widgets:\n  homelab:\n  gatusUrl: http://x\n",
+                "widgets.gatusUrl",
+                Some("widgets.homelab.gatusUrl"),
+            ),
+            ("homelab: {}", "homelab", Some("widgets.homelab")),
+        ] {
+            let got = said(extra);
+            assert_eq!(got.len(), 1, "{extra}: {got:?}");
+            assert!(
+                got[0].starts_with(&format!("{key} is not a key this hub reads")),
+                "{got:?}"
+            );
+            match near {
+                Some(n) => assert!(got[0].ends_with(&format!("Did you mean {n}?")), "{got:?}"),
+                None => assert!(!got[0].contains("mean"), "{got:?}"),
+            }
+        }
+        // It starts all the same, and the old blocks older configs still have stay quiet.
+        let old = "timezone: Europe/London\nzones: {home: Europe/London}\nmarkets: {a: 1}\n\
+                   widgets: {markets: {b: 2}}\n";
+        assert!(ignored_keys(old).is_empty());
+        parse_config(old).unwrap();
+        parse_config("timezone: Europe/London\nzones: {home: Europe/London}\ncolour: blue\n")
+            .unwrap();
+    }
+
+    /// `KEYS` is written by hand: a config with everything in it, read and written again, must
+    /// have exactly those keys.
+    #[test]
+    fn the_known_keys_are_the_ones_the_types_read() {
+        let full = "timezone: UTC\nzones: {home: UTC, strip: [UTC]}\n\
+            sources: {weather: true, prayer: true}\nwidgets:\n  \
+            weather: {name: A, latitude: 1, longitude: 2, timezone: UTC}\n  \
+            prayer: {city: A, country: B, timezone: UTC, method: 3}\n  \
+            events: {timezone: UTC, pastDays: 3}\n  \
+            homelab: {show: [a], gatusUrl: 'http://x'}\n  host: {}\n  \
+            cluster: {prometheusUrl: 'http://x'}\n  \
+            calendar: {url: 'http://x', homeZone: UTC, horizonDays: 3}\n  \
+            calendars: {homeZone: UTC, horizonDays: 3, feeds: []}\n  \
+            photos: {immich: {url: 'http://x', apiKeyEnv: A, albums: []}, folder: /x, cacheMb: 20}\n";
+        // The types alone: the checks refuse both forms of the calendar at once.
+        let c: Config = serde_yaml::from_str(full).unwrap();
+        let doc = serde_yaml::to_value(&c).unwrap();
+        for (at, keys) in KEYS {
+            let mut v = &doc;
+            for k in at.split('.').filter(|k| !k.is_empty()) {
+                v = &v[k];
+            }
+            let mut got: Vec<&str> = v
+                .as_mapping()
+                .unwrap()
+                .keys()
+                .map(|k| k.as_str().unwrap())
+                .collect();
+            let mut want = keys.to_vec();
+            got.sort_unstable();
+            want.sort_unstable();
+            assert_eq!(got, want, "{at}");
+        }
+        for own in ["sources", "widgets.calendars", "widgets.photos"] {
+            assert!(
+                !KEYS.iter().any(|(at, _)| *at == own),
+                "{own} refuses a key itself"
+            );
+        }
     }
 
     #[test]
@@ -876,12 +1092,29 @@ widgets: {}
         assert_eq!(e.key, "sources.weather", "{e:?}");
     }
 
+    /// The image's own config and the one the Compose and Kubernetes files mount: every key is
+    /// read, and WORLD starts with cities beside home.
+    #[test]
+    fn the_shipped_configs_have_no_ignored_key_and_give_world_its_cities() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for f in ["config/dashboard.example.yaml", "deploy/dashboard.yaml"] {
+            let text = std::fs::read_to_string(repo.join(f)).unwrap();
+            assert_eq!(ignored_keys(&text), Vec::<String>::new(), "{f}");
+            let l = crate::layout_from_config(&parse_config(&text).unwrap());
+            assert_eq!(
+                l.zones.strip,
+                ["America/New_York", "Asia/Tokyo", "Australia/Sydney"],
+                "{f}"
+            );
+            assert_eq!(l.home.unwrap().name, "London", "{f}");
+        }
+    }
+
     #[test]
     fn the_committed_example_config_loads() {
         let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/dashboard.example.yaml");
         let c = load_config(&p).unwrap();
-        // Nobody's own: no strip of cities, no cluster, no calendar.
-        assert!(c.zones.strip.is_empty());
+        // Nobody's own: no cluster, no calendar.
         assert!(c.widgets.weather.is_some());
         assert!(c.widgets.cluster.is_none() && c.widgets.calendar.is_none());
         let text = std::fs::read_to_string(&p).unwrap();
@@ -895,7 +1128,7 @@ widgets: {}
         let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/dashboard.example.yaml");
         let j = public_json(&load_config(&p).unwrap());
         assert_eq!(j["timezone"], "Europe/London");
-        assert_eq!(j["zones"]["strip"], serde_json::json!([]));
+        assert_eq!(j["zones"]["strip"][0], "America/New_York");
         assert_eq!(
             j["sources"],
             serde_json::json!({"weather": true, "prayer": true})

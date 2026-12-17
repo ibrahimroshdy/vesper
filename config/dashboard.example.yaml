@@ -1,6 +1,7 @@
 # Vesper's config: what the hub reads and where. Checked at start by the server's serde types
-# (crates/vesper-server/src/config.rs): the process refuses to start on any invalid key, naming
-# it. The image ships this file as /config/dashboard.yaml; mount your own over it (CONFIG_PATH).
+# (crates/vesper-server/src/config.rs): a bad value stops it, naming the key, and a key it does not
+# know is ignored with a warning. The image ships this file as /config/dashboard.yaml; mount your
+# own over it (CONFIG_PATH).
 # Each block below says what it turns on. The docs' "Config" page has every key.
 
 # The zone the hub's own day boundaries are in.
@@ -11,7 +12,7 @@ zones:
   home: Europe/London
   # Other cities' clocks for the WORLD screen. A new hub's first layout copies these; empty
   # leaves the strip empty (add cities in the panel, per layout).
-  strip: []
+  strip: [America/New_York, Asia/Tokyo, Australia/Sydney]
 
 # Weather (Open-Meteo) and prayer times (Aladhan) need no key: every layout reads them at its
 # own place. Set either to false to read nothing from that source.
@@ -22,8 +23,8 @@ sources:
 # One block per source. A source with no block here is not built, except the ones that need no
 # network and no config (the clock, this machine's vitals, the boards, the events list).
 widgets:
-  # Your place, for the weather's default set: a new hub's first layout starts here, and every
-  # layout without a place of its own reads the weather here.
+  # Your place, for the weather's default set: a new hub's first layout starts here. A city that
+  # is not its zone's own can have its name (name: Austin, in America/Chicago).
   weather:
     latitude: 51.5074
     longitude: -0.1278

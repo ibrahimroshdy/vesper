@@ -84,8 +84,8 @@ pub fn layout_from_config(cfg: &Config) -> vesper_types::Layout {
 
 /// The config's place, for a new hub's first layout: the weather's coordinates and zone when the
 /// config has them, else the city of the home zone when the wall knows it, else none (the
-/// panel then asks for the layout's place). Named by the prayer block's city when it is for the
-/// same zone, else by the zone's city; the country is the zone's.
+/// panel then asks for the layout's place). Named as the weather block says, else by the prayer
+/// block's city when it is for the same zone, else by the zone's city; the country is the zone's.
 pub fn home_from_config(cfg: &Config) -> Option<vesper_types::Place> {
     let (lat, lon, zone) = match &cfg.widgets.weather {
         Some(w) => (w.latitude, w.longitude, w.timezone.0.name()),
@@ -95,12 +95,16 @@ pub fn home_from_config(cfg: &Config) -> Option<vesper_types::Place> {
             (p.lat, p.lon, z)
         }
     };
-    let name = cfg
+    let own = cfg.widgets.weather.as_ref().and_then(|w| w.name.as_ref());
+    let city = cfg
         .widgets
         .prayer
         .as_ref()
         .filter(|p| p.timezone.0.name() == zone && !p.city.trim().is_empty())
-        .map(|p| p.city.trim().to_owned())
+        .map(|p| &p.city);
+    let name = own
+        .or(city)
+        .map(|n| n.trim().to_owned())
         .unwrap_or_else(|| title(&vesper_core::geo::label_for_zone(zone)));
     let code = vesper_core::calendar::zone_country(zone);
     let country = code
@@ -311,6 +315,18 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(layout_from_config(&cfg).home.unwrap().name, "Lisboa");
+        // The weather's own name comes before both: Austin is in Chicago's zone.
+        let cfg = parse_config(
+            "timezone: America/Chicago\nzones: {home: America/Chicago}\nwidgets:\n  \
+             weather: {name: ' Austin ', latitude: 30.2672, longitude: -97.7431, timezone: America/Chicago}\n  \
+             prayer: {city: Houston, country: United States, timezone: America/Chicago, method: 2}\n",
+        )
+        .unwrap();
+        let home = layout_from_config(&cfg).home.unwrap();
+        assert_eq!(
+            (home.name.as_str(), home.zone.as_str()),
+            ("Austin", "America/Chicago")
+        );
         // A strip the config names is kept: it is the owner's own.
         let cfg = parse_config(&BASE.replace(
             "{home: Europe/Lisbon}",

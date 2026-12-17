@@ -11,8 +11,14 @@ The image carries the repository's own example (`config/dashboard.example.yaml`:
 homelab sources). Mount yours over `/config/dashboard.yaml`; `deploy/dashboard.yaml` in the
 repository, below, is a good start.
 
-**It fails fast.** A bad key stops the hub before it binds, naming the key:
+**A bad value stops the hub** before it answers anything, and so does a missing key it needs:
 `config error at widgets.weather.latitude: must be between -90 and 90`.
+
+**A key it does not know is ignored**, and the log says so once at each start, so a spelling
+mistake or a line indented wrongly is easy to find:
+`config: widgets.gatusUrl is not a key this hub reads, so it is ignored. Did you mean widgets.homelab.gatusUrl?`
+The blocks `sources`, `widgets.calendars` and `widgets.photos` are stricter: an unknown key there
+stops the hub.
 
 ## What lives where
 
@@ -23,8 +29,8 @@ repository, below, is a good start.
 | The default weather and prayer place, the zones a fresh hub starts with | Places, cities, markets, formats, units, colours, theme |
 
 The config seeds the first layout (**Living room**) and the built-in template once, on a fresh
-database: at the config's place (the weather's coordinates, named by the prayer block's city when
-there is one, else the home zone's city), with the config's strip of cities, the sun's daily
+database: at the config's place (the weather's coordinates and `name`; without a name, the prayer
+block's city or the zone's; without coordinates, the home zone's city), with the config's strip of cities, the sun's daily
 rhythm, AHEAD without the US economic releases, and MARKETS and MONEY switched off. Later edits
 to the config do not move existing layouts; the panel does.
 
@@ -42,7 +48,8 @@ until a layout gets one in the panel.
 | `zones.strip` | list of zones | no | | The cities on WORLD for a fresh layout |
 | `sources.weather` | `true` or `false` | no | default `true` | Weather from Open-Meteo (no key), at each layout's place. `false`: no weather is read anywhere, the block below included |
 | `sources.prayer` | `true` or `false` | no | default `true` | Prayer times from Aladhan (no key), at each layout's place. `false`: none are read |
-| `widgets.weather.latitude`, `.longitude` | number | with `weather` | -90 to 90, -180 to 180 | The default weather's place: the plain widget API, `/mirror`, a layout without a place of its own, and a new hub's first layout. Without the block, a layout reads weather at its own place |
+| `widgets.weather.name` | text | no | not empty | What the wall calls that place, when the zone's city is another: Austin is in `America/Chicago` |
+| `widgets.weather.latitude`, `.longitude` | number | with `weather` | -90 to 90, -180 to 180 | The default weather's place: the plain widget API, `/mirror`, a new hub's first layout, and a layout in this block's zone with no place of its own. Without the block, a layout reads weather at its own place |
 | `widgets.weather.timezone` | IANA zone | with `weather` | | |
 | `widgets.prayer.city`, `.country` | text | with `prayer` | not empty | The default prayer times (Aladhan) by city, as for weather. Without the block, a layout reads them at its own place |
 | `widgets.prayer.timezone` | IANA zone | with `prayer` | | |
@@ -86,7 +93,7 @@ zones:
   # The home clock and the sky; the nightly backup runs at 03:15 here.
   home: Europe/London
   # The cities on WORLD for a fresh layout. Later, the panel changes them per layout.
-  strip: [America/New_York, Asia/Tokyo]
+  strip: [America/New_York, Asia/Tokyo, Australia/Sydney]
 
 # Weather (Open-Meteo) and prayer times (Aladhan) need no key and are on by default: every layout
 # reads them at its own place. Set either to false to read nothing from that source.
@@ -95,8 +102,9 @@ sources:
   prayer: true
 
 widgets:
-  # The default place: a fresh hub's first layout starts here, and a layout without a place of
-  # its own reads the weather here.
+  # The default place. A fresh hub's first layout starts here, on its first start only: after
+  # that, change the layout's place in the panel. A city that is not its zone's own can be named:
+  # { name: Austin, latitude: 30.2672, longitude: -97.7431, timezone: America/Chicago }
   weather: { latitude: 51.5085, longitude: -0.1257, timezone: Europe/London }
   # The city the default prayer times are for. method 3: the Muslim World League.
   prayer: { city: London, country: United Kingdom, timezone: Europe/London, method: 3 }

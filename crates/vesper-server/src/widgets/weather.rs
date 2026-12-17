@@ -210,6 +210,7 @@ mod tests {
 
     fn cfg() -> WeatherCfg {
         WeatherCfg {
+            name: None,
             latitude: 30.0444,
             longitude: 31.2357,
             timezone: Zone(Tz::Africa__Cairo),
