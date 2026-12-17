@@ -369,7 +369,7 @@ ${regions}
 
 The wall's eight screens as Vesper ships them, in their default order, each 14 seconds. Drawn by
 \`vesper-core\` from payloads recorded off a running hub, with a demo homelab in place of a real one
-(\`fixtures/demo\`): by day (12:30 in Cairo, with prayer times on) and by night (21:30, the night
+(\`fixtures/demo\`): by day (12:30 in Cairo, with prayer times on; MARKETS at 17:30, when New York is open) and by night (21:30, the night
 palette). Other shapes and text sizes: [shapes and sizes](/docs/see/shapes/). Every screen is a [template](/docs/templates/) with a
 [widget](/docs/widgets/) in each region; the panel changes any of them, and adds screens of its own.
 

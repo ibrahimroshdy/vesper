@@ -58,7 +58,7 @@ At 130%, the tabs that no longer fit are counted ("+1"), the screen on now first
 ## Make your own
 
 The renders come from the preview example, from a checkout, with the payloads recorded in
-`fixtures/live` and the demo homelab in `fixtures/demo`:
+`fixtures/live` and the demo set in `fixtures/demo`:
 
 ```sh
 cargo run --release -p vesper-core --example preview -- out.png \
