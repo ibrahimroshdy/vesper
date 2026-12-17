@@ -6,7 +6,7 @@
 //! boards below. A symbol the wall has no words for is named by its quote's label (else the
 //! symbol itself) and its unit line says the currency it is priced in.
 
-use super::{stack, Ctx, Row, Screen};
+use super::{names, stack, Ctx, Row, Screen};
 use crate::font::{Anchor, Face};
 use crate::timez;
 use crate::widgets::{Opts, Region, Scope, Widget};
@@ -61,15 +61,6 @@ const MONEY: [Spec; 6] = [
     spec("CL=F", "WTI", "US dollars a barrel"),
 ];
 
-/// 49281.2 -> "49,281"; 56.04 -> "56.04". Big index levels drop the decimals.
-fn price(v: f64) -> String {
-    if v >= 1000.0 {
-        grouped(v.round() as i64)
-    } else {
-        format!("{v:.2}")
-    }
-}
-
 /// 49281 -> "49,281".
 fn grouped(n: i64) -> String {
     let s = n.abs().to_string();
@@ -83,17 +74,69 @@ fn grouped(n: i64) -> String {
     out
 }
 
-/// A price with the decimals a ticker asks for: `auto` (none from 1,000 up, else two), `0`, `2`.
-fn price_with(v: f64, decimals: &str) -> String {
-    match decimals {
-        "0" => grouped(v.round() as i64),
-        "2" => {
-            let cents = (v.abs() * 100.0).round() as i64;
-            let sign = if v < 0.0 { "-" } else { "" };
-            format!("{sign}{}.{:02}", grouped(cents / 100), cents % 100)
-        }
-        _ => price(v),
+/// The decimal place of a number's first figure: 4 for 0.0001, 0 from 1 up.
+fn place(v: f64) -> usize {
+    (1..8)
+        .find(|d| v.abs() * 10f64.powi(*d) >= 0.9999)
+        .filter(|_| v.abs() < 1.0)
+        .unwrap_or(if v.abs() < 1.0 { 8 } else { 0 }) as usize
+}
+
+/// The decimals a price needs to say anything: none from 1,000 up, four for a pair of
+/// currencies under 10 (EUR/USD 1.0834), three figures under 1 (0.000123), else two.
+fn decimals(sym: &str, v: f64) -> usize {
+    let v = v.abs();
+    let pair = sym.ends_with("=X") && v < 10.0;
+    if v >= 999.995 {
+        0
+    } else if pair || v > 0.0 && v < 1.0 {
+        // 0.0001, not 0.000100.
+        let d = (place(v) + 2).clamp(4, 8);
+        let s = format!("{v:.d$}");
+        let least = if pair { 4 } else { 2 };
+        (s.trim_end_matches('0').len().saturating_sub(2)).max(least)
+    } else {
+        2
     }
+}
+
+/// `v` with `d` decimals and its thousands grouped, its minus sign if it has one.
+fn figure(v: f64, d: usize) -> String {
+    let s = format!("{:.d$}", v.abs());
+    let (whole, rest) = s.split_at(s.find('.').unwrap_or(s.len()));
+    let sign = if v < 0.0 { "-" } else { "" };
+    format!("{sign}{}{rest}", grouped(whole.parse().unwrap_or(0)))
+}
+
+/// A tile's price with the decimals its ticker asks for: `auto` (what the price needs), `0`, `2`.
+fn price(sp: &Tile, v: f64) -> String {
+    let d = match sp.decimals.as_str() {
+        "0" => 0,
+        "2" => 2,
+        _ => decimals(&sp.sym, v),
+    };
+    format!("{}{}", figure(v, d), sp.suffix)
+}
+
+/// The move in the price's own unit, signed: as fine as the price, and never "0.00" for a move
+/// that was one.
+fn moved(sp: &Tile, q: &Quote) -> String {
+    let (v, last) = (q.change_abs, q.last);
+    if v.abs() < 5e-9 {
+        return figure(0.0, decimals(&sp.sym, last).clamp(2, 4));
+    }
+    let d = if v.abs() >= 99.995 {
+        0
+    } else {
+        let d = decimals(&sp.sym, last).max(2);
+        let shown = v.abs() * 10f64.powi(d as i32) >= 0.5;
+        if shown {
+            d
+        } else {
+            place(v)
+        }
+    };
+    format!("{}{}", if v < 0.0 { "" } else { "+" }, figure(v, d))
 }
 
 /// The board's symbols on this screen: MONEY's list on MONEY, MARKETS's everywhere else.
@@ -338,7 +381,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
         let closed_up = q.is_some_and(|q| q.is_closed)
             && cx.cv.measure(cx.fonts, Face::Black, 30.0, 1.0, label) + sign_w <= inner;
         let name_w = if closed_up { inner - sign_w } else { tw - 28.0 };
-        let name = cx.fit_size(Face::Black, 34.0, 22.0, 1.0, name_w, label);
+        let (name, label) = label_fit(cx, name_w, label);
         cx.block(x, y, tw, th, p.paper);
         cx.t(
             Face::Black,
@@ -349,7 +392,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
             y + 52.0,
             p.ink,
             1.0,
-            label,
+            &label,
         );
         let Some(q) = q else {
             cx.t(
@@ -379,9 +422,9 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
             );
         }
         // The price, as big as the tile lets it be.
-        let text = format!("{}{}", price_with(q.last, &sp.decimals), sp.suffix);
+        let text = price(sp, q.last);
         let mut size = 80.0;
-        while size > 40.0 && cx.cv.measure(cx.fonts, Face::Black, size, -1.0, &text) > tw - 40.0 {
+        while size > 24.0 && cx.cv.measure(cx.fonts, Face::Black, size, -1.0, &text) > tw - 40.0 {
             size -= 4.0;
         }
         cx.t(
@@ -411,8 +454,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
             );
         }
         // The day's change.
-        let up = q.change_pct > 0.005;
-        let down = q.change_pct < -0.005;
+        let (up, down) = direction(sp, q);
         let col = if up {
             p.ok
         } else if down {
@@ -445,40 +487,41 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
                 1.0,
             );
         }
+        let (pct, lines) = change_words(cx, sp, q);
+        let size = cx.fit_size(Face::Black, 52.0, 26.0, 0.0, tw - 76.0, &pct);
         cx.t(
             Face::Black,
-            52.0,
+            size,
             0.0,
             Anchor::Left,
             x + 70.0,
             y + 246.0,
             col,
             1.0,
-            &if sp.rate {
-                format!("{:.2} pts", q.change_abs.abs())
-            } else {
-                format!("{:.2}%", q.change_pct.abs())
-            },
+            &pct,
         );
-        let sign = if q.change_abs < 0.0 { "-" } else { "+" };
-        let abs = if q.change_abs.abs() >= 100.0 {
-            format!("{:.0}", q.change_abs.abs())
-        } else {
-            format!("{:.2}", q.change_abs.abs())
-        };
-        let line = if sp.rate {
-            "vs yesterday".to_string()
-        } else {
-            format!("{sign}{abs} today")
-        };
-        // The move in points beside the time it was struck: smaller where the time is long (a
-        // 12-hour clock), and left out where even that does not fit, as in `compact_tile`.
-        let time = q.as_of.map(|t| cx.hm(&timez::local(t, cx.tz)));
-        let time_w = time.as_ref().map_or(0.0, |t| {
-            cx.cv.measure(cx.fonts, Face::Bold, 22.0, 0.0, t) + 12.0
-        });
-        let size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, inner - time_w, &line);
-        if cx.cv.measure(cx.fonts, Face::Bold, size, 0.0, &line) <= inner - time_w {
+        // The move in points beside the time it was struck, with its day where that fits:
+        // smaller where the time is long (a 12-hour clock), then without its own day, and left
+        // out where even that does not fit, as in `compact_tile`.
+        let width = |cx: &mut Ctx, s: &str| cx.cv.measure(cx.fonts, Face::Bold, 22.0, 0.0, s);
+        let (mut line, mut time, mut room) = (lines[0].clone(), None, inner);
+        if let Some((day, hm)) = times(cx, q) {
+            let pairs = [
+                (&lines[0], &day),
+                (&lines[0], &hm),
+                (&lines[1], &day),
+                (&String::new(), &day),
+            ];
+            for (l, t) in pairs {
+                (line, room) = (l.clone(), inner - width(cx, t) - 12.0);
+                time = Some(t.clone());
+                if width(cx, l) <= room {
+                    break;
+                }
+            }
+        }
+        let size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, room, &line);
+        if !line.is_empty() && cx.cv.measure(cx.fonts, Face::Bold, size, 0.0, &line) <= room {
             cx.t(
                 Face::Bold,
                 size,
@@ -491,7 +534,7 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
                 &line,
             );
         }
-        if let Some(t) = time {
+        if let Some(t) = &time {
             cx.t(
                 Face::Bold,
                 22.0,
@@ -501,10 +544,22 @@ fn draw_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quotes: 
                 y + 294.0,
                 p.mute,
                 1.0,
-                &t,
+                t,
             );
         }
     }
+}
+
+/// A tile's name in `width`: 34 down to 22, then as many of its words as fit.
+fn label_fit(cx: &mut Ctx, width: f32, label: &str) -> (f32, String) {
+    // The names are tracked a unit a letter.
+    let z = cx.fit_size(Face::Black, 34.0, 22.0, 1.0, width, label);
+    if cx.cv.measure(cx.fonts, Face::Black, z, 1.0, label) <= width {
+        return (z, label.to_string());
+    }
+    let width = width - label.chars().count() as f32;
+    let (z, name) = names::fit(cx, Face::Black, (22.0, 22.0), width, 1, label, &[]);
+    (z, name.concat())
 }
 
 /// Where the prices come from, in the cells the board leaves over: titled with the screen's own
@@ -580,25 +635,84 @@ fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
     }
 }
 
-/// The change line's words: "0.21%" (or "0.03 pts" for a rate) and the day's move in points.
-fn change_words(sp: &Tile, q: &Quote) -> (String, String) {
-    let pct = if sp.rate {
-        format!("{:.2} pts", q.change_abs.abs())
+/// The change line's words: "0.21%" (or "0.03 pts" for a rate), and the day's move with its day
+/// ("+16.40 today", "+16.40 Fri" once that day is over), long and short.
+fn change_words(cx: &Ctx, sp: &Tile, q: &Quote) -> (String, [String; 2]) {
+    let day = day_struck(cx, q);
+    if sp.rate {
+        let line = day.map_or("vs yesterday".to_string(), |d| format!("on {d}"));
+        let pts = format!("{:.2} pts", q.change_abs.abs());
+        return (pts, [line, String::new()]);
+    }
+    let (day, by) = (day.unwrap_or("today".into()), moved(sp, q));
+    (
+        format!("{}%", figure(q.change_pct.abs(), 2)),
+        [format!("{by} {day}"), by],
+    )
+}
+
+/// The day a quote is from when that is not today, by its exchange's calendar (else the
+/// wall's): "Fri", or "2 Oct" once the weekday would not tell.
+fn day_struck(cx: &Ctx, q: &Quote) -> Option<String> {
+    let tz = exchange_of(&q.market).map_or(cx.tz, |(_, zone)| timez::zone(zone));
+    let (now, then) = (timez::local(cx.m.now, tz), timez::local(q.as_of?, tz));
+    let date = |l: &timez::Local| chrono::NaiveDate::from_ymd_opt(l.year, l.month, l.day);
+    match (date(&now)? - date(&then)?).num_days() {
+        ..=0 => None,
+        1..=6 => Some(super::now::cap(timez::weekday_short(then.weekday))),
+        _ => Some(crate::format::short_date(cx.m.formats().date, &then)),
+    }
+}
+
+/// When a quote was struck, in the wall's time: with its day ("Fri 23:00") and without.
+fn times(cx: &Ctx, q: &Quote) -> Option<(String, String)> {
+    let t = timez::local(q.as_of?, cx.tz);
+    let hm = cx.hm(&t);
+    // A price from ahead of the wall's clock is no other day's.
+    let day = if q.as_of? > cx.m.now {
+        hm.clone()
     } else {
-        format!("{:.2}%", q.change_pct.abs())
+        crate::format::when(cx.m.formats(), &timez::local(cx.m.now, cx.tz), &t)
     };
-    let sign = if q.change_abs < 0.0 { "-" } else { "+" };
-    let abs = if q.change_abs.abs() >= 100.0 {
-        format!("{:.0}", q.change_abs.abs())
-    } else {
-        format!("{:.2}", q.change_abs.abs())
-    };
-    let line = if sp.rate {
-        "vs yesterday".to_string()
-    } else {
-        format!("{sign}{abs} today")
-    };
-    (pct, line)
+    Some((day, hm))
+}
+
+/// The first pair of `left` and `right` words that fit side by side, at `max` or, failing that,
+/// smaller: words are given up before the size goes under 22.
+fn side_by_side(
+    cx: &mut Ctx,
+    (max, min): (f32, f32),
+    width: f32,
+    pairs: &[(&str, &str)],
+) -> (f32, String, String) {
+    let mut last = (min, String::new(), String::new());
+    for (l, r) in pairs {
+        let gap = if l.is_empty() || r.is_empty() {
+            0.0
+        } else {
+            14.0
+        };
+        let mut s = max;
+        loop {
+            let w = cx.cv.measure(cx.fonts, Face::Bold, s, 0.0, l)
+                + cx.cv.measure(cx.fonts, Face::Bold, s, 0.0, r);
+            last = (s, l.to_string(), r.to_string());
+            if w + gap <= width {
+                return last;
+            }
+            if s <= min {
+                break;
+            }
+            s = (s - 1.0).max(min);
+        }
+    }
+    last
+}
+
+/// Up, down or neither, by what the change line shows.
+fn direction(sp: &Tile, q: &Quote) -> (bool, bool) {
+    let v = if sp.rate { q.change_abs } else { q.change_pct };
+    (v > 0.005, v < -0.005)
 }
 
 /// A tile smaller than the board's (a bigger text size): the same readings stacked to fit. The
@@ -616,26 +730,27 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
     let closed_up =
         closed && cx.cv.measure(cx.fonts, Face::Black, 24.0, 1.0, &sp.label) + label_w <= inner;
     let name_w = if closed_up { inner - label_w } else { inner };
-    let name = cx.fit_size(Face::Black, 34.0, 22.0, 1.0, name_w, &sp.label);
+    let (name, label) = label_fit(cx, name_w, &sp.label);
     let Some(q) = q else {
         let mut rows = vec![
-            Row::new(sp.label.clone(), Face::Black, name, 22.0),
+            Row::new(label, Face::Black, name, 22.0),
             Row::new("no reading", Face::Black, 44.0, 26.0),
         ];
         let at = cx.stack_in(inner, th, 18.0, 10.0, &mut rows);
         draw_rows(cx, x + 18.0, y, &rows, &at, &[p.ink, p.mute], &[1.0, 0.0]);
         return;
     };
-    let price = format!("{}{}", price_with(q.last, &sp.decimals), sp.suffix);
-    let (pct, today) = change_words(sp, q);
-    let time = q.as_of.map(|t| cx.hm(&timez::local(t, cx.tz)));
-    let bottom = match (&time, closed && !closed_up) {
-        (Some(t), true) => format!("CLOSED {t}"),
-        (Some(t), false) => t.clone(),
-        (None, true) => "CLOSED".to_string(),
-        (None, false) => String::new(),
+    let price = price(sp, q.last);
+    let (pct, lines) = change_words(cx, sp, q);
+    // CLOSED goes before the time when it has no room beside the name.
+    let before = |t: &str| match (closed && !closed_up, t.is_empty()) {
+        (true, false) => format!("CLOSED {t}"),
+        (true, true) => "CLOSED".to_string(),
+        (false, _) => t.to_string(),
     };
-    let price_max = cx.fit_size(Face::Black, 80.0, 36.0, -1.0, inner, &price);
+    let (day, hm) = times(cx, q).unwrap_or_default();
+    let (day, hm) = (before(&day), before(&hm));
+    let price_max = cx.fit_size(Face::Black, 80.0, 24.0, -1.0, inner, &price);
     let pct_max = cx.fit_size(Face::Black, 52.0, 26.0, 0.0, inner - 52.0, &pct);
     // The unit line only where it fits across at 22 or more.
     let unit_size = cx.fit_size(Face::Bold, 24.0, 22.0, 0.0, inner, &sp.unit);
@@ -646,10 +761,15 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
             <= inner)
         .then_some(unit_size);
     let mut rows = vec![
-        Row::new(sp.label.clone(), Face::Black, name, 22.0),
-        Row::new(price.clone(), Face::Black, price_max, 36.0),
+        Row::new(label.clone(), Face::Black, name, 22.0),
+        Row::new(
+            price.clone(),
+            Face::Black,
+            price_max,
+            36.0f32.min(price_max),
+        ),
         Row::new(pct.clone(), Face::Black, pct_max, 26.0),
-        Row::new(bottom.clone(), Face::Bold, 24.0, 22.0),
+        Row::new(day.clone(), Face::Bold, 24.0, 22.0),
     ];
     if let Some(us) = unit {
         rows.insert(
@@ -663,18 +783,17 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
     } else {
         (None, at[3])
     };
+    let (up, down) = direction(sp, q);
     let col = {
-        let c = if q.change_pct > 0.005 {
+        let c = if up {
             p.ok
-        } else if q.change_pct < -0.005 {
+        } else if down {
             p.red
         } else {
             p.mute
         };
         p.legible(c, p.paper)
     };
-    let up = q.change_pct > 0.005;
-    let down = q.change_pct < -0.005;
     let lx = x + 18.0;
     if let Some((b, s)) = at[0] {
         cx.t(
@@ -686,7 +805,7 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
             y + b,
             p.ink,
             1.0,
-            &sp.label,
+            &label,
         );
         if closed_up {
             cx.t(
@@ -745,7 +864,14 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
     }
     if let Some((b, s)) = bottom_at {
         // The time on the right; the day's move in points on the left where it fits.
-        let tw_right = cx.cv.measure(cx.fonts, Face::Bold, s, 0.0, &bottom);
+        let pairs = [
+            (lines[0].as_str(), day.as_str()),
+            (&lines[0], &hm),
+            (&lines[1], &day),
+            ("", &day),
+            ("", &hm),
+        ];
+        let (s, left, right) = side_by_side(cx, (s, 22.0), inner, &pairs);
         cx.t(
             Face::Bold,
             s,
@@ -755,9 +881,9 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
             y + b,
             p.mute,
             1.0,
-            &bottom,
+            &right,
         );
-        if cx.cv.measure(cx.fonts, Face::Bold, s, 0.0, &today) + tw_right + 16.0 <= inner {
+        if !left.is_empty() {
             cx.t(
                 Face::Bold,
                 s,
@@ -767,7 +893,7 @@ fn compact_tile(cx: &mut Ctx, x: f32, y: f32, tw: f32, th: f32, sp: &Tile, quote
                 y + b,
                 p.ink,
                 1.0,
-                &today,
+                &left,
             );
         }
     }
@@ -812,16 +938,15 @@ fn closed_tile(
     let p = cx.pal;
     cx.block(x, y, tw, th, p.paper);
     let inner = tw - 36.0;
-    let last = format!("Last {}{}", price_with(q.last, &sp.decimals), sp.suffix);
-    let time = q
-        .as_of
-        .map(|t| cx.hm(&timez::local(t, cx.tz)))
-        .unwrap_or_default();
+    let price = price(sp, q.last);
+    let last = format!("Last {price}");
+    let (day, hm) = times(cx, q).unwrap_or_default();
+    let label = label_fit(cx, inner, &sp.label).1;
     let mut rows = vec![
-        Row::new(sp.label.clone(), Face::Black, 34.0, 22.0),
+        Row::new(label, Face::Black, 34.0, 22.0),
         Row::new("Closed today", Face::Black, 52.0, 26.0),
         Row::new(why, Face::Bold, 28.0, 22.0),
-        Row::new(format!("{last}  {time}"), Face::Bold, 24.0, 22.0).optional(),
+        Row::new(format!("{last}  {day}"), Face::Bold, 24.0, 22.0).optional(),
     ];
     let at = cx.stack_in(inner, th, 18.0, 10.0, &mut rows);
     // Spread over the tile as the price's tile is: the name at the top, the closure in the
@@ -838,30 +963,31 @@ fn closed_tile(
         });
         match i {
             3 => {
+                let pairs = [(&last, &day), (&last, &hm), (&price, &day), (&price, &hm)];
+                let pairs = pairs.map(|(l, t)| (l.as_str(), t.as_str()));
+                let (s, left, right) = side_by_side(cx, (*s, 22.0), inner, &pairs);
                 cx.t(
                     Face::Bold,
-                    *s,
+                    s,
                     0.0,
                     Anchor::Left,
                     lx,
                     y + b,
                     p.mute,
                     1.0,
-                    &last,
+                    &left,
                 );
-                if !time.is_empty() {
-                    cx.t(
-                        Face::Bold,
-                        *s,
-                        0.0,
-                        Anchor::Right,
-                        x + tw - 18.0,
-                        y + b,
-                        p.mute,
-                        1.0,
-                        &time,
-                    );
-                }
+                cx.t(
+                    Face::Bold,
+                    s,
+                    0.0,
+                    Anchor::Right,
+                    x + tw - 18.0,
+                    y + b,
+                    p.mute,
+                    1.0,
+                    &right,
+                );
             }
             _ => {
                 let (c, track) = match i {
