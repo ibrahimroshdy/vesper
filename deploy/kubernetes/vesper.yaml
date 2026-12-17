@@ -99,6 +99,9 @@ spec:
             # The panel is reached over TLS through the Ingress, so the session cookie is Secure.
             - name: VESPER_COOKIE_SECURE
               value: "1"
+            # The panel's address, the Ingress's host: the claim card's QR opens it.
+            - name: VESPER_PANEL_URL
+              value: https://vesper.example.com
             # The ingress controller's pods, whose X-Forwarded-For names the client: your cluster's
             # pod range. Without it every sign-in is counted against the proxy's own address.
             # - name: VESPER_TRUSTED_PROXIES

@@ -14,9 +14,15 @@ twenty, most of it the SD card. Just looking? [Try it in five minutes](/docs/try
 
 ## 1. Run the hub
 
-The hub is one container, `ghcr.io/ibrahimroshdy/vesper:vX.Y.Z`: put a release in place of `vX.Y.Z`
-([releases](/docs/project/releases/)). It serves the panel, these docs, the walls' API, the installer
-and the wall program.
+The hub is one container. It serves the panel, these docs, the walls' API, the installer and the
+wall program. This says which release is the newest; put it in place of `vX.Y.Z` on this page
+([releases](/docs/project/releases/)):
+
+```sh
+docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+```
+
+Then start the hub:
 
 ```sh
 docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
@@ -83,13 +89,14 @@ Nothing reboots. A Pi from a blank card: [Raspberry Pi](/docs/walls/raspberry-pi
 
 ## 4. Claim it
 
-The screen shows **Claim this wall**, a six-character code and a QR code.
+The screen shows **Claim this wall**, a six-character code and a QR code. The QR needs the hub's
+address, the `VESPER_WALL_URL` of step 1.
 
 ![The claim card on a wall: CLAIM THIS WALL, the code KQ7DXM in huge letters, a QR code, and the panel's address](../../assets/wall/claim.webp)
 
 In the panel, open **Walls**: the wall waits at the top. Tap **Claim**, or **Claim a wall** and
-type the code. The QR opens the same claim sheet with the code filled in, at the panel address the
-hub is given ([claim a wall](/docs/walls/claim/)).
+type the code. The QR opens the same claim sheet with the code filled in
+([claim a wall](/docs/walls/claim/)).
 
 <div class="vd-pair">
 
@@ -103,10 +110,9 @@ Check the name, pick a layout (the first one is **Living room**, the wall as Ves
 **Claim**. The wall shows the layout within one poll, about ten seconds.
 
 The layout's place decides the weather, the prayer or sun times, the holidays and the clock your
-calendars' events are on. A fresh hub's
-starts at the config's home ([config](/docs/hub/config/)); change it on the layout page, then
-check [Your calendar](/docs/panel/your-calendar/) for the daily rhythm and the holidays'
-countries.
+calendars' events are on. A fresh hub's starts in London, or at your config's place
+([config](/docs/hub/config/)); change it on the layout page, then check
+[Your calendar](/docs/panel/your-calendar/) for the daily rhythm and the holidays' countries.
 
 ## 5. Edit a screen
 

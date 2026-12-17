@@ -4,7 +4,7 @@ description: Vesper on a laptop with Docker, a browser tab as the wall, no hardw
 ---
 
 A hub in Docker on the laptop you are reading this on, and a browser tab as the wall. Nothing to
-install on a screen, nothing left behind.
+install on a screen, and three commands at the end remove all of it.
 
 | You need | |
 |---|---|
@@ -12,8 +12,11 @@ install on a screen, nothing left behind.
 | A browser | Two tabs: one is the wall, one is the panel |
 | The network | The hub reads the weather, prayer times, holidays and markets from the internet |
 
-The image is `ghcr.io/ibrahimroshdy/vesper:vX.Y.Z`: put a release in place of `vX.Y.Z`
-([releases](/docs/project/releases/)).
+This says which release is the newest; put it in place of `vX.Y.Z` on this page:
+
+```sh
+docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+```
 
 <div class="vd-steps">
 
@@ -32,11 +35,14 @@ The image is `ghcr.io/ibrahimroshdy/vesper:vX.Y.Z`: put a release in place of `v
      ghcr.io/ibrahimroshdy/vesper:vX.Y.Z
    ```
 
+   If it does not start, `docker logs vesper-try` says why.
+
 3. The wall: open `http://localhost:7900/display` in one tab. It shows **Claim this wall** and a
    six-character code. Click once for full screen.
 
 4. The panel: open `http://localhost:7900/` in another tab and sign in. **Walls**: the tab waits
-   at the top under **Waiting**. **Claim**, keep the layout **Living room**, **Claim**.
+   at the top under **Waiting**. **Claim**, type a name such as Kitchen, keep the layout **Living
+   room**, **Claim**.
 
 5. Back in the first tab, within a few seconds the wall starts its rotation, a screen every 14
    seconds ([screens](/docs/screens/)).
@@ -56,6 +62,7 @@ config ([config](/docs/hub/config/)).
 ```sh
 docker rm -f vesper-try
 docker volume rm vesper-try
+docker rmi ghcr.io/ibrahimroshdy/vesper:vX.Y.Z ghcr.io/ibrahimroshdy/vesper:latest
 ```
 
 ## Next

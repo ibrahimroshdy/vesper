@@ -102,9 +102,9 @@ a password: whoever has it can put words on your walls for twelve hours at a tim
 
 ## curl
 
-```sh
-export VESPER_MESSAGE_TOKEN=...   # the token, from where you keep it
+Put the token in `VESPER_MESSAGE_TOKEN` first, from where you keep it.
 
+```sh
 # Every wall, for a minute.
 curl -sS https://vesper.example.com/api/v1/messages \
   -H "Authorization: Bearer $VESPER_MESSAGE_TOKEN" \

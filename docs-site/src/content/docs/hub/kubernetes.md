@@ -3,8 +3,13 @@ title: Kubernetes
 description: The hub on Kubernetes with the generic manifests in deploy/kubernetes - one Deployment, two volumes, two Services, an Ingress.
 ---
 
-`deploy/kubernetes/` in the repository: plain manifests and a Kustomize file. Edit five things,
-then `kubectl apply -k deploy/kubernetes`, or point your GitOps tool at the folder.
+`deploy/kubernetes/` in the repository: plain manifests and a Kustomize file. Edit four things,
+apply, then add the password.
+
+```sh
+git clone https://github.com/ibrahimroshdy/vesper
+cd vesper
+```
 
 | File | What |
 |---|---|
@@ -18,16 +23,25 @@ then `kubectl apply -k deploy/kubernetes`, or point your GitOps tool at the fold
 
 <div class="vd-steps">
 
-1. `kustomization.yaml`: `newTag` to the release you run, `vX.Y.Z`.
+1. `kustomization.yaml`: `newTag` to the release you run, `vX.Y.Z` ([the
+   newest](/docs/hub/docker/#find-the-release)).
 2. `vesper.yaml`: `VESPER_WALL_URL` to a node's LAN address and the walls' NodePort,
-   `http://192.168.1.10:30790`.
+   `http://192.168.1.10:30790`, and `VESPER_PANEL_URL` to the panel's host below.
 3. `ingress.yaml`: your host (`vesper.example.com`), your ingress class, your certificate.
-4. `dashboard.yaml`: your place and your sources.
-5. The password, below.
+4. `dashboard.yaml`: your place and your sources. The place is read on the first start only; after
+   that, the panel changes it.
 
 </div>
 
-`kubectl kustomize deploy/kubernetes` shows what will be applied, without applying it.
+## Apply
+
+```sh
+kubectl kustomize deploy/kubernetes
+kubectl apply -k deploy/kubernetes
+```
+
+The first shows what will be applied, the second applies it. Or point your GitOps tool at the
+folder. The hub starts without a password: next, [make one](#the-password).
 
 ## What is in it
 
@@ -56,8 +70,8 @@ in [reverse proxy](/docs/hub/reverse-proxy/).
 ## The password
 
 The Deployment reads `VESPER_PASSWORD_HASH` from a Secret named `vesper`, and starts without it
-(sign-in answers 503, walls still work). Make the hash, then the Secret, and never commit it in
-plain text:
+(sign-in answers 503, walls still work). The Secret goes in the `vesper` namespace, so apply the
+manifests first. Make the hash, then the Secret, and never commit it in plain text:
 
 ```sh
 docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password

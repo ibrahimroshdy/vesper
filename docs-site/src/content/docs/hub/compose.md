@@ -3,7 +3,13 @@ title: Docker Compose
 description: The hub with Docker Compose - deploy/compose.yaml, its .env, the config beside it, and what each line does.
 ---
 
-Three files from the repository's `deploy/` folder, side by side on the machine:
+Three files from the repository's `deploy/` folder, side by side on the machine. This gets them:
+
+```sh
+git clone https://github.com/ibrahimroshdy/vesper
+cd vesper/deploy
+cp .env.example .env
+```
 
 | File | What |
 |---|---|
@@ -11,9 +17,23 @@ Three files from the repository's `deploy/` folder, side by side on the machine:
 | `.env` | Your values, copied from `.env.example`: the release, the wall address, the password hash. Never committed |
 | `dashboard.yaml` | Your config: a neutral example to edit ([config](/docs/hub/config/)) |
 
+Put the newest release in `.env` as `VESPER_VERSION`. This says which it is:
+
 ```sh
-cp .env.example .env
-docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password   # into .env, in single quotes
+docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+```
+
+Make the password's hash, and put it in `.env` in single quotes:
+
+```sh
+docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password
+```
+
+Set `VESPER_WALL_URL` there too, and your place in `dashboard.yaml`. The hub reads that place on its
+first start only, to make the first layout; after that, change it on the layout's page in the panel
+([layouts](/docs/panel/layouts/)). Then:
+
+```sh
 docker compose up -d
 ```
 
@@ -39,6 +59,7 @@ services:
       # the panel sends them (the docs' Messages page).
       VESPER_MESSAGE_TOKEN: ${VESPER_MESSAGE_TOKEN:-}
       # VESPER_COOKIE_SECURE: "1"
+      # VESPER_PANEL_URL: https://vesper.example.com
       # VESPER_TRUSTED_PROXIES: 172.16.0.0/12
       # Photos from Immich: the API key the config's apiKeyEnv names (the docs' Photos page).
       # IMMICH_API_KEY: ${IMMICH_API_KEY:-}
@@ -95,10 +116,13 @@ uncommented. Checked with
 
 ```sh
 docker compose logs --tail 30 vesper
-docker compose restart vesper                     # after editing dashboard.yaml
-docker compose up -d                              # after editing .env or compose.yaml
 curl -s http://192.168.1.10:7900/api/v1/health
 ```
+
+| After editing | Run |
+|---|---|
+| `dashboard.yaml` | `docker compose restart vesper` |
+| `.env` or `compose.yaml` | `docker compose up -d` |
 
 Upgrade: change `VESPER_VERSION` in `.env`, `docker compose up -d`
 ([upgrades](/docs/hub/upgrades/)). Restore a backup: [backups](/docs/hub/backups/#docker-and-compose).

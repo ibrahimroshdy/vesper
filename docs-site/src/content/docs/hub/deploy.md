@@ -28,7 +28,7 @@ Before you pick, [requirements](/docs/hub/requirements/); if the panel is going 
 | Port | 8080 |
 | Volumes | `/data` (the database) and `/backups` (the nightly copies), both owned by uid 1000 in the image |
 | Defaults | `PORT=8080`, `DATA_DIR=/data` (hub on), `BACKUP_DIR=/backups`, `CONFIG_PATH=/config/dashboard.yaml` ([all variables](/docs/hub/environment/)) |
-| Command | `serve`; also `hash-password`, `version` |
+| Command | `serve`; also `hash-password`, `version`, `notices` |
 | Health check | None inside the image (no shell, no `wget`): probe `/api/v1/health` from outside ([monitoring](/docs/hub/monitoring/)) |
 
 The built-in config is the repository's example: the weather for London until a layout picks another
@@ -39,9 +39,11 @@ A bad config stops the process before it listens, naming the key: one clear log 
 
 ## From source
 
+The panel and these docs are embedded at build time, so they are built first:
+
 ```sh
-(cd web && npm ci && npm run build)          # the panel, embedded at build time
-(cd docs-site && npm ci && npm run build)    # these docs, embedded at build time
+(cd web && npm ci && npm run build)
+(cd docs-site && npm ci && npm run build)
 cargo build --release -p vesper
 DATA_DIR=/tmp/vesper-data VESPER_PASSWORD_HASH='$argon2id$...' \
   CONFIG_PATH=config/dashboard.example.yaml PORT=7900 target/release/vesper serve

@@ -3,9 +3,27 @@ title: Docker
 description: The hub with one docker run - volumes, config, password, the wall address, and checking it.
 ---
 
-```sh
-docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password   # 12+ characters, twice
+## Find the release
 
+```sh
+docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+```
+
+It prints the newest release, `vesper vX.Y.Z`. Put that tag in place of `vX.Y.Z` in every command
+here. Run the hub on a release, not on `latest`: then it changes only when you change it
+([releases](/docs/project/releases/)).
+
+## Run it
+
+Make the password's hash. It asks twice, 12 characters at least:
+
+```sh
+docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password
+```
+
+Start the hub with it:
+
+```sh
 docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
   -v vesper-data:/data -v vesper-backups:/backups \
   -v "$PWD/dashboard.yaml:/config/dashboard.yaml:ro" \
@@ -14,18 +32,16 @@ docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
   ghcr.io/ibrahimroshdy/vesper:vX.Y.Z
 ```
 
-Pin a release in place of `vX.Y.Z`
-([releases](/docs/project/releases/)). The panel is at `http://192.168.1.10:7900/`, these docs at
-`/docs/`, a browser wall at `/display`.
+The panel is at `http://192.168.1.10:7900/`, these docs at `/docs/`, a browser wall at `/display`.
 
 | Part | Why |
 |---|---|
 | `-p 7900:8080` | The image listens on 8080; any free port outside. The panel, the docs and the walls share it |
 | `-v vesper-data:/data` | The database: walls, layouts, history, sessions. A named volume takes the image's owner, uid 1000 |
 | `-v vesper-backups:/backups` | The nightly copies ([backups](/docs/hub/backups/)) |
-| `-v .../dashboard.yaml` | Your config ([config](/docs/hub/config/)); without it, the image's example. `deploy/dashboard.yaml` in the repository is a neutral start |
+| `-v .../dashboard.yaml` | Your config, a file that must be there first ([config](/docs/hub/config/)). Leave the line out to start with the image's own example; `docker cp vesper:/config/dashboard.yaml .` then gives you that file to edit |
 | `VESPER_PASSWORD_HASH` | In single quotes: the hash is full of `$` ([sign-in](/docs/hub/sign-in/)) |
-| `VESPER_WALL_URL` | This machine's LAN address and the outside port, plain HTTP: what `/install` gives new walls |
+| `VESPER_WALL_URL` | This machine's LAN address and the outside port, plain HTTP: what `/install` gives new walls, and where the claim card's QR opens the panel |
 | `VESPER_MESSAGE_TOKEN` | Optional: `-e VESPER_MESSAGE_TOKEN=...` from `openssl rand -hex 32`, to send [messages](/docs/hub/messages/) from scripts |
 
 A folder instead of a named volume (`-v /srv/vesper/data:/data`) must be writable by uid 1000:
@@ -34,13 +50,17 @@ A folder instead of a named volume (`-v /srv/vesper/data:/data`) must be writabl
 ## Check it
 
 ```sh
-curl -s http://192.168.1.10:7900/api/v1/health    # {"ok":true,"version":"vX.Y.Z","sha":"..."}
+curl -s http://192.168.1.10:7900/api/v1/health
 docker logs --tail 30 vesper
-docker exec vesper /vesper version                # the image has no shell, but the binary runs
+docker exec vesper /vesper version
 ```
 
-A bad config stops the container at once with one line naming the key:
-`config error at widgets.weather.latitude: must be between -90 and 90`. Fix it and start again.
+The first answers `{"ok":true,"version":"vX.Y.Z","sha":"..."}`.
+
+A bad config or environment variable stops the hub, and `--restart` starts it again, so `docker ps`
+says **Restarting**. `docker logs vesper` has one line naming the key:
+`config error at widgets.weather.latitude: must be between -90 and 90`. After fixing the config,
+`docker restart vesper`.
 
 The image has no shell and no `wget`, so it carries no Docker health check; watch
 `/api/v1/health` from outside ([monitoring](/docs/hub/monitoring/)).

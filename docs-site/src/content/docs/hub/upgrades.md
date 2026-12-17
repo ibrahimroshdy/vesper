@@ -6,7 +6,8 @@ description: How a release reaches the hub and every wall, what happens to the d
 ## Upgrade
 
 Run the new release's image, `ghcr.io/ibrahimroshdy/vesper:vX.Y.Z`, in place of the old one, with
-the same volumes and environment ([releases](/docs/project/releases/) says what a release is).
+the same volumes and environment. Which is the newest: [find the
+release](/docs/hub/docker/#find-the-release).
 
 | Run with | Upgrade |
 |---|---|

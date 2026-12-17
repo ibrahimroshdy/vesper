@@ -86,12 +86,21 @@ poll. Without `DATA_DIR` the server is the plain widget API and `/` is the live 
 
 ## Quick start
 
-**The hub**, with Docker. Put a [release](https://github.com/ibrahimroshdy/vesper/releases) in place
-of `vX.Y.Z`:
+**The hub**, with Docker. This says which [release](https://github.com/ibrahimroshdy/vesper/releases)
+is the newest; put it in place of `vX.Y.Z` below:
 
 ```bash
-docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password   # 12+ characters, twice
-docker run -d --name vesper -p 7900:8080 -v vesper-data:/data -v vesper-backups:/backups \
+docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+```
+
+Make the password's hash (it asks twice, 12 characters at least), then start the hub with it, in
+single quotes:
+
+```bash
+docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password
+
+docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
+  -v vesper-data:/data -v vesper-backups:/backups \
   -e VESPER_PASSWORD_HASH='$argon2id$...' -e VESPER_WALL_URL=http://192.168.1.10:7900 \
   ghcr.io/ibrahimroshdy/vesper:vX.Y.Z
 ```
@@ -118,13 +127,22 @@ or scan the QR.
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
-(cd web && npm ci && npm run build && npm run check)           # the panel, embedded at build time
-(cd docs-site && npm ci && npm run build && npm test)          # the docs, embedded at build time
+
+# The panel and the docs, both embedded at build time.
+(cd web && npm ci && npm run build && npm run check)
+(cd docs-site && npm ci && npm run build && npm test)
+
 CONFIG_PATH=config/dashboard.example.yaml PORT=7900 cargo run --release -p vesper -- serve
-cargo run --release -p vesper-core --example preview -- out.png --screen homelab   # one frame from the recorded payloads
 cargo run --release -p vesper -- kiosk --hub http://localhost:7900 --state /tmp/vesper-wall --display png:/tmp/wall
-(cd web && VITE_MOCK=1 npm run dev)                            # the panel against its mock hub
-tools/docs-shots.sh                                            # the docs' wall renders and panel screenshots
+
+# One frame from the recorded payloads.
+cargo run --release -p vesper-core --example preview -- out.png --screen homelab
+
+# The panel against its mock hub.
+(cd web && VITE_MOCK=1 npm run dev)
+
+# The pictures in the docs.
+tools/docs-shots.sh
 ```
 
 | Crate | Job |
@@ -133,7 +151,7 @@ tools/docs-shots.sh                                            # the docs' wall 
 | `vesper-core` | Sun and moon maths, the sun-coloured palette, the screens, widgets and templates. Pure: same inputs, same pixels |
 | `vesper-server` | The API, widgets with stale-on-error caching, and the hub: SQLite, sign-in, owner and wall routes, pictures, backups, the installer |
 | `vesper-kiosk` | The wall: poller and hub client, DRM, fbdev and PNG displays |
-| `vesper` | The binary: `serve`, `kiosk`, `preview`, `probe`, `hash-password`, `version`. Embeds the panel and the docs |
+| `vesper` | The binary: `serve`, `kiosk`, `preview`, `probe`, `hash-password`, `notices`, `version`. Embeds the panel and the docs |
 
 A push to `main` is a release: CI tests, tags the next `vX.Y.Z`, builds the image for amd64 and
 arm64 and writes the release notes. A hub runs the tag it is given, and every wall updates itself
@@ -146,7 +164,7 @@ running the hub, adding walls, every panel page, widget and template, the feeds,
 also serves the docs for its own release at **`/docs`**.
 
 What Vesper does not do yet, and what has not been tried on real hardware, is
-[written down too](docs-site/src/content/docs/project/not-built.md). Design records:
+[written down too](https://ibrahimroshdy.com/vesper/project/not-built/). Design records:
 [`docs/design/decisions.md`](docs/design/decisions.md).
 
 ## Weight
@@ -158,7 +176,7 @@ What Vesper does not do yet, and what has not been tried on real hardware, is
 | A drawing wall on a Raspberry Pi 3 | 37 MB of memory |
 | Drawing a full screen | About 5 ms on an M-series core, about 1 s on the Pi 3 with the fetch |
 
-How and when each was measured: [requirements](docs-site/src/content/docs/hub/requirements.md).
+How and when each was measured: [requirements](https://ibrahimroshdy.com/vesper/hub/requirements/).
 
 ## Licence
 

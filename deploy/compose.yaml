@@ -1,13 +1,16 @@
 # Vesper's hub with Docker Compose: one container, two volumes, one config file.
 #
-#   cp .env.example .env        # then fill in the version, the wall address and the hash
+#   cp .env.example .env
+#
+# Fill in the version, the wall address and the hash there, then:
+#
 #   docker compose up -d
 #
 # The image runs as uid 1000 and keeps everything in /data (the SQLite database) and /backups (the
 # nightly copies); the named volumes below take that ownership from the image. The panel and the
 # docs are at http://<this machine>:7900/; walls reach the hub at the same address, plain HTTP.
-# Behind a TLS proxy, set VESPER_COOKIE_SECURE and VESPER_TRUSTED_PROXIES (the docs' Behind a
-# reverse proxy page). The image has no shell, so there is no healthcheck inside it: probe
+# Behind a TLS proxy, set VESPER_COOKIE_SECURE, VESPER_PANEL_URL and VESPER_TRUSTED_PROXIES (the
+# docs' Behind a reverse proxy page). The image has no shell, so there is no healthcheck inside it: probe
 # /api/v1/health from outside.
 name: vesper
 
@@ -28,6 +31,7 @@ services:
       # the panel sends them (the docs' Messages page).
       VESPER_MESSAGE_TOKEN: ${VESPER_MESSAGE_TOKEN:-}
       # VESPER_COOKIE_SECURE: "1"
+      # VESPER_PANEL_URL: https://vesper.example.com
       # VESPER_TRUSTED_PROXIES: 172.16.0.0/12
       # Photos from Immich: the API key the config's apiKeyEnv names (the docs' Photos page).
       # IMMICH_API_KEY: ${IMMICH_API_KEY:-}
