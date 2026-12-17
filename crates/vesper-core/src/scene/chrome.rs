@@ -207,7 +207,9 @@ pub fn plan_bar(
             word,
             version,
         );
-        if left <= x + GAP {
+        // A chip is a block: it keeps off the words after it.
+        let clear = if parts.chips.is_empty() { 0.0 } else { 12.0 };
+        if left + clear <= x + GAP {
             let name_end = left - 24.0 - chips_w(measure);
             return BarPlan {
                 title,
@@ -259,6 +261,33 @@ pub fn plan_bar(
     }
 }
 
+/// "OFFLINE  Mon 14:05": the last contact with the hub, on the bar's own clock and with its day
+/// when that was not today. The time goes, then the day, when `room` is too narrow for them.
+/// `None` while the hub answers.
+fn offline_chip(cx: &mut Ctx, o: &Opts, room: f32) -> Option<String> {
+    let Link::Offline { last_ok } = cx.m.link else {
+        return None;
+    };
+    let formats = vesper_types::Formats {
+        clock: widgets::clock_of(o, "format", cx.m.layout),
+        date: widgets::date_of(o, "dateFormat", cx.m.layout),
+        ..cx.m.formats()
+    };
+    let since = last_ok.map_or(String::new(), |t| {
+        crate::format::when(formats, &cx.home, &timez::local(t, cx.tz))
+    });
+    let day = since
+        .split(' ')
+        .next()
+        .filter(|d| !d.contains(|c: char| c.is_ascii_digit()));
+    let words = [since.as_str(), day.unwrap_or_default()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("OFFLINE  {s}"))
+        .find(|s| cx.cv.measure(cx.fonts, Face::Black, 30.0, 0.0, s) + 44.0 <= room);
+    Some(words.unwrap_or("OFFLINE".to_string()))
+}
+
 /// The bar's words for this frame, from its options.
 fn bar_parts(cx: &mut Ctx, o: &Opts) -> BarParts {
     let l = cx.home.clone();
@@ -280,24 +309,6 @@ fn bar_parts(cx: &mut Ctx, o: &Opts) -> BarParts {
     } else {
         None
     };
-    let mut chips = Vec::new();
-    if !super::offline_empty(cx.m) {
-        let st = homelab::status(cx.m.widgets);
-        if o.flag("alerts") && matches!(st.level, Level::Warn | Level::Bad) {
-            chips.push(st.short.to_uppercase());
-        }
-        if let Link::Offline { last_ok } = cx.m.link {
-            let since = last_ok
-                .map(|t| {
-                    format!(
-                        "  {}",
-                        crate::format::local_hm(clocking, &timez::local(t, cx.tz))
-                    )
-                })
-                .unwrap_or_default();
-            chips.push(format!("OFFLINE{since}"));
-        }
-    }
     let clock = o.flag("clock").then(|| {
         if o.flag("seconds") {
             crate::format::hms(clocking, &l)
@@ -305,6 +316,22 @@ fn bar_parts(cx: &mut Ctx, o: &Opts) -> BarParts {
             crate::format::local_hm(clocking, &l)
         }
     });
+    let mut chips = Vec::new();
+    if !super::offline_empty(cx.m) {
+        let st = homelab::status(cx.m.widgets);
+        if o.flag("alerts") && matches!(st.level, Level::Warn | Level::Bad) {
+            chips.push(st.short.to_uppercase());
+        }
+        // What the bar has beside its mark, the verdict and the clock, the gaps taken off.
+        let mut room = cx.cv.dw - 20.0 - 68.0 - 24.0 - 24.0;
+        for c in &chips {
+            room -= cx.cv.measure(cx.fonts, Face::Black, 30.0, 0.0, c) + 44.0;
+        }
+        if let Some(c) = &clock {
+            room -= cx.cv.measure(cx.fonts, Face::Black, CLOCK_SIZE, 0.0, c);
+        }
+        chips.extend(offline_chip(cx, o, room));
+    }
     let date = o.flag("date").then(|| {
         let style = crate::format::DateStyle {
             date: widgets::date_of(o, "dateFormat", layout),
@@ -413,7 +440,7 @@ pub fn top(cx: &mut Ctx) {
     }
     // The verdict: a solid colour block you can read from anywhere in the room.
     let st = homelab::status(cx.m.widgets);
-    let mut chip_right = name_right + 24.0;
+    let mut chip_x = name_right + 24.0;
     if o.flag("alerts") && matches!(st.level, Level::Warn | Level::Bad) {
         let bg = match st.level {
             Level::Ok => p.green,
@@ -424,48 +451,34 @@ pub fn top(cx: &mut Ctx) {
         let fg = cx.on(bg);
         let label = st.short.to_uppercase();
         let w = cx.cv.measure(cx.fonts, Face::Black, 30.0, 0.0, &label) + 44.0;
-        cx.block(chip_right, 10.0, w, 52.0, bg);
+        cx.block(chip_x, 10.0, w, 52.0, bg);
         cx.t(
             Face::Black,
             30.0,
             0.0,
             Anchor::Left,
-            chip_right + 22.0,
+            chip_x + 22.0,
             47.0,
             fg,
             1.0,
             &label,
         );
-        chip_right += w;
+        chip_x += w + 12.0;
     }
 
-    if let Link::Offline { last_ok } = cx.m.link {
-        let clocking = crate::format::Clocking::from(cx.m.formats()).on(widgets::clock_of(
-            &o,
-            "format",
-            cx.m.layout,
-        ));
-        let since = last_ok
-            .map(|t| {
-                format!(
-                    "  {}",
-                    crate::format::local_hm(clocking, &timez::local(t, cx.tz))
-                )
-            })
-            .unwrap_or_default();
-        let text = format!("OFFLINE{since}");
-        let w = cx.cv.measure(cx.fonts, Face::Black, 30.0, 0.0, &text) + 44.0;
-        cx.block(chip_right + 12.0, 10.0, w, 52.0, p.red);
+    if let (Link::Offline { .. }, Some(text)) = (cx.m.link, parts.chips.last()) {
+        let w = cx.cv.measure(cx.fonts, Face::Black, 30.0, 0.0, text) + 44.0;
+        cx.block(chip_x, 10.0, w, 52.0, p.red);
         cx.t(
             Face::Black,
             30.0,
             0.0,
             Anchor::Left,
-            chip_right + 34.0,
+            chip_x + 22.0,
             47.0,
             p.white,
             1.0,
-            &text,
+            text,
         );
     }
 }

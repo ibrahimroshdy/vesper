@@ -43,7 +43,8 @@ they were sent for. The clock stays; the rotation goes on from where it was when
 ## Offline
 
 The hub is away: the wall keeps its last layout and data on screen and says **OFFLINE** in the
-top bar after 45 seconds ([how it works](/docs/how-it-works/#when-something-is-down)). A browser
-wall keeps its last picture, marked **Offline, showing the last picture**.
+top bar after 45 seconds, with the time it last heard from the hub, and the day when that was not
+today ([how it works](/docs/how-it-works/#when-something-is-down)). A browser wall keeps its last
+picture, marked **Offline, showing the last picture**.
 
 ![The NOW screen while the hub is away: the last data stays on screen with the OFFLINE marker in the top bar](../../../assets/wall/offline.webp)
