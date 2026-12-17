@@ -728,9 +728,8 @@ impl Widget for Weather24h {
         });
         let span = (hi - lo).max(3.0);
         let n = all.len().min(hours) as f32;
-        // WEATHER's own strip keeps its bars (the hottest hour's figure reaches a unit into the
-        // gap above); any other strip keeps the figure inside. A strip shorter than 180 (a
-        // bigger text size) keeps the hour labels and the figures at their sizes and gives the
+        // The hottest hour's figure keeps its air under the strip's edge. A strip shorter than 180
+        // (a bigger text size) keeps the hour labels and the figures at their sizes and gives the
         // bars what height is left.
         let short = r.h < 179.5;
         let (label_y, base, tall, least) = if short {
@@ -739,10 +738,8 @@ impl Widget for Weather24h {
             let top = r.y + 6.0 + 0.74 * 26.0 + 8.0;
             let least = 10.0f32.min((base - top) / 3.0);
             (label_y, base, (base - top - least).max(0.0), least)
-        } else if (r.w, r.h) == (1240.0, 180.0) {
-            (cy + 170.0, cy + 138.0, 90.0, 22.0)
         } else {
-            (cy + 170.0, cy + 138.0, 88.0, 22.0)
+            (cy + 170.0, cy + 138.0, 80.0, 22.0)
         };
         let (x0, total) = (r.x + 24.0, r.w - 48.0);
         let step = total / n;

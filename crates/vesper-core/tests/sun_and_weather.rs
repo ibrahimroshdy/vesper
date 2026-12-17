@@ -180,10 +180,9 @@ fn clashes(b: &[TextBox], st: &Stage) -> Vec<String> {
     let mut bad = Vec::new();
     for (i, a) in words.iter().enumerate() {
         let (x, y, w, h) = a.region.unwrap_or((0.0, 0.0, st.w, st.h));
-        // A unit of slack: WEATHER's hottest figure reaches one into the gap above its strip.
         if a.x < x - 0.5
             || a.x + a.w > x + w + 0.5
-            || a.y - 0.73 * a.size < y - 1.5
+            || a.y - 0.73 * a.size < y - 0.5
             || a.y + tail(a) > y + h + 0.5
         {
             bad.push(format!(
@@ -1101,10 +1100,15 @@ fn the_hourly_strip_labels_what_fits_and_one_peak() {
                     all(&b)
                 );
             }
-            let peaks = b
+            let peaks: Vec<_> = b
                 .iter()
-                .filter(|t| t.text == "24°" && t.y > 500.0 && t.size == 26.0);
-            assert_eq!(peaks.count(), 1, "{}", all(&b));
+                .filter(|t| t.text == "24°" && t.y > 500.0 && t.size == 26.0)
+                .collect();
+            assert_eq!(peaks.len(), 1, "{}", all(&b));
+            // With air above it, not against the strip's edge.
+            let top = peaks[0].region.unwrap().1;
+            let air = peaks[0].y - 0.74 * peaks[0].size - top;
+            assert!(air >= 6.0, "{clock} {every}: {air} units under the edge");
         }
     }
 }
