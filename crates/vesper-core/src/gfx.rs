@@ -361,6 +361,7 @@ impl Canvas {
         a: f32,
         s: &str,
     ) -> f32 {
+        let s = &*fonts.shown(s);
         if !s.trim().is_empty() {
             self.min_text = self.min_text.min(size);
         }

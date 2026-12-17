@@ -881,6 +881,8 @@ pub(crate) fn stack(rows: &[Row], h: f32, pad: f32, gap: f32) -> Vec<Option<(f32
 /// `text` in lines no wider than `width` at this size, broken between words; a word wider than
 /// a line is broken between letters. Never cut short: every character is in the lines.
 pub(crate) fn wrap(cx: &mut Ctx, face: Face, size: f32, width: f32, text: &str) -> Vec<String> {
+    // What is drawn is what is wrapped: no line of its own for an emoji nobody will see.
+    let text = &*cx.fonts.shown(text);
     let fits = |cx: &mut Ctx, s: &str| cx.cv.measure(cx.fonts, face, size, 0.0, s) <= width;
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
