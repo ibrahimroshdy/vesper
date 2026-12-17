@@ -593,7 +593,10 @@ async fn a_wall_enrols_waits_is_claimed_and_draws_its_layout() {
     let h = [("authorization", auth.as_str())];
     let r = call(&t.state, Method::GET, "/api/v1/wall", &h, None).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
-    assert_eq!(r.json(), json!({ "state": "pending", "code": code }));
+    assert_eq!(
+        r.json(),
+        json!({ "state": "pending", "code": code, "zone": "Africa/Cairo" })
+    );
 
     let cookie = login(&t.state).await;
     let c = [("cookie", cookie.as_str())];
@@ -2216,6 +2219,80 @@ async fn a_waiting_wall_is_told_the_panel_address_only_when_the_hub_knows_it() {
         let qr = scan_png(&r.bytes);
         assert_eq!(qr.is_empty(), panel.is_none(), "{qr:?}");
     }
+}
+
+/// A waiting wall has no layout yet, so its card's clock must be told the hub's zone: it read
+/// the built-in one, two or seven hours off for everyone else.
+#[tokio::test]
+async fn a_waiting_wall_is_told_the_hubs_zone_and_its_picture_is_drawn_in_it() {
+    let mut pictures = Vec::new();
+    for zone in ["America/New_York", "Africa/Cairo"] {
+        let mut t = hub();
+        t.state.config = Arc::new(
+            parse_config(&format!("timezone: {zone}\nzones: {{home: {zone}}}\n")).unwrap(),
+        );
+        let r = call(
+            &t.state,
+            Method::POST,
+            "/api/v1/enrol",
+            &[],
+            Some(json!({ "key": KEY_A, "profile": profile() })),
+        )
+        .await;
+        assert_eq!(r.json()["zone"], zone, "enrol");
+        let auth = [("authorization", &*bearer(KEY_A))];
+        let r = call(&t.state, Method::GET, "/api/v1/wall", &auth, None).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN);
+        assert_eq!(r.json()["zone"], zone, "pending");
+        let r = call(&t.state, Method::GET, "/api/v1/wall/frame", &auth, None).await;
+        assert_eq!(r.status, StatusCode::OK);
+        pictures.push(clock_box(&r.bytes));
+    }
+    assert_ne!(pictures[0], pictures[1], "two zones, two clocks");
+}
+
+/// The top bar's right end of a 1280 by 800 picture, where the clock is.
+fn clock_box(bytes: &[u8]) -> Vec<u8> {
+    let mut dec = png::Decoder::new(bytes);
+    dec.set_transformations(png::Transformations::EXPAND);
+    let mut r = dec.read_info().unwrap();
+    let mut buf = vec![0; r.output_buffer_size()];
+    let info = r.next_frame(&mut buf).unwrap();
+    let ch = info.color_type.samples();
+    let row = info.width as usize * ch;
+    (0..70)
+        .flat_map(|y| buf[y * row + 900 * ch..(y + 1) * row].to_vec())
+        .collect()
+}
+
+/// The panel is at the address the walls use, so the claim card needs no second setting; behind
+/// TLS that address cannot hold a sign-in, so there the owner must say.
+#[test]
+fn without_a_panel_address_the_walls_own_is_the_panel() {
+    use crate::hub_routes::panel_url_from;
+    const WALL: &str = "http://192.168.1.10:7900/";
+    let some = |s: &str| Ok(Some(s.to_owned()));
+    assert_eq!(
+        panel_url_from("", WALL, false),
+        some("http://192.168.1.10:7900")
+    );
+    assert_eq!(panel_url_from(PANEL, WALL, false), some(PANEL));
+    assert_eq!(panel_url_from(PANEL, WALL, true), some(PANEL));
+    assert_eq!(
+        panel_url_from("", WALL, true),
+        Ok(None),
+        "a Secure cookie over plain HTTP"
+    );
+    assert_eq!(
+        panel_url_from("", "https://vesper.example.com", true),
+        some("https://vesper.example.com")
+    );
+    assert_eq!(panel_url_from("", "", false), Ok(None));
+    assert_eq!(panel_url_from("", "192.168.1.10:7900", false), Ok(None));
+    assert!(
+        panel_url_from("vesper", WALL, false).is_err(),
+        "its own mistake is still said"
+    );
 }
 
 #[test]

@@ -4,7 +4,7 @@
 //! Times are RFC 3339 strings in UTC. Fields a wall leaves out take their defaults and unknown
 //! fields are ignored, so a wall one release behind the hub still talks to it.
 
-use crate::display::{DisplayInfo, DisplaySettings};
+use crate::display::{short, DisplayInfo, DisplaySettings};
 use crate::layout::{Layout, Profile};
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +24,16 @@ pub struct Enrol {
     pub display: Option<DisplayInfo>,
 }
 
+impl Enrol {
+    /// What the wall says about itself, within reason ([`DisplayInfo::tidy`]).
+    pub fn tidy(&mut self) {
+        self.version = short(&self.version, 64);
+        if let Some(d) = self.display.as_mut() {
+            d.tidy();
+        }
+    }
+}
+
 /// The answer to `Enrol`: the code to show while waiting, or `claimed` when the key already
 /// belongs to a wall (it should go straight to `GET /api/v1/wall`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +47,9 @@ pub struct EnrolReply {
     /// QR and address. `None` when the hub does not know it: the card then shows only the code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel_url: Option<String>,
+    /// The hub's home time zone, for the claim card's clock: a waiting wall has no layout yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<String>,
 }
 
 /// `GET /api/v1/wall` with status 403: not claimed yet.
@@ -50,6 +63,9 @@ pub struct PendingState {
     /// The owner's panel, as in [`EnrolReply::panel_url`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel_url: Option<String>,
+    /// The hub's home time zone, as in [`EnrolReply::zone`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<String>,
 }
 
 /// Which wall this is.
@@ -102,11 +118,57 @@ pub struct Heartbeat {
     pub display: Option<DisplayInfo>,
 }
 
+impl Heartbeat {
+    /// What the wall says about itself, within reason ([`DisplayInfo::tidy`]).
+    pub fn tidy(&mut self) {
+        self.version = short(&self.version, 64);
+        self.screen = short(&self.screen, 64);
+        self.screen_since = self.screen_since.take().map(|s| short(&s, 40));
+        if let Some(d) = self.display.as_mut() {
+            d.tidy();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::layout::Depth;
     use serde_json::json;
+
+    #[test]
+    fn a_walls_own_words_are_cut_short() {
+        let mut hb = Heartbeat {
+            version: "9".repeat(9000),
+            screen: "s".repeat(9000),
+            screen_since: Some("2".repeat(9000)),
+            display: Some(DisplayInfo {
+                connector: Some("H".repeat(9000)),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        hb.tidy();
+        assert!(serde_json::to_string(&hb).unwrap().len() < 600, "{hb:?}");
+        let mut e = Enrol {
+            key: "k".into(),
+            profile: Profile {
+                width: 1280,
+                height: 800,
+                depth: Depth::Rgb,
+                refresh_secs: 1,
+                animated: true,
+            },
+            version: " v0.6.3\n".into(),
+            suggested_name: Some("Kitchen".into()),
+            display: None,
+        };
+        e.tidy();
+        assert_eq!(e.version, "v0.6.3");
+        e.version = "9".repeat(9000);
+        e.tidy();
+        assert_eq!(e.version.len(), 64);
+    }
 
     #[test]
     fn enrol_spells_its_fields_in_camel_case_and_the_name_is_optional() {

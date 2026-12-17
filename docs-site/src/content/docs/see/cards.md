@@ -9,7 +9,7 @@ offline cards from the preview example, the others from a throwaway hub's pictur
 
 ## Claim this wall
 
-A wall the hub does not know yet: a six-letter code and a QR, until it is claimed
+A wall the hub does not know yet: a six-character code and a QR, until it is claimed
 ([claim a wall](/docs/walls/claim/)).
 
 ![The claim card: CLAIM THIS WALL, the code KQ7DXM in huge letters, a QR code, and the panel's address](../../../assets/wall/claim.webp)

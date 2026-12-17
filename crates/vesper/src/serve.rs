@@ -102,7 +102,20 @@ pub fn app(
     } else {
         own.route("/", get(index))
     };
-    router(state).merge(own.with_state(extra))
+    router(state)
+        .merge(own.with_state(extra))
+        .layer(axum::middleware::map_response(no_sniff))
+}
+
+/// Every answer is the type it says it is, so a browser must not guess another. Framing is left
+/// open on purpose: people put `/display` inside other dashboards, and the session cookie is
+/// `SameSite=Strict`, so a page of another site never frames the panel signed in.
+async fn no_sniff(mut r: Response) -> Response {
+    r.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        axum::http::HeaderValue::from_static("nosniff"),
+    );
+    r
 }
 
 /// Prometheus exposition: per-widget health and the Pi's vitals.
@@ -315,6 +328,39 @@ mod tests {
             .unwrap_or_default();
         let body = r.into_body().collect().await.unwrap().to_bytes();
         (status, ct, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// No answer may be read as another type than it says: the panel, its assets, the API, the
+    /// installer and errors alike.
+    #[tokio::test]
+    async fn every_answer_says_its_type_is_not_to_be_guessed() {
+        for hub in [true, false] {
+            let app = app(
+                state(hub),
+                crate::panel::tests::TABLE,
+                crate::docs::tests::TABLE,
+            );
+            for p in [
+                "/",
+                "/api/v1/health",
+                "/metrics",
+                "/install",
+                "/docs/",
+                "/nowhere.js",
+            ] {
+                let r = app
+                    .clone()
+                    .oneshot(Request::builder().uri(p).body(Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                let h = r.headers().get("x-content-type-options");
+                assert_eq!(
+                    h.map(|v| v.as_bytes()),
+                    Some(&b"nosniff"[..]),
+                    "{p}, hub {hub}"
+                );
+            }
+        }
     }
 
     #[tokio::test]

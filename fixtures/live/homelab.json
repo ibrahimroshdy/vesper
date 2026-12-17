@@ -5,7 +5,7 @@
   "source": "fixture",
   "stale": false,
   "payload": {
-    "provenance": "FIXTURE — Proxmox/Gatus not wired yet; A100 box API unknown (plan §5, open decision 6)",
+    "provenance": "No Gatus connected",
     "isFixture": true,
     "proxmox": {
       "node": "pve",

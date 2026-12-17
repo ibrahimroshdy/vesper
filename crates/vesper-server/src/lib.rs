@@ -141,7 +141,7 @@ fn title(s: &str) -> String {
 /// database from the config (its Living room and its built-in template: `layout_from_config`), and reads `VESPER_PASSWORD_HASH` (refusing to start on one that is
 /// not an argon2 PHC string), `VESPER_COOKIE_SECURE=1`, `VESPER_TRUSTED_PROXIES` (refusing
 /// one that is not a list of addresses or ranges), `VESPER_PANEL_URL` (refusing one that is
-/// not an http or https address) and `VESPER_MESSAGE_TOKEN` (refusing one shorter than 32
+/// not an http or https address; unset, `VESPER_WALL_URL` stands in) and `VESPER_MESSAGE_TOKEN` (refusing one shorter than 32
 /// characters, without repeating it). `None` without `DATA_DIR`: the server
 /// then behaves exactly as before the hub existed.
 pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
@@ -174,11 +174,13 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
         log::info!("hub: VESPER_PASSWORD_HASH is not set; sign-in answers 503");
     }
     let secure = std::env::var("VESPER_COOKIE_SECURE").is_ok_and(|v| v == "1");
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
     let panel_url =
-        hub_routes::parse_panel_url(&std::env::var("VESPER_PANEL_URL").unwrap_or_default())
+        hub_routes::panel_url_from(&env("VESPER_PANEL_URL"), &env("VESPER_WALL_URL"), secure)
             .map_err(|e| anyhow::anyhow!(e))?;
-    if panel_url.is_none() {
-        log::info!("hub: VESPER_PANEL_URL is not set; claim cards show the code alone");
+    match &panel_url {
+        Some(u) => log::info!("hub: claim cards send the owner to {u}"),
+        None => log::info!("hub: VESPER_PANEL_URL is not set; claim cards show the code alone"),
     }
     let proxies =
         auth::parse_trusted_proxies(&std::env::var("VESPER_TRUSTED_PROXIES").unwrap_or_default())

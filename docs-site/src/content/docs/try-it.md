@@ -33,7 +33,7 @@ The image is `ghcr.io/ibrahimroshdy/vesper:vX.Y.Z`: put a release in place of `v
    ```
 
 3. The wall: open `http://localhost:7900/display` in one tab. It shows **Claim this wall** and a
-   six-letter code. Click once for full screen.
+   six-character code. Click once for full screen.
 
 4. The panel: open `http://localhost:7900/` in another tab and sign in. **Walls**: the tab waits
    at the top under **Waiting**. **Claim**, keep the layout **Living room**, **Claim**.

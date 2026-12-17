@@ -205,9 +205,11 @@ impl FromRequestParts<AppState> for Wall {
         let h = keys::hash(&key);
         match blocking(&hub.store, move |s| s.wall_auth(&h)).await? {
             crate::store::WallAuth::Wall(w) => Ok(Wall(w)),
-            crate::store::WallAuth::Pending { code } => {
-                Err(ApiError::pending(&code, hub.panel_url.as_deref()))
-            }
+            crate::store::WallAuth::Pending { code } => Err(ApiError::pending(
+                &code,
+                hub.panel_url.as_deref(),
+                state.config.zones.home.0.name(),
+            )),
             crate::store::WallAuth::Unknown => Err(ApiError::new(
                 StatusCode::UNAUTHORIZED,
                 "this wall key is not known here; enrol again",

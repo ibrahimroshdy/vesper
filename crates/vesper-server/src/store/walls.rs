@@ -14,10 +14,14 @@ pub const ONLINE_SECS: i64 = 90;
 /// A wall still drawing an older revision this long after the change is behind: a drawing wall
 /// takes a poll to fetch the change and sends a heartbeat as soon as it has it.
 pub const CATCH_UP_SECS: i64 = 60;
-/// A waiting wall that has not enrolled again for this long is dropped.
+/// A waiting wall that has not asked for this long is dropped.
 pub const PENDING_TTL_SECS: i64 = 24 * 3600;
 /// At most this many walls wait at once; more is a flood, not a household.
 pub const MAX_PENDING: i64 = 20;
+/// When that many wait, one that has not asked for this long gives its place to a new one.
+pub const QUIET_SECS: i64 = 5 * 60;
+/// A waiting wall asks every few seconds; that it did is written down this often.
+const SEEN_EVERY_SECS: i64 = 30;
 
 /// The outcome of an enrolment.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -275,7 +279,14 @@ impl Store {
                 }
                 None => {
                     let waiting: i64 = tx.query_row("SELECT COUNT(*) FROM pending_walls", [], |r| r.get(0))?;
-                    if waiting >= MAX_PENDING {
+                    // Anyone on the network can enrol, so made-up walls must not keep a real one
+                    // out: the quietest goes. A real one it was would enrol again by itself.
+                    if waiting >= MAX_PENDING
+                        && tx.execute(
+                            "DELETE FROM pending_walls WHERE key_hash = (SELECT key_hash FROM pending_walls WHERE last_seen_at < ?1 ORDER BY last_seen_at, first_seen_at LIMIT 1)",
+                            [now - QUIET_SECS],
+                        )? == 0
+                    {
                         return Err(StoreError::TooMany(format!(
                             "{waiting} walls are already waiting to be claimed; claim or wait for them to expire"
                         )));
@@ -301,8 +312,9 @@ impl Store {
         })
     }
 
-    /// Who a wall key (by its hash) belongs to.
+    /// Who a wall key (by its hash) belongs to. A waiting wall that asks has been seen.
     pub fn wall_auth(&self, key_hash: &str) -> Result<WallAuth> {
+        let now = self.now();
         self.with(|c| {
             if let Some(w) = c
                 .query_row(
@@ -320,19 +332,25 @@ impl Store {
             {
                 return Ok(WallAuth::Wall(w));
             }
-            Ok(
-                match c
-                    .query_row(
-                        "SELECT code FROM pending_walls WHERE key_hash = ?1",
-                        [key_hash],
-                        |r| r.get(0),
-                    )
-                    .optional()?
-                {
-                    Some(code) => WallAuth::Pending { code },
-                    None => WallAuth::Unknown,
-                },
-            )
+            let waiting: Option<(String, i64)> = c
+                .query_row(
+                    "SELECT code, last_seen_at FROM pending_walls WHERE key_hash = ?1",
+                    [key_hash],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            Ok(match waiting {
+                Some((code, seen)) => {
+                    if now - seen >= SEEN_EVERY_SECS {
+                        c.execute(
+                            "UPDATE pending_walls SET last_seen_at = ?2 WHERE key_hash = ?1",
+                            params![key_hash, now],
+                        )?;
+                    }
+                    WallAuth::Pending { code }
+                }
+                None => WallAuth::Unknown,
+            })
         })
     }
 
@@ -1036,6 +1054,38 @@ pub(crate) mod tests {
         ));
         // A wall already waiting can still enrol again.
         code(&s, "k0");
+    }
+
+    /// A flood of made-up walls must not keep a real one out for a day: what has gone quiet
+    /// makes room, and a wall that still asks keeps its place and its code.
+    #[test]
+    fn a_full_waiting_list_gives_up_the_quietest_wall_never_one_still_asking() {
+        let (s, t) = store();
+        let real = code(&s, "real");
+        for i in 1..MAX_PENDING {
+            t.fetch_add(1, Ordering::SeqCst);
+            code(&s, &format!("junk{i}"));
+        }
+        let polls = |secs: i64| {
+            for _ in 0..secs / 10 {
+                t.fetch_add(10, Ordering::SeqCst);
+                let a = s.wall_auth(&hash("real")).unwrap();
+                assert_eq!(a, WallAuth::Pending { code: real.clone() });
+            }
+        };
+        polls(QUIET_SECS + 20);
+        code(&s, "new");
+        assert_eq!(s.wall_auth(&hash("junk1")).unwrap(), WallAuth::Unknown);
+        assert!(matches!(
+            s.wall_auth(&hash("junk2")).unwrap(),
+            WallAuth::Pending { .. }
+        ));
+        assert_eq!(s.pending().unwrap().len() as i64, MAX_PENDING);
+        // A wall that only asks for its state is still there after a day.
+        polls(PENDING_TTL_SECS + 60);
+        let left = s.pending().unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].code, real);
     }
 
     #[test]

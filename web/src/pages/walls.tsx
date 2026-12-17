@@ -252,7 +252,7 @@ function ClaimSheet({ code, onClose, pending }: { code: string; onClose: () => v
       }
     >
       <div className="grid gap-4">
-        <p className="text-body">The wall shows a six-letter code on its screen. Type it here and name the wall.</p>
+        <p className="text-body">The wall shows a six-character code on its screen. Type it here and name the wall.</p>
         <TextField
           label="Code"
           value={typed}

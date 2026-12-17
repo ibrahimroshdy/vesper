@@ -253,7 +253,7 @@ source and the time it was read, and nothing is ever made up to fill a gap.
 
 1. On a Linux device with a screen: `curl -fsSL HUB/install | sudo sh`, with `HUB` the hub's
    wall address. Or open `HUB/display` in any browser.
-2. The screen shows **Claim this wall**, a six-letter code and a QR.
+2. The screen shows **Claim this wall**, a six-character code and a QR.
 3. Open the panel, **Walls**, **Claim**, and type the code, or scan the QR.
 
 </div>

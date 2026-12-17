@@ -126,10 +126,14 @@ impl DisplayInfo {
         self.modes.contains(m)
     }
 
-    /// Keep what a wall said within reason before it is stored: a browser writes its own report,
-    /// so its words are cut short, control characters dropped, and a reading out of any real
-    /// range (a pixel ratio of infinity, a screen 100,000 pixels wide) is no reading.
+    /// Keep what a wall said within reason before it is stored: anyone on the network can enrol
+    /// one, so its words are cut short, control characters dropped, its modes kept to as many as
+    /// a screen could have, and a reading out of any real range (a pixel ratio of infinity, a
+    /// screen 100,000 pixels wide) is no reading.
     pub fn tidy(&mut self) {
+        self.connector = self.connector.take().map(|s| short(&s, 40));
+        self.fallback = self.fallback.take().map(|s| short(&s, 200));
+        self.modes.truncate(256);
         self.pixel_ratio = self
             .pixel_ratio
             .filter(|r| r.is_finite() && (0.1..=16.0).contains(r));
@@ -224,7 +228,7 @@ pub struct BrowserInfo {
 }
 
 /// At most `n` characters of `s`, trimmed, without control characters.
-fn short(s: &str, n: usize) -> String {
+pub(crate) fn short(s: &str, n: usize) -> String {
     s.chars()
         .filter(|c| !c.is_control())
         .collect::<String>()
@@ -722,6 +726,30 @@ mod browser_tests {
             }),
             pixel_ratio: Some(2.0),
             ..browser_screen()
+        };
+        let before = ok.clone();
+        ok.tidy();
+        assert_eq!(ok, before);
+    }
+
+    /// Anyone on the network can enrol a wall, so a drawing wall's words are no safer than a
+    /// browser's.
+    #[test]
+    fn what_a_drawing_wall_says_is_kept_short_too() {
+        let mut d = DisplayInfo {
+            connector: Some("H".repeat(5000)),
+            fallback: Some("x".repeat(5000)),
+            modes: (0..5000).map(|w| DisplayMode::new(w, 800, 60)).collect(),
+            ..DisplayInfo::default()
+        };
+        d.tidy();
+        assert_eq!(d.connector.unwrap().len(), 40);
+        assert_eq!(d.fallback.unwrap().len(), 200);
+        assert_eq!(d.modes.len(), 256);
+        let mut ok = DisplayInfo {
+            connector: Some("HDMI-A-1".into()),
+            modes: vec![DisplayMode::new(1920, 1080, 60)],
+            ..DisplayInfo::default()
         };
         let before = ok.clone();
         ok.tidy();

@@ -100,6 +100,16 @@ pub fn card<'a>(s: &'a Shared, hub: &'a str, now: f64) -> Option<Card<'a>> {
     }
 }
 
+/// Put the claim card's clock in the hub's zone: a wall with no layout yet has only the built-in
+/// one (an older hub sends none, and nothing changes).
+fn in_zone(s: &mut Shared, zone: Option<String>) {
+    if let Some(z) = zone.filter(|z| *z != s.layout.zones.home) {
+        s.layout.zones.home = z;
+        s.layout.home = None;
+        s.rev += 1;
+    }
+}
+
 /// `identifyUntil` (RFC 3339, as the hub sends it) as unix seconds.
 fn until(v: &str) -> Option<f64> {
     vesper_core::timez::parse_iso(v)
@@ -313,6 +323,7 @@ impl Hub {
                         code: p.code,
                         panel: p.panel_url,
                     };
+                    in_zone(&mut s, p.zone);
                     // A wall waiting to be claimed drives its screen the plain way.
                     s.settings = vesper_types::DisplaySettings::default();
                     s.calibrate_until = None;
@@ -447,10 +458,12 @@ impl Hub {
         }
         let reply: EnrolReply = serde_json::from_slice(&r.body).unwrap_or_default();
         if let Some(code) = reply.code.filter(|_| !reply.claimed) {
-            shared.lock().unwrap().wall = WallStatus::Pending {
+            let mut s = shared.lock().unwrap();
+            s.wall = WallStatus::Pending {
                 code,
                 panel: reply.panel_url,
             };
+            in_zone(&mut s, reply.zone);
         }
         self.need_enrol = false;
         Ok(())
@@ -818,6 +831,33 @@ pub(crate) mod tests {
             })
         );
         drop(s);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_waiting_walls_clock_is_in_the_zone_the_hub_sends() {
+        let answer: WallAnswer = Box::new(|_| {
+            (
+                403,
+                r#"{"state":"pending","code":"KQ7DXM","zone":"America/New_York"}"#.into(),
+            )
+        });
+        let h = fake(answer);
+        let dir = state_dir("zone");
+        let mut hub = Hub::open(opts(&h.url, &dir), T0).unwrap();
+        let shared = Mutex::new(Shared::default());
+        hub.cycle(&shared, T0).unwrap();
+        let rev = {
+            let s = shared.lock().unwrap();
+            assert_eq!(s.layout.zones.home, "America/New_York");
+            s.rev
+        };
+        hub.cycle(&shared, T0 + 10.0).unwrap();
+        assert_eq!(
+            shared.lock().unwrap().rev,
+            rev,
+            "the same answer redraws nothing"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

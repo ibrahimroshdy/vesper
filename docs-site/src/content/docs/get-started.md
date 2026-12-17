@@ -83,7 +83,7 @@ Nothing reboots. A Pi from a blank card: [Raspberry Pi](/docs/walls/raspberry-pi
 
 ## 4. Claim it
 
-The screen shows **Claim this wall**, a six-letter code and a QR code.
+The screen shows **Claim this wall**, a six-character code and a QR code.
 
 ![The claim card on a wall: CLAIM THIS WALL, the code KQ7DXM in huge letters, a QR code, and the panel's address](../../assets/wall/claim.webp)
 
@@ -102,7 +102,8 @@ hub is given ([claim a wall](/docs/walls/claim/)).
 Check the name, pick a layout (the first one is **Living room**, the wall as Vesper ships it),
 **Claim**. The wall shows the layout within one poll, about ten seconds.
 
-The layout's place decides the weather, the prayer or sun times and the holidays. A fresh hub's
+The layout's place decides the weather, the prayer or sun times, the holidays and the clock your
+calendars' events are on. A fresh hub's
 starts at the config's home ([config](/docs/hub/config/)); change it on the layout page, then
 check [Your calendar](/docs/panel/your-calendar/) for the daily rhythm and the holidays'
 countries.

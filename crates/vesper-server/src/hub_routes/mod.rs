@@ -117,6 +117,18 @@ pub fn parse_panel_url(v: &str) -> Result<Option<String>, String> {
     Ok(Some(v.to_owned()))
 }
 
+/// The panel's address for the claim card: `VESPER_PANEL_URL`, else the walls' own address
+/// (`VESPER_WALL_URL`), where the panel is too. Not when the session cookie is `Secure` and that
+/// address is plain HTTP: a browser would not keep the sign-in there.
+pub fn panel_url_from(panel: &str, wall: &str, secure: bool) -> Result<Option<String>, String> {
+    if let Some(p) = parse_panel_url(panel)? {
+        return Ok(Some(p));
+    }
+    Ok(parse_panel_url(wall)
+        .unwrap_or(None)
+        .filter(|w| !secure || w.starts_with("https://")))
+}
+
 impl Hub {
     pub fn new(store: Store) -> Self {
         Self {
@@ -205,9 +217,9 @@ impl ApiError {
     }
 
     /// A wall that is not claimed yet: 403 with the code it should be showing, and the panel's
-    /// address for its claim card when the hub knows it.
-    pub fn pending(code: &str, panel: Option<&str>) -> Self {
-        let mut body = json!({ "state": "pending", "code": code });
+    /// address for its claim card when the hub knows it, and the hub's zone for the card's clock.
+    pub fn pending(code: &str, panel: Option<&str>, zone: &str) -> Self {
+        let mut body = json!({ "state": "pending", "code": code, "zone": zone });
         if let Some(p) = panel {
             body["panelUrl"] = json!(p);
         }
@@ -1203,9 +1215,7 @@ async fn enrol(
     ClientIp(ip): ClientIp,
     JsonBody(mut b): JsonBody<Enrol>,
 ) -> ApiResult<Json<EnrolReply>> {
-    if let Some(d) = b.display.as_mut() {
-        d.tidy();
-    }
+    b.tidy();
     if !(16..=256).contains(&b.key.len()) {
         return Err(ApiError::keyed(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1231,11 +1241,13 @@ async fn enrol(
             code: Some(code),
             claimed: false,
             panel_url,
+            zone: Some(s.config.zones.home.0.name().into()),
         },
         store::Enrolled::Claimed => EnrolReply {
             code: None,
             claimed: true,
             panel_url: None,
+            zone: None,
         },
     }))
 }
@@ -1259,9 +1271,7 @@ async fn heartbeat(
     ClientIp(ip): ClientIp,
     JsonBody(mut hb): JsonBody<Heartbeat>,
 ) -> ApiResult<StatusCode> {
-    if let Some(d) = hb.display.as_mut() {
-        d.tidy();
-    }
+    hb.tidy();
     blocking(&hub(&s)?.store, move |st| {
         st.heartbeat(w.id, &hb, ip.as_deref())
     })
@@ -1772,6 +1782,7 @@ async fn frame(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Respo
     })?;
     let h = keys::hash(&key);
     let panel = hub(&s)?.panel_url.as_deref().map(String::from);
+    let zone = s.config.zones.home.0.name().to_owned();
     let (layout, profile, size, card, fit, wall, id) = blocking(&store, move |st| {
         Ok(match st.wall_auth(&h)? {
             store::WallAuth::Wall(w) => {
@@ -1797,9 +1808,12 @@ async fn frame(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Respo
                     Some(w.id),
                 ))
             }
+            // It has no layout yet: the card's clock and its day or night are the hub's own.
             store::WallAuth::Pending { code } => st.pending_profile(&h)?.map(|p| {
+                let mut l = Layout::default();
+                l.zones.home = zone;
                 (
-                    Layout::default(),
+                    l,
                     p,
                     render::frame_size((p.width, p.height), Default::default()),
                     Some(CardText::Claim { code, panel }),

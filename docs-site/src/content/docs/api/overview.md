@@ -10,7 +10,7 @@ panel calls, shape by shape, against a running throwaway hub.
 
 | Caller | Proves itself with | Routes |
 |---|---|---|
-| Anyone on the LAN | Nothing | Health, widgets, config, the installer, the wall program |
+| Anyone on the LAN | Nothing | Health, metrics, the installer, the wall program, and a new wall asking to be claimed. Widgets and config too when the hub is off |
 | The owner (the panel) | The `vesper_session` cookie from sign-in | [Owner routes](/docs/api/owner/) |
 | A wall | Its key as `Authorization: Bearer <key>` | [Wall routes](/docs/api/wall/) |
 
@@ -24,7 +24,7 @@ answer 404, and the hub is the plain widget API.
 | Bodies | JSON, camelCase. Send `Content-Type: application/json` (else 415) |
 | An error | `{ "error": "plain words", "key": "dotted.path" }`, the key when one field is at fault |
 | 401 | Sign in first (owner), or an unknown wall key |
-| 403 | A wall not claimed yet: `{ "state": "pending", "code": "KQ7DXM", "panelUrl"? }`, `panelUrl` when the hub has `VESPER_PANEL_URL` |
+| 403 | A wall not claimed yet: `{ "state": "pending", "code": "KQ7DXM", "panelUrl"?, "zone" }`, `panelUrl` when the hub knows the panel's address, `zone` the hub's home time zone |
 | 404 | No such wall, layout, version or route |
 | 409 | A conflict, said in words: a layout saved from an older revision, a layout still in use |
 | 422 | A value that breaks a rule, with its `key` (`layout.rotation[3].dwell`) |

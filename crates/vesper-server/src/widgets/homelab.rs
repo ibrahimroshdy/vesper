@@ -21,10 +21,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use vesper_types::{HomelabCheck, HomelabPayload, ProxmoxStatus};
 
-pub const FIXTURE_PROVENANCE: &str =
-    "FIXTURE — Proxmox/Gatus not wired yet; A100 box API unknown (plan §5, open decision 6)";
+pub const FIXTURE_PROVENANCE: &str = "No Gatus connected";
 pub const LIVE_PROVENANCE: &str =
-    "Gatus checks (live); Proxmox not wired: node, CPU, memory and guest figures are placeholders";
+    "Gatus checks; the proxmox block is a placeholder kept for older walls";
 
 #[derive(Deserialize)]
 struct GatusResult {
@@ -271,7 +270,7 @@ mod tests {
         assert_eq!(d.payload["isFixture"], true);
         assert_eq!(d.payload["checks"], serde_json::json!([]));
         assert_eq!(d.payload["summary"], "UP");
-        assert_eq!(d.payload["provenance"], FIXTURE_PROVENANCE);
+        assert_eq!(d.payload["provenance"], "No Gatus connected");
         assert_eq!(
             d.payload["proxmox"],
             serde_json::json!({"node":"pve","cpuPct":null,"memPct":null,"running":0,"guests":0})
@@ -302,7 +301,7 @@ mod tests {
         assert_eq!(d.payload["checks"][0]["key"], "infrastructure_adguard");
         let prov = d.payload["provenance"].as_str().unwrap();
         assert!(
-            prov.contains("Proxmox not wired") && prov.contains("placeholders"),
+            prov.contains("Gatus") && prov.contains("placeholder"),
             "{prov}"
         );
         assert_eq!(d.payload["proxmox"]["node"], "pve");
