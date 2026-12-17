@@ -463,6 +463,9 @@ pub struct Renderer {
     to_pm: Canvas,
     fonts: Fonts,
     key: Option<(Screen, i64, u64, u8, Theme, u64, u64)>,
+    /// The widgets of the last full draw where they went: a part that follows another moves with
+    /// what that one drew, and the seconds go with it.
+    placed: Vec<Placed>,
     /// (slot, minute, rev) the two slide pictures were drawn for: the slot of the screen ARRIVING.
     slide_key: Option<(i64, i64, u64)>,
     pal: Option<Palette>,
@@ -698,8 +701,8 @@ impl<'a> Ctx<'a> {
 /// A screen's widgets in their regions, in template order. A region that follows another
 /// (`Region::after`) starts below what that one drew. A screen that says what it shows when it
 /// has nothing (WEATHER, and every custom screen) does so in one block when none of its widgets
-/// has data.
-pub(crate) fn draw_widgets(cx: &mut Ctx, placed: &[Placed]) {
+/// has data. Returns the widgets with the regions they drew in, for the per-second layer.
+pub(crate) fn draw_widgets(cx: &mut Ctx, mut placed: Vec<Placed>) -> Vec<Placed> {
     let scope = Scope {
         layout: cx.m.layout,
         widgets: cx.m.widgets,
@@ -733,23 +736,23 @@ pub(crate) fn draw_widgets(cx: &mut Ctx, placed: &[Placed]) {
                 1.0,
                 text,
             );
-            return;
+            return Vec::new();
         }
     }
     let mut used: Vec<(&str, f32)> = Vec::new();
-    for p in placed {
-        let r = match p.region.after {
-            Some((id, gap)) => match used.iter().find(|(u, _)| *u == id) {
-                Some((_, bottom)) => p.region.from_y(bottom + gap),
-                None => p.region,
-            },
-            None => p.region,
-        };
+    for p in &mut placed {
+        if let Some((id, gap)) = p.region.after {
+            if let Some((_, bottom)) = used.iter().find(|(u, _)| *u == id) {
+                p.region = p.region.from_y(bottom + gap);
+            }
+        }
+        let r = p.region;
         cx.cv.region = Some((r.x, r.y, r.w, r.h));
         let h = p.widget.draw(cx, &r, &p.opts);
         cx.cv.region = None;
-        used.push((p.region.id, r.y + h));
+        used.push((r.id, r.y + h));
     }
+    placed
 }
 
 /// One line of a block laid out top to bottom by `stack`: what it says and how big it may be.
@@ -1015,6 +1018,7 @@ impl Renderer {
             to_pm: Canvas::with_scale(w, h, scale),
             fonts: Fonts::new(),
             key: None,
+            placed: Vec::new(),
             slide_key: None,
             pal: None,
             anim_until: 0.0,
@@ -1278,7 +1282,7 @@ impl Renderer {
                 ..sch
             };
             let t0 = std::time::Instant::now();
-            Self::draw_screen(
+            self.placed = Self::draw_screen(
                 &mut self.cv,
                 &mut self.fonts,
                 m,
@@ -1314,7 +1318,7 @@ impl Renderer {
         );
         if self.key != Some(key) || self.pal.is_none() {
             let t0 = std::time::Instant::now();
-            Self::draw_screen(
+            self.placed = Self::draw_screen(
                 &mut self.cv,
                 &mut self.fonts,
                 m,
@@ -1342,7 +1346,6 @@ impl Renderer {
         let pal = self.pal.expect("palette set by the full draw");
         let mut boxes = vec![top_clock(self.cv.dw)];
         if !offline_empty(m) && m.card.is_none() && !shown {
-            let placed = placed_on(m, sch.screen, &self.cv);
             let home = timez::local(m.now, tz);
             let mut cx = Ctx {
                 cv: &mut self.cv,
@@ -1358,7 +1361,7 @@ impl Renderer {
                 prog_n: 0,
                 field: screen_bg(sch.screen, m, &pal),
             };
-            for p in &placed {
+            for p in &self.placed {
                 boxes.extend(p.widget.seconds_box(&mut cx, &p.region, &p.opts));
             }
         }
@@ -1440,7 +1443,7 @@ impl Renderer {
         lon: f64,
         minute_now: f64,
         _settled: bool,
-    ) {
+    ) -> Vec<Placed> {
         let mq = Model {
             now: minute_now,
             ..*m
@@ -1472,22 +1475,24 @@ impl Renderer {
         };
         if let Some(card) = m.card {
             claim::draw(&mut cx, card);
-            return;
+            return Vec::new();
         }
         if let Some(shown) = shown {
             chrome::top(&mut cx);
             message::draw(&mut cx, &shown);
-            return;
+            return Vec::new();
         }
         let offline_empty = offline_empty(m);
         chrome::top(&mut cx);
-        if offline_empty {
+        let placed = if offline_empty {
             chrome::offline(&mut cx);
+            Vec::new()
         } else {
             let placed = placed_on(m, sch.screen, cx.cv);
-            draw_widgets(&mut cx, &placed);
-        }
+            draw_widgets(&mut cx, placed)
+        };
         chrome::bottom(&mut cx);
+        placed
     }
 
     fn draw_seconds(&mut self, m: &Model, pal: Palette, tz: Tz, lat: f64, lon: f64, sch: Schedule) {
@@ -1522,7 +1527,7 @@ impl Renderer {
             && m.card.is_none()
             && message::showing(m.widgets, m.now).is_none()
         {
-            for p in placed_on(m, sch.screen, cx.cv) {
+            for p in &self.placed {
                 let r = p.region;
                 cx.cv.region = Some((r.x, r.y, r.w, r.h));
                 p.widget.draw_seconds(&mut cx, &p.region, &p.opts);
