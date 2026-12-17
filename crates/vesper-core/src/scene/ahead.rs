@@ -1,5 +1,6 @@
 //! AHEAD on a pink field: what is coming up, one big block each.
 
+use super::agenda::{can_say, event_name};
 use super::now::cap;
 use super::{stack, Ctx, Row, Screen};
 use crate::font::{Anchor, Face};
@@ -48,6 +49,40 @@ fn lists_holidays(o: &Opts, l: &Layout) -> bool {
     o.has("sources", "holidays") && l.calendar.holidays.any()
 }
 
+/// A country's name as it follows "in": "the United Kingdom", "Poland". `name` is one of
+/// `calendar::countries`.
+fn in_country(name: &str) -> String {
+    let the = name.starts_with("United ")
+        || (["Islands", "islands", " Is"]
+            .iter()
+            .any(|e| name.ends_with(e))
+            && !["South Georgia", "Heard Island"]
+                .iter()
+                .any(|s| name.starts_with(s)))
+        || name.ends_with("Republic")
+        || name.ends_with("Rep.")
+        || matches!(
+            name,
+            "Netherlands"
+                | "Caribbean NL"
+                | "Philippines"
+                | "Bahamas"
+                | "Gambia"
+                | "Maldives"
+                | "Comoros"
+                | "Seychelles"
+                | "Isle of Man"
+                | "DR Congo"
+                | "French S. Terr."
+                | "British Indian Ocean Territory"
+        );
+    if the {
+        format!("the {name}")
+    } else {
+        name.to_string()
+    }
+}
+
 /// What a holiday's row says under its name: how long, where it is a public holiday, and that
 /// an Islamic day is expected; for a closure, the holiday it closes for.
 fn holiday_detail(h: &Holiday) -> String {
@@ -61,11 +96,7 @@ fn holiday_detail(h: &Holiday) -> String {
         let names: Vec<String> = h
             .countries
             .iter()
-            .map(|c| {
-                crate::calendar::country_name(c)
-                    .map(|n| n.to_string())
-                    .unwrap_or_else(|| c.clone())
-            })
+            .map(|c| crate::calendar::country_name(c).map_or(c.clone(), in_country))
             .collect();
         let list = match names.len() {
             1 => names[0].clone(),
@@ -160,7 +191,7 @@ fn calendar_detail(
         _ => {}
     }
     if named {
-        if let Some(f) = &e.feed {
+        if let Some(f) = e.feed.as_ref().filter(|f| can_say(cx, f)) {
             parts.push(f.clone());
         }
     }
@@ -429,7 +460,7 @@ impl Widget for Countdown {
         };
         let label = match o.str("label").map(str::trim).filter(|l| !l.is_empty()) {
             Some(l) => l.to_string(),
-            None => e.label.clone(),
+            None => event_name(cx, &e.label).to_string(),
         };
         // Laid out to fit whatever the region is: the words wrap (never cut), the sizes shrink
         // together toward 22, the label goes last. A calendar event's marker sits on its own
@@ -563,8 +594,12 @@ fn draw(cx: &mut Ctx, reg: &Region, o: &Opts) {
     let now = cx.m.now;
     let mut y = cy0;
     for (_, e) in items.iter().take(rows) {
-        let (label_size, label) =
-            label_lines(cx, if narrow { 40.0 } else { 46.0 }, text_w, &e.label);
+        let (label_size, label) = label_lines(
+            cx,
+            if narrow { 40.0 } else { 46.0 },
+            text_w,
+            event_name(cx, &e.label),
+        );
         let detail = if e.detail.is_empty() || narrow {
             Vec::new()
         } else {
@@ -643,14 +678,22 @@ fn draw(cx: &mut Ctx, reg: &Region, o: &Opts) {
             Some(_) if e.running(now) => (
                 "NOW".to_string(),
                 e.until.map(|u| {
-                    let end = cx.hm(&timez::local(u, cx.tz));
-                    let long = format!("UNTIL {end}");
-                    // The end alone when "UNTIL" does not fit even at 22.
-                    if cx.cv.measure(cx.fonts, Face::Bold, 22.0, 0.0, &long) <= when_w - 24.0 {
-                        long
+                    let l = timez::local(u, cx.tz);
+                    // Its day too, when that is not the one that is on.
+                    let end = if u - now > 86400.0 {
+                        match days_between(&today, &l.date()) {
+                            1..=6 => format!("{} {}", timez::weekday_short(l.weekday), cx.hm(&l)),
+                            _ => day_month(&l.date()).to_uppercase(),
+                        }
                     } else {
-                        end
-                    }
+                        cx.hm(&l)
+                    };
+                    // The end alone when "UNTIL" does not fit even at 22.
+                    let words = [format!("UNTIL {end}"), format!("TO {end}"), end];
+                    let fits = words.iter().position(|w| {
+                        cx.cv.measure(cx.fonts, Face::Bold, 22.0, 0.0, w) <= when_w - 24.0
+                    });
+                    words[fits.unwrap_or(2)].clone()
                 }),
             ),
             Some(a) if a - now < window => {
@@ -750,7 +793,7 @@ fn label_lines(cx: &mut Ctx, size: f32, width: f32, text: &str) -> (f32, Vec<Str
 
 #[cfg(test)]
 mod tests {
-    use super::countdown;
+    use super::{countdown, in_country};
 
     #[test]
     fn countdown_moves_with_the_clock() {
@@ -759,5 +802,24 @@ mod tests {
         assert_eq!(countdown(61.0), "IN 2 MIN");
         assert_eq!(countdown(0.0), "IN 1 MIN");
         assert_eq!(countdown(26.0 * 3600.0), "IN 1D 02H");
+    }
+
+    #[test]
+    fn countries_that_take_the_have_it() {
+        let with: Vec<&str> = crate::calendar::countries()
+            .iter()
+            .map(|(_, n)| *n)
+            .filter(|n| in_country(n).starts_with("the "))
+            .collect();
+        assert_eq!(
+            with.join(", "),
+            "United Arab Emirates, Åland Islands, Caribbean NL, Bahamas, Cocos (Keeling) Islands, \
+             DR Congo, Central African Rep., Cook Islands, Czech Republic, Dominican Republic, \
+             Falkland Islands, Faroe Islands, United Kingdom, Gambia, Isle of Man, \
+             British Indian Ocean Territory, Comoros, Cayman Islands, Marshall Islands, \
+             Northern Mariana Islands, Maldives, Netherlands, Philippines, Solomon Islands, \
+             Seychelles, Turks & Caicos Is, French S. Terr., US minor outlying islands, \
+             United States, British Virgin Islands, US Virgin Islands"
+        );
     }
 }

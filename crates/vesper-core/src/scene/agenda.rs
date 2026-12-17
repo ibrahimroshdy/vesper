@@ -26,6 +26,21 @@ fn ymd(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
 }
 
+/// An event's name as the wall can say it: a name with no letter or digit the fonts have (in
+/// Arabic, say, or an emoji alone) is an event all the same.
+pub(super) fn event_name<'a>(cx: &Ctx, summary: &'a str) -> &'a str {
+    if can_say(cx, summary) {
+        summary
+    } else {
+        "Event"
+    }
+}
+
+/// Whether anything readable is left of `text` in the fonts' letters.
+pub(super) fn can_say(cx: &Ctx, text: &str) -> bool {
+    cx.fonts.shown(text).chars().any(char::is_alphanumeric)
+}
+
 /// One line of the agenda, worked out for the day it is listed under.
 struct Line<'a> {
     item: &'a CalendarItem,
@@ -84,7 +99,8 @@ fn days_of<'a>(cx: &Ctx, items: &'a [CalendarItem], o: &Opts) -> Vec<(NaiveDate,
                     if over {
                         return None;
                     }
-                    let running = start.is_some_and(|s| s <= now);
+                    // Under way is today's news: on the days after, it is still to come.
+                    let running = d == today && start.is_some_and(|s| s <= now);
                     let when = if running {
                         vec!["NOW".into()]
                     } else if d > first && d < last {
@@ -92,7 +108,7 @@ fn days_of<'a>(cx: &Ctx, items: &'a [CalendarItem], o: &Opts) -> Vec<(NaiveDate,
                     } else if d > first {
                         // The last day of an event that began before it: when it ends.
                         let e = end.map(|t| hm(cx, t)).unwrap_or_default();
-                        vec![format!("UNTIL {e}"), e]
+                        vec![format!("UNTIL {e}"), format!("TO {e}"), e]
                     } else {
                         vec![start.map(|t| hm(cx, t)).unwrap_or_default()]
                     };
@@ -245,10 +261,10 @@ fn row_layout(
     title_max: f32,
     text_w: f32,
 ) -> RowLayout {
-    let (size, title) = title_lines(cx, title_max, text_w, &e.summary);
+    let (size, title) = title_lines(cx, title_max, text_w, event_name(cx, &e.summary));
     let mut sub: Vec<String> = Vec::new();
     if named {
-        if let Some(f) = &e.feed {
+        if let Some(f) = e.feed.as_ref().filter(|f| can_say(cx, f)) {
             sub.push(f.clone());
         }
     }
