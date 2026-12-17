@@ -34,6 +34,9 @@ PANEL_OUT="$ROOT/docs-site/src/assets/panel"
 README_OUT="$ROOT/docs/assets"
 PORT="${VESPER_SHOTS_PORT:-7931}"
 HUB="http://127.0.0.1:$PORT"
+# The pictures show the newest release's version, not a development build's.
+APP_VERSION="${APP_VERSION:-$(git describe --tags --abbrev=0)}"
+export APP_VERSION
 DEMO="$ROOT/fixtures/demo/widgets.json"
 # The layout the pictures are drawn with: the recorded weather, prayer and market data are for
 # Cairo, so it stays home; the strip of other cities is a neutral spread, nobody's own.
@@ -63,9 +66,9 @@ daytime_city() {
 read -r LAT LON ZONE <<<"$(daytime_city)"
 export VESPER_SHOTS_ZONE="$ZONE"
 
-# The example config, moved to that city.
+# The example config, moved to that city; London takes its place among the other cities' clocks.
 shots_config() {
-  sed -e "s#Europe/London#$ZONE#" -e "s#^    latitude: .*#    latitude: $LAT#" \
+  sed -e "s#$ZONE#@@#" -e "s#Europe/London#$ZONE#" -e "s#@@#Europe/London#" -e "s#^    latitude: .*#    latitude: $LAT#" \
     -e "s#^    longitude: .*#    longitude: $LON#" config/dashboard.example.yaml >"$WORK/dashboard.yaml"
 }
 
