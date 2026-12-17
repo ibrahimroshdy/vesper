@@ -1,6 +1,8 @@
 //! SKY's widgets: the sun's path over the home place drawn straight onto the yellow field, and
 //! the day's five prayers. (The sun's times, the moon and the next prayer are NOW's widgets.)
 
+use super::now::short_name;
+use super::weather::centred;
 use super::{Ctx, Screen};
 use crate::astro;
 use crate::calendar;
@@ -94,8 +96,8 @@ impl Widget for SunArc {
         let start = timez::day_start(now, cx.tz);
         let sd = astro::sun_day(start, cx.lat, cx.lon);
 
-        // The arc, drawn straight onto the field. SKY's region keeps its old geometry (its sun
-        // dips under the blocks below at night); any other fits the arc and the hours inside.
+        // The arc, drawn straight onto the field. SKY's region keeps its old geometry; any other
+        // fits the arc and the hours inside.
         let native = (r.w, r.h) == (720.0, 452.0);
         let (gx0, gw) = (r.x + 20.0, r.w - 20.0);
         let horizon = if native {
@@ -126,13 +128,13 @@ impl Widget for SunArc {
                 (x_of(t), y_of(e), e)
             })
             .collect();
-        let day: Vec<(f32, f32)> = pts
-            .iter()
-            .filter(|q| q.2 >= astro::HORIZON)
-            .map(|q| (q.0, q.1))
-            .collect();
-        if day.len() > 3 {
+        // Where the sun sets after midnight the day is two pieces, each its own curve.
+        let days = pts.split(|q| q.2 < astro::HORIZON);
+        for day in days.filter(|d| d.len() > 3) {
             // Flat paper under the day's curve.
+            // A sun still up at midnight runs to the edge: the line's width stays inside it.
+            let edge = r.right() - 6.0;
+            let day: Vec<(f32, f32)> = day.iter().map(|q| (q.0.min(edge), q.1)).collect();
             let mut poly = day.clone();
             poly.push((day[day.len() - 1].0, horizon));
             poly.push((day[0].0, horizon));
@@ -163,10 +165,11 @@ impl Widget for SunArc {
         let rhythm = cx.m.layout.calendar.rhythm;
         if rhythm == Rhythm::Sun && o.flag("prayerTicks") {
             // The sun's own moments as the ticks, the next one hot.
-            let events = calendar::sun_events(start, cx.lat, cx.lon);
-            let next = events.iter().find(|e| e.at > now).map(|e| e.name);
-            for e in &events {
-                let c = if next == Some(e.name) { p.hot } else { p.ink };
+            let end = start + 86400.0;
+            let events = calendar::sun_events_between(start, end, cx.tz, cx.lat, cx.lon);
+            let next = events.iter().position(|e| e.at > now);
+            for (i, e) in events.iter().enumerate() {
+                let c = if next == Some(i) { p.hot } else { p.ink };
                 cx.block(x_of(e.at) - 6.0, horizon - 34.0, 12.0, 34.0, c);
             }
         }
@@ -188,24 +191,19 @@ impl Widget for SunArc {
             }
         }
         let e_now = astro::solar_elevation(now, cx.lat, cx.lon);
-        let (mut nx, mut ny) = (x_of(now), y_of(e_now));
-        if !native {
-            // The sun stays whole inside the region, late at night too.
-            nx = nx.clamp(r.x + 26.0, r.x + r.w - 26.0);
-            ny = ny.clamp(r.y + 26.0, r.y + r.h - 26.0);
-        }
-        cx.cv.circle(nx, ny, 26.0, p.black, 1.0);
-        cx.cv.circle(
-            nx,
-            ny,
-            19.0,
-            if e_now >= astro::HORIZON {
+        // The sun stays whole inside its part: in from the sides at midnight, and not drawn when
+        // it is further below the horizon than the part goes.
+        let nx = x_of(now).clamp(r.x + 26.0, r.right() - 26.0);
+        let ny = y_of(e_now).max(r.y + 26.0);
+        if ny + 26.0 <= r.bottom() {
+            let face = if e_now >= astro::HORIZON {
                 p.hot
             } else {
                 p.paper
-            },
-            1.0,
-        );
+            };
+            cx.cv.circle(nx, ny, 26.0, p.black, 1.0);
+            cx.cv.circle(nx, ny, 19.0, face, 1.0);
+        }
         r.h
     }
 }
@@ -249,140 +247,165 @@ impl Widget for PrayerList {
         let p = cx.pal;
         let clock = cx.m.formats();
         let now = cx.m.now;
-        let (rx, ly, rw, lh) = (r.x, r.y, r.w, r.h);
-        cx.block(rx, ly, rw, lh, p.paper);
+        cx.block(r.x, r.y, r.w, r.h, p.paper);
         if cx.m.layout.calendar.rhythm == Rhythm::Sun {
             sun_list(cx, r, o);
             return r.h;
         }
-        let found = prayer_payload(cx);
-        if let Ok(pr) = found {
-            let next = next_prayer_in(&pr, now).map(|n| n.0);
-            let ptz = timez::zone(&pr.timezone);
-            let rows: Vec<(&str, &String)> = five(&pr)
-                .into_iter()
-                .filter(|(id, _, _)| o.has("prayers", id))
-                .map(|(_, n, s)| (n, s))
-                .collect();
-            let rh = lh / rows.len().max(1) as f32;
-            // Rows are 84 units in SKY; shorter ones scale the names and times down.
-            let k = (rh / 84.0).min(1.0);
-            for (i, (n, s)) in rows.iter().enumerate() {
-                let y = ly + i as f32 * rh;
-                let t = timez::at_hhmm(now, ptz, s).unwrap_or(now);
-                let is_next = next.as_deref() == Some(*n);
-                let past = t <= now && !is_next && o.flag("dimPast");
-                let (bg, fg) = if is_next {
-                    (p.blue, p.white)
-                } else if past {
-                    (p.paper, p.mute)
-                } else {
-                    (p.paper, p.ink)
-                };
-                cx.block(rx, y, rw, rh - 4.0, bg);
-                cx.t(
-                    Face::Black,
-                    42.0 * k,
-                    0.0,
-                    Anchor::Left,
-                    rx + 26.0,
-                    y + rh / 2.0 + 14.0 * k,
-                    fg,
-                    1.0,
-                    n,
-                );
-                cx.t(
-                    Face::Black,
-                    48.0 * k,
-                    0.0,
-                    Anchor::Right,
-                    rx + rw - 26.0,
-                    y + rh / 2.0 + 16.0 * k,
-                    fg,
-                    1.0,
-                    &crate::format::hm_str(clock, s),
-                );
+        let pr = match prayer_payload(cx) {
+            Ok(pr) => pr,
+            Err(Some(elsewhere)) => {
+                let text = format!("No prayer times for {elsewhere}");
+                centred(cx, r, Face::Bold, 32.0, p.mute, &text);
+                return r.h;
             }
-        } else {
-            let text = match found {
-                Err(Some(elsewhere)) => format!("No prayer times for {elsewhere}"),
-                _ => "No prayer data".to_string(),
-            };
-            cx.t(
-                Face::Bold,
-                32.0,
-                0.0,
-                Anchor::Center,
-                rx + rw / 2.0,
-                ly + lh / 2.0,
-                p.mute,
-                1.0,
-                &text,
-            );
-        }
+            Err(None) => {
+                let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+                let text = "No prayer data";
+                cx.t(
+                    Face::Bold,
+                    32.0,
+                    0.0,
+                    Anchor::Center,
+                    x,
+                    y,
+                    p.mute,
+                    1.0,
+                    text,
+                );
+                return r.h;
+            }
+        };
+        let next = next_prayer_in(&pr, now).map(|n| n.0);
+        let ptz = timez::zone(&pr.timezone);
+        let rows: Vec<Moment> = five(&pr)
+            .into_iter()
+            .filter(|(id, _, _)| o.has("prayers", id))
+            .map(|(_, n, s)| Moment {
+                name: n,
+                at: Some(crate::format::hm_str(clock, s)),
+                next: next.as_deref() == Some(n),
+                past: timez::at_hhmm(now, ptz, s).is_none_or(|t| t <= now) && o.flag("dimPast"),
+            })
+            .collect();
+        table(cx, r, &rows);
         r.h
     }
 }
 
-/// The sun's day as the prayers' list (the `sun` rhythm): dawn, sunrise, golden hour, sunset and
-/// dusk, the next one lit, the past ones quieter.
-fn sun_list(cx: &mut Ctx, r: &Region, o: &Opts) {
+/// One row of the day's list.
+struct Moment {
+    name: &'static str,
+    /// Its time, as written; `None` for words about the whole day ("Sun up all day").
+    at: Option<String>,
+    next: bool,
+    past: bool,
+}
+
+/// The day's moments as rows of one height: the next one lit, the past ones quieter. The names
+/// share one size and the times another, as big as the longest name leaves room for beside its
+/// time, so the table stays even; names that would be too small to read give way to short ones.
+fn table(cx: &mut Ctx, r: &Region, rows: &[Moment]) {
     let p = cx.pal;
-    let now = cx.m.now;
-    let start = timez::day_start(now, cx.tz);
-    let events = calendar::sun_events(start, cx.lat, cx.lon);
-    let (rx, ly, rw, lh) = (r.x, r.y, r.w, r.h);
-    if events.is_empty() {
-        cx.t(
-            Face::Bold,
-            32.0,
-            0.0,
-            Anchor::Center,
-            rx + rw / 2.0,
-            ly + lh / 2.0,
-            p.mute,
-            1.0,
-            "No sunrise or sunset today",
-        );
-        return;
-    }
-    let next = events.iter().find(|e| e.at > now).map(|e| e.name);
-    let rh = lh / events.len() as f32;
+    let rh = r.h / rows.len().max(1) as f32;
+    // Rows are 84 units in SKY; shorter ones scale the names and times down.
     let k = (rh / 84.0).min(1.0);
-    for (i, e) in events.iter().enumerate() {
-        let y = ly + i as f32 * rh;
-        let is_next = next == Some(e.name);
-        let past = e.at <= now && !is_next && o.flag("dimPast");
-        let (bg, fg) = if is_next {
+    let inner = r.w - 52.0;
+    let fit = |cx: &mut Ctx, least: f32, short: bool| {
+        let sizes = |f: f32| ((42.0 * k * f).max(22.0), (48.0 * k * f).max(22.0));
+        let mut f = 1.0f32;
+        loop {
+            let (ns, ts) = sizes(f);
+            let fits = rows.iter().all(|m| {
+                let name = if short { short_name(m.name) } else { m.name };
+                let at = m.at.as_deref().map_or(0.0, |at| {
+                    24.0 + cx.cv.measure(cx.fonts, Face::Black, ts, 0.0, at)
+                });
+                cx.cv.measure(cx.fonts, Face::Black, ns, 0.0, name) + at <= inner
+            });
+            if fits {
+                return Some((ns, ts));
+            }
+            if ns <= least {
+                return None;
+            }
+            f -= 0.02;
+        }
+    };
+    let (short, (name_size, time_size)) = match fit(cx, 26.0, false) {
+        Some(sizes) => (false, sizes),
+        None => (true, fit(cx, 22.0, true).unwrap_or((22.0, 22.0))),
+    };
+    for (i, m) in rows.iter().enumerate() {
+        let y = r.y + i as f32 * rh;
+        let (bg, fg) = if m.next {
             (p.blue, p.white)
-        } else if past {
+        } else if m.past {
             (p.paper, p.mute)
         } else {
             (p.paper, p.ink)
         };
-        let at = cx.hm(&timez::local(e.at, cx.tz));
-        cx.block(rx, y, rw, rh - 4.0, bg);
+        cx.block(r.x, y, r.w, rh - 4.0, bg);
         cx.t(
             Face::Black,
-            (42.0 * k).max(22.0),
+            name_size,
             0.0,
             Anchor::Left,
-            rx + 26.0,
-            y + rh / 2.0 + 14.0 * k,
+            r.x + 26.0,
+            y + rh / 2.0 + name_size / 3.0,
             fg,
             1.0,
-            e.name,
+            if short { short_name(m.name) } else { m.name },
         );
-        cx.t(
-            Face::Black,
-            (48.0 * k).max(22.0),
-            0.0,
-            Anchor::Right,
-            rx + rw - 26.0,
-            y + rh / 2.0 + 16.0 * k,
-            fg,
-            1.0,
-            &at,
+        if let Some(at) = &m.at {
+            cx.t(
+                Face::Black,
+                time_size,
+                0.0,
+                Anchor::Right,
+                r.right() - 26.0,
+                y + rh / 2.0 + time_size / 3.0,
+                fg,
+                1.0,
+                at,
+            );
+        }
+    }
+}
+
+/// The sun's day as the prayers' list (the `sun` rhythm): dawn, sunrise, golden hour, sunset and
+/// dusk, those that happen. A day the sun never rises or never sets in says so in its middle.
+fn sun_list(cx: &mut Ctx, r: &Region, o: &Opts) {
+    let now = cx.m.now;
+    let start = calendar::sun_start(now, cx.tz, cx.lat, cx.lon);
+    let events = calendar::sun_events(start, cx.lat, cx.lon);
+    let day = astro::sun_day(start, cx.lat, cx.lon);
+    if events.is_empty() {
+        let words = day.polar().unwrap_or("No sunrise or sunset today");
+        return centred(cx, r, Face::Black, 42.0, cx.pal.ink, words);
+    }
+    let next = events.iter().position(|e| e.at > now);
+    let mut rows: Vec<Moment> = events
+        .iter()
+        .enumerate()
+        .map(|(i, e)| Moment {
+            name: e.name,
+            at: Some(cx.hm(&timez::local(e.at, cx.tz))),
+            next: next == Some(i),
+            past: e.at <= now && o.flag("dimPast"),
+        })
+        .collect();
+    if let Some(words) = day.polar() {
+        let noon = events.iter().filter(|e| e.at < day.noon).count();
+        rows.insert(
+            noon,
+            Moment {
+                name: words,
+                at: None,
+                next: false,
+                past: false,
+            },
         );
     }
+    table(cx, r, &rows);
 }

@@ -22,7 +22,11 @@ A new hub's layouts start on **Sun times**. A layout saved before 2026-12-06 kee
 
 Sun times are worked out on the wall from the place's position: nothing is fetched. Dawn and
 dusk are when the sun is 6 degrees below the horizon; golden hour starts when it sinks under
-6 degrees above it.
+6 degrees above it. Far north and far south, a day the sun never sets says "Sun up all day" and
+one it never rises says "No sun today".
+
+Prayer times are the day's. Just after midnight yesterday's stand in until the hub has read the
+new ones; older than that, the wall says it has none.
 
 ## Prayer settings
 
@@ -43,7 +47,8 @@ The high-latitude rule matters where the summer twilight never ends, so Fajr and
 time of their own. Nearer the equator it changes nothing.
 
 **Hijri date** puts the Hijri date under the date on NOW. It is on with prayer times and off
-otherwise until you set it; a date widget can still set its own.
+otherwise until you set it; a date widget can still set its own. It is only ever today's: just
+after midnight it is gone until the hub has read the new day's.
 
 ## Holidays
 
