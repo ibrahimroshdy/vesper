@@ -14,6 +14,7 @@ mod icons;
 mod logo;
 mod markets;
 pub mod message;
+mod names;
 mod now;
 mod photos;
 mod sky;
