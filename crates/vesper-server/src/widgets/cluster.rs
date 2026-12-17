@@ -289,10 +289,8 @@ async fn read_proxmox(p: &Prom<'_>) -> Result<Option<HostStat>, String> {
 pub async fn read_cluster(http: &dyn Http, base: &str) -> Result<ClusterPayload, String> {
     let p = Prom { http, base };
     let nodes = read_nodes(&p).await?;
-    let pods_total = p
-        .count(Q_PODS_TOTAL)
-        .await?
-        .ok_or("Prometheus has no kube_pod_status_phase series (is kube-state-metrics scraped?)")?;
+    // None at all: no Kubernetes here, or no kube-state-metrics. The wall then shows no pods.
+    let pods_total = p.count(Q_PODS_TOTAL).await?.unwrap_or(0);
     let pods_running = p.count(Q_PODS_RUNNING).await?.unwrap_or(0);
     let bad_phase = p.count(Q_PODS_BAD_PHASE).await?.unwrap_or(0);
     let unready = p.count(Q_PODS_UNREADY).await?.unwrap_or(0);
@@ -475,6 +473,16 @@ mod tests {
         assert!(c.nodes.iter().all(|n| n.mem_pct.is_some()));
     }
 
+    /// Prometheus with node_exporter and no kube-state-metrics: the machines, and a total of
+    /// none, which a wall takes for no pods to speak of (never "0 of 0").
+    #[tokio::test]
+    async fn without_kubernetes_the_machines_are_still_read() {
+        let http = fake(|q| q.contains("kube_").then(|| body(EMPTY)).flatten());
+        let c = read_cluster(&http, BASE).await.unwrap();
+        assert_eq!(c.nodes.len(), 2);
+        assert_eq!((c.pods_total, c.pods_running, c.pods_unhealthy), (0, 0, 0));
+    }
+
     #[tokio::test]
     async fn nan_is_no_reading() {
         let nan =
@@ -572,13 +580,6 @@ mod tests {
             (c.pods_running, c.pods_total, c.pods_unhealthy),
             (55, 58, 3)
         );
-    }
-
-    #[tokio::test]
-    async fn no_pod_series_at_all_is_an_error_not_zero_pods() {
-        let http = fake(|q| (q == Q_PODS_TOTAL).then(|| body(EMPTY)).flatten());
-        let e = read_cluster(&http, BASE).await.unwrap_err();
-        assert!(e.contains("kube_pod_status_phase"), "{e}");
     }
 
     #[tokio::test]

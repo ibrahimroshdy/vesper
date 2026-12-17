@@ -13,7 +13,7 @@
 //! Which keys a layout needs comes from vesper-core (`widgets::needs`: every enabled screen's
 //! widgets, with their options); [`needs`] maps those onto what a wall's `WidgetSet` can carry.
 
-use crate::cache::{ok_widget, retry_in, Clock, Registry, WidgetDef};
+use crate::cache::{next_in, ok_widget, Clock, Registry, WidgetDef};
 use crate::config::Config;
 use crate::http::Http;
 use crate::widgets::{holidays, markets, prayer, weather};
@@ -265,7 +265,7 @@ impl Keyed {
             let Some(def) = self.def_for(w) else {
                 continue;
             };
-            let refresh = def.refresh;
+            let (refresh, day) = (def.refresh, def.day);
             let (tx, rx) = watch::channel(false);
             let e = Arc::new(Entry {
                 id: def.id.clone(),
@@ -274,7 +274,7 @@ impl Keyed {
                 primed: tx,
             });
             map.insert(w.key.clone(), e.clone());
-            self.spawn(w.key.clone(), e, refresh);
+            self.spawn(w.key.clone(), e, refresh, day);
             out.push(rx);
         }
         out
@@ -292,7 +292,7 @@ impl Keyed {
         .await;
     }
 
-    fn spawn(self: &Arc<Self>, key: DataKey, e: Arc<Entry>, refresh: Duration) {
+    fn spawn(self: &Arc<Self>, key: DataKey, e: Arc<Entry>, refresh: Duration, day: Option<Tz>) {
         let me = Arc::clone(self);
         // Never a busy loop, whatever a def says.
         let refresh = refresh.max(Duration::from_secs(1));
@@ -302,7 +302,7 @@ impl Keyed {
                 let ok = e.reg.refresh(&e.id).await.is_some_and(|w| w.ok);
                 e.primed.send_replace(true);
                 failures = if ok { 0 } else { failures.saturating_add(1) };
-                let due = Instant::now() + retry_in(refresh, failures).unwrap_or(refresh);
+                let due = Instant::now() + next_in(refresh, day, failures, (me.src.now)());
                 loop {
                     let now = Instant::now();
                     let used = *e.used.lock().unwrap();
@@ -347,25 +347,22 @@ impl Keyed {
                 latitude,
             } => {
                 let (zone, at, settings) = (w.zone?, *at, (*method, *school, *latitude));
-                Some(WidgetDef::new(
-                    "prayer",
-                    "Aladhan",
-                    Duration::from_secs(3600),
-                    move || {
-                        let (http, now) = (http.clone(), now.clone());
-                        async move {
-                            let t = now();
-                            let url = prayer::timings_at_url(
-                                at.lat(),
-                                at.lon(),
-                                settings,
-                                zone.name(),
-                                &prayer::zoned_date(t, zone),
-                            );
-                            prayer::fetch(&*http, &url, t).await
-                        }
-                    },
-                ))
+                let hour = Duration::from_secs(3600);
+                let def = WidgetDef::new("prayer", "Aladhan", hour, move || {
+                    let (http, now) = (http.clone(), now.clone());
+                    async move {
+                        let t = now();
+                        let url = prayer::timings_at_url(
+                            at.lat(),
+                            at.lon(),
+                            settings,
+                            zone.name(),
+                            &prayer::zoned_date(t, zone),
+                        );
+                        prayer::fetch(&*http, &url, t).await
+                    }
+                });
+                Some(def.daily(zone))
             }
             DataKey::Holidays { country } => {
                 let country = country.clone();
@@ -899,8 +896,8 @@ mod tests {
         assert!(d.ok);
         assert_eq!(d.payload["symbol"], "AAPL");
         assert_eq!(
-            d.payload["label"], "",
-            "the wall names a symbol off the boards"
+            d.payload["label"], "Apple",
+            "a symbol off the boards has the picker's name"
         );
     }
 

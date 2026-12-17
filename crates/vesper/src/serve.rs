@@ -58,13 +58,42 @@ pub fn run(config: PathBuf, port: u16) -> Result<()> {
             listener.local_addr()?
         );
         // The peer address feeds the login throttle and a wall's address in the panel.
-        axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-        )
-        .await?;
+        let app = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
+        let stop = std::sync::Arc::new(tokio::sync::Notify::new());
+        let told = stop.clone();
+        let serve =
+            axum::serve(listener, app).with_graceful_shutdown(async move { told.notified().await });
+        tokio::select! {
+            r = std::future::IntoFuture::into_future(serve) => r?,
+            name = stopped(stop) => eprintln!("vesper serve: stopped ({name})"),
+        }
         Ok(())
     })
+}
+
+/// How long the answers under way have to finish once the hub is told to stop. Nothing waits to
+/// be saved: what the hub keeps is written as it changes.
+const LAST_ANSWERS: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Until the hub is told to stop (`docker stop` and a rollout send SIGTERM, Ctrl-C SIGINT) and
+/// its last answers had their time. Handled by name: the hub is process 1 in its container,
+/// where a signal with no handler does nothing at all.
+async fn stopped(stop: std::sync::Arc<tokio::sync::Notify>) -> &'static str {
+    use tokio::signal::unix::{signal, SignalKind};
+    let (Ok(mut term), Ok(mut int)) = (
+        signal(SignalKind::terminate()),
+        signal(SignalKind::interrupt()),
+    ) else {
+        eprintln!("vesper serve: cannot listen for a stop signal");
+        return std::future::pending().await;
+    };
+    let name = tokio::select! {
+        _ = term.recv() => "SIGTERM",
+        _ = int.recv() => "SIGINT",
+    };
+    stop.notify_one();
+    tokio::time::sleep(LAST_ANSWERS).await;
+    name
 }
 
 /// The whole router: the server's routes, the extras here, the docs, and the panel when the hub

@@ -164,7 +164,7 @@ impl Http for ReqwestHttp {
             let body = body_within(res, max_bytes).await?;
             Ok(HttpResponse {
                 status,
-                body: String::from_utf8_lossy(&body).into_owned(),
+                body: calendar_text(body),
             })
         })
     }
@@ -242,6 +242,32 @@ impl Http for NoNetwork {
     fn get<'a>(&'a self, _url: &'a str) -> BoxFut<'a, Result<HttpResponse, String>> {
         Box::pin(async { Err("no network here".to_owned()) })
     }
+}
+
+/// A calendar's bytes as text. Its lines are folded by the byte, and some servers fold inside a
+/// character: those are unfolded first, so the character is whole. What is still not UTF-8 is
+/// marked, never refused.
+fn calendar_text(body: Vec<u8>) -> String {
+    let body = match String::from_utf8(body) {
+        Ok(s) => return s,
+        Err(e) => e.into_bytes(),
+    };
+    let mut out = Vec::with_capacity(body.len());
+    let mut rest = body.as_slice();
+    while let Some((&b, after)) = rest.split_first() {
+        rest = after;
+        out.push(b);
+        // Within a character when what follows the fold is a byte no character starts with.
+        let fold = [&b"\r\n "[..], b"\r\n\t", b"\n ", b"\n\t"]
+            .into_iter()
+            .find(|f| b >= 0x80 && after.starts_with(f));
+        if let Some(next) = fold.and_then(|f| after.get(f.len()..)) {
+            if next.first().is_some_and(|n| n & 0xc0 == 0x80) {
+                rest = next;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Percent-encode a query value (keeps unreserved characters and ',').
@@ -351,6 +377,27 @@ mod tests {
             assert_eq!((ok.status, ok.body.len()), (200, 3000), "{path}");
         }
         assert_eq!(too_big(5_000_000), "the response is larger than 5 MB");
+    }
+
+    /// RFC 5545 folds a line every 75 bytes, and some servers fold inside a character.
+    #[test]
+    fn a_character_folded_in_two_is_whole_again() {
+        let folded = |s: &str, at: usize| {
+            let b = s.as_bytes();
+            [&b[..at], b"\r\n ", &b[at..]].concat()
+        };
+        let line = "SUMMARY:Caf\u{e9} \u{1f600}";
+        for at in 1..line.len() {
+            let text = calendar_text(folded(line, at));
+            let one: Vec<_> = crate::ics::unfold(&text).unwrap().collect();
+            assert_eq!(one, [line], "folded at byte {at}");
+        }
+        // Text with nothing wrong is left as it is, line ends and all; other bytes are marked.
+        assert_eq!(calendar_text(b"A:1\r\n 2\r\n".to_vec()), "A:1\r\n 2\r\n");
+        assert_eq!(
+            calendar_text(b"A:caf\xe9\r\nB:2".to_vec()),
+            "A:caf\u{fffd}\r\nB:2"
+        );
     }
 
     #[tokio::test]

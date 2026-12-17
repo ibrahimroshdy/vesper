@@ -113,7 +113,7 @@ COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt /
 # Numeric, because scratch has no /etc/passwd.
 USER 1000:1000
 EXPOSE 8080
-# exec-form so the binary is PID 1 and receives each rollout's SIGTERM directly.
+# exec-form so the binary is PID 1 and gets each stop's SIGTERM itself (it has a handler).
 # No HEALTHCHECK: scratch has no wget; Kubernetes probes /api/v1/health.
 ENTRYPOINT ["/vesper"]
 CMD ["serve"]

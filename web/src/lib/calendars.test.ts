@@ -152,7 +152,7 @@ describe("pasting a link", () => {
     const e = await api.addCalendarLink(linkBody("https://calendar.example.com/page", "Club", null)).catch((x: unknown) => x);
     expect(fieldError(e, ["url", "name", "colour"] as const)).toEqual({
       field: "url",
-      text: "That link does not give a calendar. Copy the calendar's ICS or webcal link",
+      text: "That link gives no calendar. Copy the calendar's own ICS or webcal link",
     });
     const taken = await api.addCalendarLink(linkBody("https://calendar.example.com/a.ics", "school", null)).catch((x: unknown) => x);
     expect(fieldError(taken, ["url", "name", "colour"] as const)).toEqual({ field: "name", text: "Another calendar is called school" });

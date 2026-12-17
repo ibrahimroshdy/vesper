@@ -126,7 +126,7 @@ async fn post(t: &T, cookie: &str, uri: &str, body: Value) -> Res {
 }
 
 /// A server on this machine: `/good.ics` a calendar, `/page` a web page, `/huge` more than
-/// 5 MB, anything else 404.
+/// 5 MB, `/private` 403, anything else 404.
 async fn feeds_server() -> std::net::SocketAddr {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -147,6 +147,8 @@ async fn feeds_server() -> std::net::SocketAddr {
                     )
                 } else if path.starts_with("/huge") {
                     ("200 OK", "x".repeat(5_000_001))
+                } else if path.starts_with("/private") {
+                    ("403 Forbidden", "no".to_owned())
                 } else {
                     ("404 Not Found", "not here".to_owned())
                 };
@@ -175,11 +177,15 @@ async fn a_link_is_read_before_it_is_saved_and_shown_by_its_host_only() {
     for (path, want) in [
         (
             "page",
-            "That link does not give a calendar. Copy the calendar's ICS or webcal link",
+            "That link gives a web page, not a calendar. Copy the calendar's own ICS or webcal link",
         ),
         (
             "missing",
-            "Can't read that link: calendar feed responded 404",
+            "There is no calendar at that link (404). Copy the calendar's own ICS or webcal link",
+        ),
+        (
+            "private",
+            "That link was refused (403). Copy the calendar's own ICS or webcal link",
         ),
         (
             "huge",

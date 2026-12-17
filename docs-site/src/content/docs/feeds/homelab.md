@@ -70,7 +70,8 @@ good figures, marked stale, rather than half-true ones. Built only when the URL 
 | A Proxmox host | `pve_up`, `pve_cpu_usage_ratio`, `pve_memory_usage_bytes` and `_size_bytes`, `pve_disk_usage_bytes` and `_size_bytes`, `pve_uptime_seconds`, `pve_guest_info`, on `id="node/..."` | prometheus-pve-exporter |
 
 A series that does not exist is no reading, never zero: a VM with no temperature sensor shows
-none. No Proxmox exporter, no Proxmox card. The band holds three machines at most; the Machines
+none. No kube-state-metrics, no pods: the machines are shown all the same. No Proxmox exporter, no
+Proxmox card. The band holds three machines at most; the Machines
 widget picks which ([machines](/docs/widgets/machines/)).
 
 ## What needs a look

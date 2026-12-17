@@ -33,7 +33,7 @@ its own clock at its end time, even with the hub out of reach.
 |---|---|
 | `text` | Required. Plain text, at most 140 characters once trimmed; every run of spaces and line breaks becomes one space |
 | `title` | Optional, at most 32 characters, drawn in capitals |
-| `walls` | Optional: walls by name, slug or id (`["kitchen", "Office", 3]`). Left out or empty: every wall, and a wall claimed while the message is up |
+| `walls` | Optional: walls by name, slug or id (`["kitchen", "Office", 3]`). A name two walls share is both. Left out or empty: every wall, and a wall claimed while the message is up |
 | `seconds` | How long: 5 to 43200 (12 hours). 60 when left out |
 | Characters | Only what the wall's fonts draw: letters with their accents, digits and punctuation. Emoji and other scripts are refused, named in the error |
 | Up at once | 20. The 21st ends the oldest, and the answer lists it in `ended` |

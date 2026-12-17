@@ -289,13 +289,46 @@ pub fn payload(cals: &Calendars, reads: &[FeedRead], now: DateTime<Utc>) -> Cale
 /// Read one ICS feed: fetch (at most `MAX_FEED_BYTES`), judge the status, parse on a blocking
 /// thread.
 async fn read_feed(http: &dyn Http, url: &str, home: Tz) -> Result<Calendar, String> {
-    let res = http.get_limited(url, MAX_FEED_BYTES).await?;
-    if !(200..300).contains(&res.status) {
-        return Err(format!("calendar feed responded {}", res.status));
+    let res = http.get_limited(url, MAX_FEED_BYTES).await.map_err(|e| {
+        // reqwest's whole word for a name that does not resolve, a refused connection, no TLS.
+        if e.contains("error sending request") {
+            "the hub cannot reach that address".to_owned()
+        } else {
+            e
+        }
+    })?;
+    match res.status {
+        200..300 => {}
+        n @ (401 | 403) => return Err(format!("{LINK_REFUSED} ({n})")),
+        n @ (404 | 410) => return Err(format!("{NO_CALENDAR_THERE} ({n})")),
+        n => return Err(format!("calendar feed responded {n}")),
     }
-    tokio::task::spawn_blocking(move || ics::read(&res.body, home).map_err(|e| e.to_string()))
-        .await
-        .unwrap_or_else(|_| Err("calendar read stopped".into()))
+    tokio::task::spawn_blocking(move || {
+        ics::read(&res.body, home).map_err(|_| {
+            let page = res.body.trim_start_matches('\u{feff}').trim_start();
+            if page.starts_with('<') {
+                WEB_PAGE
+            } else {
+                GIVES_NONE
+            }
+            .to_owned()
+        })
+    })
+    .await
+    .unwrap_or_else(|_| Err("calendar read stopped".into()))
+}
+
+/// Why a link gives no calendar, when it is the link that is wrong: [`wrong_link`].
+const LINK_REFUSED: &str = "that link was refused";
+const NO_CALENDAR_THERE: &str = "there is no calendar at that link";
+const WEB_PAGE: &str = "that link gives a web page, not a calendar";
+const GIVES_NONE: &str = "that link gives no calendar";
+
+/// Whether a read failed for the link itself, so that another link is what helps.
+pub fn wrong_link(error: &str) -> bool {
+    [LINK_REFUSED, NO_CALENDAR_THERE, WEB_PAGE, GIVES_NONE]
+        .iter()
+        .any(|w| error.starts_with(w))
 }
 
 /// The span a CalDAV calendar is asked for: from the start of yesterday in `home` to the start
@@ -1170,6 +1203,44 @@ mod tests {
         Arc::new(move || t)
     }
 
+    /// Said in the panel under the calendar, so in words its owner can act on.
+    #[tokio::test]
+    async fn a_failed_read_says_what_to_do_about_it() {
+        let said = |status: u16, body: &'static str| async move {
+            let http = FakeHttp::new(move |_| {
+                Ok(HttpResponse {
+                    status,
+                    body: body.into(),
+                })
+            });
+            let url = "https://calendar.example.com/a.ics";
+            read_feed(&http, url, CAIRO).await.map(|_| ()).unwrap_err()
+        };
+        let page = "<!DOCTYPE html><html><body>Sign in</body></html>";
+        assert_eq!(
+            said(200, page).await,
+            "that link gives a web page, not a calendar"
+        );
+        assert_eq!(said(200, "nope").await, "that link gives no calendar");
+        assert_eq!(
+            said(404, "").await,
+            "there is no calendar at that link (404)"
+        );
+        assert_eq!(
+            said(410, "").await,
+            "there is no calendar at that link (410)"
+        );
+        assert_eq!(said(401, page).await, "that link was refused (401)");
+        assert_eq!(said(503, page).await, "calendar feed responded 503");
+        // Nothing answers: a closed port on this machine.
+        let http = crate::http::ReqwestHttp::new();
+        let e = read_feed(&http, "http://127.0.0.1:1/a.ics", CAIRO).await;
+        assert_eq!(
+            e.map(|_| ()).unwrap_err(),
+            "the hub cannot reach that address"
+        );
+    }
+
     #[test]
     fn filters_to_the_horizon_and_orders_all_day_first() {
         // Monday 2026-01-05 in Cairo; a 3-day horizon reaches Thursday the 8th.
@@ -1781,8 +1852,7 @@ mod tests {
             assert!(e.chars().count() <= MAX_ERROR_CHARS, "{}: {e}", f.name);
         }
         let family = p.feeds[0].error.as_deref().unwrap();
-        assert!(family.contains("not an iCalendar"), "{family}");
-        assert_eq!(family.matches("Sign in").count(), 2, "{family}");
+        assert_eq!(family, "that link gives a web page, not a calendar");
         assert!(p.feeds[2].error.as_deref().unwrap().ends_with("..."));
         assert!(p.feeds[1].error.is_none());
         // When every feed fails, the round's error is the feeds' short ones together.

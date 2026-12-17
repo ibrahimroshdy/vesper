@@ -121,11 +121,14 @@ pub fn parse_link(s: &str) -> ApiResult<(String, String)> {
 
 /// A read error in plain words for the panel. The words never hold the link.
 fn link_error(e: &str) -> String {
-    if e.contains("not an iCalendar") {
-        "That link does not give a calendar. Copy the calendar's ICS or webcal link".to_owned()
-    } else {
-        format!("Can't read that link: {e}")
+    if !crate::widgets::calendar::wrong_link(e) {
+        return format!("Can't read that link: {e}");
     }
+    let mut said = e.to_owned();
+    if let Some(first) = said.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    format!("{said}. Copy the calendar's own ICS or webcal link")
 }
 
 /// The id the panel uses for a calendar found on an account: not its address, which stays on

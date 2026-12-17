@@ -118,6 +118,28 @@ pub fn board_words(symbol: &str) -> (&'static str, &'static str) {
         .unwrap_or(("", ""))
 }
 
+/// What a tile is called: today's boards' word; a currency pair as "EUR/USD"; else the symbol
+/// picker's name. Empty for any other symbol (the wall shows the symbol).
+pub fn label_of(symbol: &str) -> String {
+    let (label, _) = board_words(symbol);
+    if !label.is_empty() {
+        return label.to_owned();
+    }
+    if let Some(pair) = symbol.strip_suffix("=X") {
+        // Yahoo leaves the dollar out when it comes first: "JPY=X" is yen for one dollar.
+        return match (pair.is_ascii(), pair.len()) {
+            (true, 3) => format!("USD/{pair}"),
+            (true, 6) => format!("{}/{}", &pair[..3], &pair[3..]),
+            _ => String::new(),
+        };
+    }
+    crate::search::catalogue()
+        .iter()
+        .find(|e| e.symbol == symbol)
+        .map(|e| e.name.clone())
+        .unwrap_or_default()
+}
+
 /// Whether a symbol is on today's boards (the default set reads those every minute anyway).
 pub fn on_board(symbol: &str) -> bool {
     BOARD.iter().any(|(s, _, _)| *s == symbol)
@@ -125,12 +147,13 @@ pub fn on_board(symbol: &str) -> bool {
 
 /// One symbol's quote, read now.
 pub async fn read_quote(http: &dyn Http, symbol: &str, now_s: f64) -> Result<Quote, String> {
-    let (label, market) = board_words(symbol);
+    let (_, market) = board_words(symbol);
+    let label = label_of(symbol);
     let res = http.get(&chart_url(symbol)).await?;
     if !(200..300).contains(&res.status) {
         return Err(format!("Yahoo responded {} for {symbol}", res.status));
     }
-    parse_quote(&res.body, symbol, label, market, now_s)
+    parse_quote(&res.body, symbol, &label, market, now_s)
 }
 
 /// The symbols to fetch: today's boards by default. A shared list, so a caller can change it
@@ -168,7 +191,7 @@ pub fn widget(http: Arc<dyn Http>, now: Clock) -> WidgetDef {
 }
 
 /// The markets widget over a ticker list that can change between reads. A symbol on today's
-/// boards keeps its label and market; any other comes with neither (the wall names it).
+/// boards keeps its label and market; any other has the picker's name, when it is in there.
 pub fn widget_with(http: Arc<dyn Http>, now: Clock, tickers: Tickers) -> WidgetDef {
     // A minute: a dozen small requests, and the figures are no fresher than Yahoo's own delay anyway.
     WidgetDef::new(
@@ -279,11 +302,29 @@ mod tests {
         let aapl = quotes.iter().find(|q| q["symbol"] == "AAPL").unwrap();
         assert_eq!(
             (aapl["label"].as_str(), aapl["market"].as_str()),
-            (Some(""), Some(""))
+            (Some("Apple"), Some(""))
         );
         let gspc = quotes.iter().find(|q| q["symbol"] == "^GSPC").unwrap();
         assert_eq!(gspc["label"], "S&P 500", "known symbols keep their words");
         assert_eq!(http.urls.lock().unwrap().len(), 2);
+    }
+
+    /// A tile says what the picker called the symbol, never Yahoo's code for a pair.
+    #[test]
+    fn a_symbol_off_the_boards_is_named_in_words() {
+        for (symbol, want) in [
+            ("EURUSD=X", "EUR/USD"),
+            ("JPY=X", "USD/JPY"),
+            ("EGP=X", "USD/EGP"),
+            ("TSLA", "Tesla"),
+            ("BTC-USD", "Bitcoin"),
+            ("^GSPC", "S&P 500"),
+            // Not in the catalogue, nor a pair: the wall shows the symbol itself.
+            ("VOD.L", ""),
+            ("X=X", ""),
+        ] {
+            assert_eq!(label_of(symbol), want, "{symbol}");
+        }
     }
 
     #[tokio::test]

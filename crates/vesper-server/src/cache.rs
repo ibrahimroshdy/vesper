@@ -12,6 +12,7 @@
 
 use crate::log::{info, warn_};
 use chrono::{DateTime, SecondsFormat, Utc};
+use chrono_tz::Tz;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::future::Future;
@@ -42,6 +43,8 @@ pub struct WidgetDef {
     pub source: String,
     /// Re-read interval. Zero = read once and never again.
     pub refresh: Duration,
+    /// Where its reading is for one day only: it is read again as soon as a new day starts there.
+    pub day: Option<Tz>,
     pub fetch: FetchFn,
 }
 
@@ -55,8 +58,15 @@ impl WidgetDef {
             id: id.into(),
             source: source.into(),
             refresh,
+            day: None,
             fetch: Arc::new(move || Box::pin(f())),
         }
+    }
+
+    /// Its reading is for one day in `tz`.
+    pub fn daily(mut self, tz: Tz) -> Self {
+        self.day = Some(tz);
+        self
     }
 }
 
@@ -88,6 +98,27 @@ pub(crate) fn retry_in(refresh: Duration, failures: u32) -> Option<Duration> {
     let wait = RETRY.saturating_mul(2u32.saturating_pow(doublings));
     (wait < refresh).then_some(wait)
 }
+
+/// How long until something read every `refresh` is read again, after `failures` failed reads in
+/// a row: sooner after a failure, and at the latest a moment into the next day in `day`, for
+/// what is true for one day there.
+pub(crate) fn next_in(
+    refresh: Duration,
+    day: Option<Tz>,
+    failures: u32,
+    now: DateTime<Utc>,
+) -> Duration {
+    let wait = retry_in(refresh, failures).unwrap_or(refresh);
+    let tomorrow = day.and_then(|tz| {
+        let next = now.with_timezone(&tz).date_naive().succ_opt()?;
+        let starts = crate::ics::resolve(next.and_time(chrono::NaiveTime::MIN), tz);
+        (starts - now).to_std().ok()
+    });
+    tomorrow.map_or(wait, |t| wait.min(t + NEW_DAY))
+}
+
+/// How far into a new day its reading is asked for: past the moment it starts by every clock.
+const NEW_DAY: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 struct Entry {
@@ -252,16 +283,9 @@ impl Registry {
                 if def.refresh.is_zero() {
                     return;
                 }
-                let mut iv = tokio::time::interval_at(
-                    tokio::time::Instant::now() + def.refresh,
-                    def.refresh,
-                );
-                iv.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                 loop {
-                    if let Some(wait) = retry_in(def.refresh, failures) {
-                        iv.reset_after(wait);
-                    }
-                    iv.tick().await;
+                    let wait = next_in(def.refresh, def.day, failures, (reg.now)());
+                    tokio::time::sleep(wait).await;
                     let ok = reg.read(&def).await.ok;
                     failures = if ok { 0 } else { failures.saturating_add(1) };
                 }
@@ -300,6 +324,26 @@ mod tests {
             }
         });
         (def, calls)
+    }
+
+    /// What is true for one day (prayer times) is read again as soon as the next one starts.
+    #[test]
+    fn a_days_reading_is_read_again_when_its_day_ends() {
+        let hour = Duration::from_secs(3600);
+        let cairo = Some(chrono_tz::Tz::Africa__Cairo);
+        let at = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+        let secs = |day, failures, now: &str| next_in(hour, day, failures, at(now)).as_secs();
+        assert_eq!(secs(None, 0, "2026-12-17T21:50:00Z"), 3600);
+        assert_eq!(secs(cairo, 0, "2026-12-17T12:00:00Z"), 3600);
+        // 23:50 in Cairo: ten minutes, and a moment more.
+        assert_eq!(secs(cairo, 0, "2026-12-17T21:50:00Z"), 600 + 5);
+        assert_eq!(
+            secs(cairo, 1, "2026-12-17T21:50:00Z"),
+            30,
+            "a failure is sooner still"
+        );
+        // The day Cairo's clocks go forward at midnight: the day starts at 01:00.
+        assert_eq!(secs(cairo, 0, "2026-04-23T21:30:00Z"), 1800 + 5);
     }
 
     #[tokio::test]

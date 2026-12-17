@@ -14,15 +14,15 @@ date or a licence is off its allowlist. Identical texts are written once, in sec
 component names its texts as [T1], [T2] and so on.
 
 Contents
-  1. Rust crates compiled into the binary (171)
+  1. Rust crates compiled into the binary (172)
   2. The Rust standard library and musl
   3. The panel: npm packages in its bundle (16), and build tools whose code is in it (3)
   4. The documentation: npm packages in its pages (12)
   5. Fonts and data
-  6. Licence texts (176)
+  6. Licence texts (177)
 
 Licences, by how many components carry each:
-    76  MIT OR Apache-2.0
+    77  MIT OR Apache-2.0
     63  MIT
     16  Unicode-3.0
     12  Apache-2.0 OR MIT
@@ -50,7 +50,7 @@ Licences, by how many components carry each:
      1  OFL-1.1
 
 ====================================================================================================
-1. Rust crates compiled into the binary (171)
+1. Rust crates compiled into the binary (172)
 ====================================================================================================
 The crates the vesper package links for x86_64-unknown-linux-musl and aarch64-unknown-linux-musl,
 as resolved by Cargo.lock, each shipped as published to crates.io.
@@ -709,25 +709,30 @@ sha2 0.10.9
   Source: https://github.com/RustCrypto/hashes
   Texts: LICENSE-APACHE [T6], LICENSE-MIT [T119]
 
+signal-hook-registry 1.4.9
+  Licence: MIT OR Apache-2.0
+  Source: https://github.com/vorner/signal-hook
+  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T120]
+
 simd-adler32 0.3.10
   Licence: MIT
   Source: https://github.com/mcountryman/simd-adler32
-  Texts: LICENSE.md [T120]
+  Texts: LICENSE.md [T121]
 
 siphasher 1.0.4
   Licence: MIT OR Apache-2.0
   Source: https://github.com/jedisct1/rust-siphash
-  Texts: COPYING [T121], LICENSE-APACHE [T6], LICENSE-MIT [T5]
+  Texts: COPYING [T122], LICENSE-APACHE [T6], LICENSE-MIT [T5]
 
 slab 0.4.12
   Licence: MIT
   Source: https://github.com/tokio-rs/slab
-  Texts: LICENSE [T122]
+  Texts: LICENSE [T123]
 
 smallvec 1.16.3
   Licence: MIT OR Apache-2.0
   Source: https://github.com/servo/rust-smallvec
-  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T123]
+  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T124]
 
 socket2 0.6.5
   Licence: MIT OR Apache-2.0
@@ -737,17 +742,17 @@ socket2 0.6.5
 stable_deref_trait 1.2.1
   Licence: MIT OR Apache-2.0
   Source: https://github.com/storyyeller/stable_deref_trait
-  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T124]
+  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T125]
 
 strict-num 0.1.1
   Licence: MIT
   Source: https://github.com/RazrFalcon/strict-num
-  Texts: LICENSE [T125]
+  Texts: LICENSE [T126]
 
 subtle 2.6.1
   Licence: BSD-3-Clause
   Source: https://github.com/dalek-cryptography/subtle
-  Texts: LICENSE [T126]
+  Texts: LICENSE [T127]
 
 sync_wrapper 1.0.2
   Licence: Apache-2.0
@@ -762,12 +767,12 @@ thiserror 2.0.21
 tiny-skia 0.11.4
   Licence: BSD-3-Clause
   Source: https://github.com/RazrFalcon/tiny-skia
-  Texts: LICENSE [T127]
+  Texts: LICENSE [T128]
 
 tiny-skia-path 0.11.4
   Licence: BSD-3-Clause
   Source: https://github.com/RazrFalcon/tiny-skia/tree/master/path
-  Texts: LICENSE [T127]
+  Texts: LICENSE [T128]
 
 tinystr 0.8.4
   Licence: Unicode-3.0
@@ -782,62 +787,62 @@ tinyvec 1.13.3
 tokio 1.53.3
   Licence: MIT
   Source: https://github.com/tokio-rs/tokio
-  Texts: LICENSE [T128]
+  Texts: LICENSE [T129]
 
 tokio-rustls 0.26.6
   Licence: MIT OR Apache-2.0
   Source: https://github.com/rustls/tokio-rustls
-  Texts: LICENSE-APACHE [T129], LICENSE-MIT [T130]
+  Texts: LICENSE-APACHE [T130], LICENSE-MIT [T131]
 
 tower 0.5.3
   Licence: MIT
   Source: https://github.com/tower-rs/tower
-  Texts: LICENSE [T131]
+  Texts: LICENSE [T132]
 
 tower-http 0.6.11
   Licence: MIT
   Source: https://github.com/tower-rs/tower-http
-  Texts: LICENSE [T132]
+  Texts: LICENSE [T133]
 
 tower-layer 0.3.3
   Licence: MIT
   Source: https://github.com/tower-rs/tower
-  Texts: LICENSE [T131]
+  Texts: LICENSE [T132]
 
 tower-service 0.3.3
   Licence: MIT
   Source: https://github.com/tower-rs/tower
-  Texts: LICENSE [T131]
+  Texts: LICENSE [T132]
 
 tracing 0.1.44
   Licence: MIT
   Source: https://github.com/tokio-rs/tracing
-  Texts: LICENSE [T133]
+  Texts: LICENSE [T134]
 
 tracing-core 0.1.36
   Licence: MIT
   Source: https://github.com/tokio-rs/tracing
-  Texts: LICENSE [T133], src/spin/LICENSE [T134]
+  Texts: LICENSE [T134], src/spin/LICENSE [T135]
 
 try-lock 0.2.5
   Licence: MIT
   Source: https://github.com/seanmonstar/try-lock
-  Texts: LICENSE [T135]
+  Texts: LICENSE [T136]
 
 ttf-parser 0.21.1
   Licence: MIT OR Apache-2.0
   Source: https://github.com/RazrFalcon/ttf-parser
-  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T136]
+  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T137]
 
 typenum 1.20.1
   Licence: MIT OR Apache-2.0
   Source: https://github.com/paholg/typenum
-  Texts: LICENSE [T137], LICENSE-APACHE [T138], LICENSE-MIT [T139]
+  Texts: LICENSE [T138], LICENSE-APACHE [T139], LICENSE-MIT [T140]
 
 universal-hash 0.5.1
   Licence: MIT OR Apache-2.0
   Source: https://github.com/RustCrypto/traits
-  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T140]
+  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T141]
 
 unsafe-libyaml 0.2.11
   Licence: MIT
@@ -847,7 +852,7 @@ unsafe-libyaml 0.2.11
 untrusted 0.9.0
   Licence: ISC
   Source: https://github.com/briansmith/untrusted
-  Texts: LICENSE.txt [T141]
+  Texts: LICENSE.txt [T142]
 
 url 2.5.9
   Licence: MIT OR Apache-2.0
@@ -857,18 +862,18 @@ url 2.5.9
 utf8_iter 1.0.4
   Licence: Apache-2.0 OR MIT
   Source: https://github.com/hsivonen/utf8_iter
-  Texts: COPYRIGHT [T142], LICENSE-APACHE [T6], LICENSE-MIT [T143]
+  Texts: COPYRIGHT [T143], LICENSE-APACHE [T6], LICENSE-MIT [T144]
 
 want 0.3.2
   Licence: MIT
   Source: https://github.com/seanmonstar/want
-  Texts: LICENSE [T144]
+  Texts: LICENSE [T145]
 
 webpki-roots 1.0.10
   Licence: CDLA-Permissive-2.0
   Source: https://github.com/rustls/webpki-roots
   CDLA-Permissive-2.0 asks that the agreement's text travel with the data: it is below.
-  Texts: LICENSE [T145]
+  Texts: LICENSE [T146]
 
 writeable 0.6.4
   Licence: Unicode-3.0
@@ -883,7 +888,7 @@ yoke 0.8.3
 zerocopy 0.8.63
   Licence: BSD-2-Clause OR Apache-2.0 OR MIT
   Source: https://github.com/google/zerocopy
-  Texts: LICENSE-APACHE [T146], LICENSE-BSD [T147], LICENSE-MIT [T148]
+  Texts: LICENSE-APACHE [T147], LICENSE-BSD [T148], LICENSE-MIT [T149]
 
 zerofrom 0.1.8
   Licence: Unicode-3.0
@@ -893,7 +898,7 @@ zerofrom 0.1.8
 zeroize 1.8.2
   Licence: Apache-2.0 OR MIT
   Source: https://github.com/RustCrypto/utils
-  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T149]
+  Texts: LICENSE-APACHE [T6], LICENSE-MIT [T150]
 
 zerotrie 0.2.5
   Licence: Unicode-3.0
@@ -908,7 +913,7 @@ zerovec 0.11.8
 zlib-rs 0.6.8
   Licence: Zlib
   Source: https://github.com/trifectatechfoundation/zlib-rs
-  Texts: LICENSE [T150]
+  Texts: LICENSE [T151]
 
 zmij 1.0.23
   Licence: MIT
@@ -922,7 +927,7 @@ The Rust standard library 1.84.1
   Licence: MIT OR Apache-2.0; LLVM's parts: Apache-2.0 WITH LLVM-exception
   std, core and alloc, and the runtime libraries rustc links into a musl binary: compiler-builtins,
   with parts of LLVM's compiler-rt, and LLVM's libunwind. rustc's COPYRIGHT file covers LLVM.
-  Texts: COPYRIGHT [T151], LICENSE-APACHE [T8], LICENSE-MIT [T5]
+  Texts: COPYRIGHT [T152], LICENSE-APACHE [T8], LICENSE-MIT [T5]
 
 musl libc
   Licence: MIT
@@ -937,83 +942,83 @@ The production dependencies in web/package-lock.json, bundled into the panel's s
 @dnd-kit/accessibility 3.1.1
   Licence: MIT
   Source: https://github.com/clauderic/dnd-kit
-  Texts: LICENSE [T152]
+  Texts: LICENSE [T153]
 
 @dnd-kit/core 6.3.1
   Licence: MIT
   Source: https://github.com/clauderic/dnd-kit
-  Texts: LICENSE [T152]
+  Texts: LICENSE [T153]
 
 @dnd-kit/utilities 3.2.2
   Licence: MIT
   Source: https://github.com/clauderic/dnd-kit
-  Texts: LICENSE [T152]
+  Texts: LICENSE [T153]
 
 @tanstack/query-core 5.102.8
   Licence: MIT
   Source: https://github.com/TanStack/query
-  Texts: LICENSE [T153]
+  Texts: LICENSE [T154]
 
 @tanstack/react-query 5.102.8
   Licence: MIT
   Source: https://github.com/TanStack/query
-  Texts: LICENSE [T153]
+  Texts: LICENSE [T154]
 
 clsx 2.1.1
   Licence: MIT
   Source: lukeed/clsx
-  Texts: license [T154]
+  Texts: license [T155]
 
 cookie 1.1.1
   Licence: MIT
   Source: jshttp/cookie
-  Texts: LICENSE [T156]
+  Texts: LICENSE [T157]
 
 js-tokens 4.0.0
   Licence: MIT
   Source: lydell/js-tokens
-  Texts: LICENSE [T157]
+  Texts: LICENSE [T158]
 
 loose-envify 1.4.0
   Licence: MIT
   Source: git://github.com/zertosh/loose-envify
-  Texts: LICENSE [T158]
+  Texts: LICENSE [T159]
 
 react 18.3.1
   Licence: MIT
   Source: https://github.com/facebook/react
-  Texts: LICENSE [T159]
+  Texts: LICENSE [T160]
 
 react-dom 18.3.1
   Licence: MIT
   Source: https://github.com/facebook/react
-  Texts: LICENSE [T159]
+  Texts: LICENSE [T160]
 
 react-router 7.18.7
   Licence: MIT
   Source: https://github.com/remix-run/react-router
-  Texts: LICENSE.md [T160]
+  Texts: LICENSE.md [T161]
 
 react-router-dom 7.18.7
   Licence: MIT
   Source: https://github.com/remix-run/react-router
-  Texts: LICENSE.md [T160]
+  Texts: LICENSE.md [T161]
 
 scheduler 0.23.2
   Licence: MIT
   Source: https://github.com/facebook/react
-  Texts: LICENSE [T159]
+  Texts: LICENSE [T160]
 
 set-cookie-parser 2.7.3
   Licence: MIT
   Source: nfriedly/set-cookie-parser
-  Texts: LICENSE [T161]
+  Texts: LICENSE [T162]
 
 tslib 2.9.1
   Licence: 0BSD
   Source: https://github.com/Microsoft/tslib
   A dependency of the @dnd-kit packages.
-  Texts: LICENSE.txt [T162]
+  Texts: LICENSE.txt [T163]
 
 ----------------------------------------------------------------------------------------------------
 Build tools whose code or styles are in the panel's bundle:
@@ -1022,19 +1027,19 @@ vite 8.3.8
   Licence: MIT
   Source: https://github.com/vitejs/vite
   A devDependency; its module preload helper is in the bundle.
-  Texts: LICENSE.md, its 'Vite core license' part [T163]
+  Texts: LICENSE.md, its 'Vite core license' part [T164]
 
 rolldown 1.2.19
   Licence: MIT
   Source: https://github.com/rolldown/rolldown
   Vite's bundler, a devDependency; its runtime helpers are in the bundle.
-  Texts: LICENSE [T164], THIRD-PARTY-LICENSE [T165]
+  Texts: LICENSE [T165], THIRD-PARTY-LICENSE [T166]
 
 tailwindcss 3.4.19
   Licence: MIT
   Source: https://github.com/tailwindlabs/tailwindcss.git#v3
   A devDependency; its preflight (base styles) and utilities are in the panel's CSS.
-  Texts: LICENSE [T166], src/css/LICENSE, for the preflight [T167]
+  Texts: LICENSE [T167], src/css/LICENSE, for the preflight [T168]
 
 ====================================================================================================
 4. The documentation (12)
@@ -1044,48 +1049,48 @@ The packages whose code or styles are in the documentation's built pages:
 astro 7.3.5
   Licence: MIT
   Source: https://github.com/withastro/astro
-  Texts: LICENSE [T168]
+  Texts: LICENSE [T169]
 
 @astrojs/starlight 0.42.5
   Licence: MIT
   Source: https://github.com/withastro/starlight
-  Texts: LICENSE [T169]
+  Texts: LICENSE [T170]
 
 astro-expressive-code 0.44.3
   Licence: MIT
   Source: https://github.com/expressive-code/expressive-code
-  Texts: LICENSE [T170]
+  Texts: LICENSE [T171]
 
 expressive-code 0.44.3
   Licence: MIT
   Source: https://github.com/expressive-code/expressive-code
-  Texts: LICENSE [T170]
+  Texts: LICENSE [T171]
 
 @expressive-code/core 0.44.3
   Licence: MIT
   Source: https://github.com/expressive-code/expressive-code
-  Texts: LICENSE [T170]
+  Texts: LICENSE [T171]
 
 @expressive-code/plugin-frames 0.44.3
   Licence: MIT
   Source: https://github.com/expressive-code/expressive-code
-  Texts: LICENSE [T170]
+  Texts: LICENSE [T171]
 
 @expressive-code/plugin-shiki 0.44.3
   Licence: MIT
   Source: https://github.com/expressive-code/expressive-code
-  Texts: LICENSE [T170]
+  Texts: LICENSE [T171]
 
 @expressive-code/plugin-text-markers 0.44.3
   Licence: MIT
   Source: https://github.com/expressive-code/expressive-code
-  Texts: LICENSE [T170]
+  Texts: LICENSE [T171]
 
 pagefind 1.6.0
   Licence: MIT
   Source: https://github.com/Pagefind/pagefind
   Writes the search index and its scripts, styles and WebAssembly into /docs/pagefind/.
-  Texts: LICENSE/LICENSE [T172], LICENSE/LICENSE-vscode-ripgrep [T173]
+  Texts: LICENSE/LICENSE [T173], LICENSE/LICENSE-vscode-ripgrep [T174]
 
 @pagefind/default-ui 1.6.0
   Licence: MIT
@@ -1093,19 +1098,19 @@ pagefind 1.6.0
   The search box's interface, a compiled Svelte component (its CSS carries svelte- class names).
   The package ships no licence file. Its package.json names MIT and the same repository as
   the pagefind package, whose licence files follow.
-  Texts: pagefind 1.6.0's LICENSE/LICENSE [T172], pagefind 1.6.0's LICENSE/LICENSE-vscode-ripgrep [T173]
+  Texts: pagefind 1.6.0's LICENSE/LICENSE [T173], pagefind 1.6.0's LICENSE/LICENSE-vscode-ripgrep [T174]
 
 vite 8.3.8
   Licence: MIT
   Source: https://github.com/vitejs/vite
   Astro's bundler; its module preload helper is in the documentation's scripts.
-  Texts: LICENSE.md, its 'Vite core license' part [T163]
+  Texts: LICENSE.md, its 'Vite core license' part [T164]
 
 rolldown 1.2.19
   Licence: MIT
   Source: https://github.com/rolldown/rolldown
   Vite's bundler; its runtime helpers are in the documentation's scripts.
-  Texts: LICENSE [T164], THIRD-PARTY-LICENSE [T165]
+  Texts: LICENSE [T165], THIRD-PARTY-LICENSE [T166]
 
 ====================================================================================================
 5. Fonts and data
@@ -1116,7 +1121,7 @@ Inter 4.001, by The Inter Project Authors
   Three static weights in the binary (crates/vesper-core/assets/Inter-*.ttf, instanced from the
   variable font by tools/make_fonts.py), and the Latin subset (Inter-latin.woff2) in the panel
   and the documentation. The font's copyright notice and licence are assets/fonts-src/Inter-OFL.txt.
-  Texts: Inter-OFL.txt [T174]
+  Texts: Inter-OFL.txt [T175]
 
 Natural Earth, 1:110m land
   Licence: public domain (Natural Earth's own terms)
@@ -1135,15 +1140,15 @@ Unicode CLDR release-49, windowsZones.xml
   Licence: Unicode-3.0
   The Windows time zone names Outlook and Exchange calendar feeds use, each with its IANA zone
   (crates/vesper-server/assets/windows-zones.tsv), baked by tools/make_windows_zones.py.
-  Texts: crates/vesper-server/assets/cldr-LICENSE [T175]
+  Texts: crates/vesper-server/assets/cldr-LICENSE [T176]
 
 SQLite 3.50.2
   Licence: public domain
   The hub's database engine, compiled into the binary from the amalgamation libsqlite3-sys bundles.
-  Texts: the notice at the top of sqlite3.h [T176]
+  Texts: the notice at the top of sqlite3.h [T177]
 
 ====================================================================================================
-6. Licence texts (176)
+6. Licence texts (177)
 ====================================================================================================
 
 ----------------------------------------------------------------------------------------------------
@@ -1163,7 +1168,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[T2]  for adler2 2.0.1, aead 0.5.2, allocator-api2 0.2.21, anyhow 1.0.104, argon2 0.5.3, arrayvec 0.7.8 and 106 more
+[T2]  for adler2 2.0.1, aead 0.5.2, allocator-api2 0.2.21, anyhow 1.0.104, argon2 0.5.3, arrayvec 0.7.8 and 107 more
 
 TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
@@ -1373,7 +1378,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[T4]  for adler2 2.0.1, aead 0.5.2, allocator-api2 0.2.21, anyhow 1.0.104, argon2 0.5.3, arrayvec 0.7.8 and 163 more
+[T4]  for adler2 2.0.1, aead 0.5.2, allocator-api2 0.2.21, anyhow 1.0.104, argon2 0.5.3, arrayvec 0.7.8 and 164 more
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -1405,7 +1410,7 @@ DEALINGS IN THE SOFTWARE.
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T6]  for aead 0.5.2, argon2 0.5.3, arrayvec 0.7.8, atomic-waker 1.1.2, base64 0.22.1, base64ct 1.7.3 and 60 more
+[T6]  for aead 0.5.2, argon2 0.5.3, arrayvec 0.7.8, atomic-waker 1.1.2, base64 0.22.1, base64ct 1.7.3 and 61 more
 
                               Apache License
                         Version 2.0, January 2004
@@ -3142,7 +3147,14 @@ Copyright (c) 2016 Artyom Pavlov
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T120]  for simd-adler32 0.3.10
+[T120]  for signal-hook-registry 1.4.9
+
+Copyright (c) 2017 tokio-jsonrpc developers
+
+[the MIT licence's permission notice and disclaimer: [T4]]
+
+----------------------------------------------------------------------------------------------------
+[T121]  for simd-adler32 0.3.10
 
 MIT License
 
@@ -3151,7 +3163,7 @@ Copyright (c) [2021] [Marvin Countryman]
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T121]  for siphasher 1.0.4
+[T122]  for siphasher 1.0.4
 
 Copyright 2012-2016 The Rust Project Developers.
 Copyright 2016-2026 Frank Denis.
@@ -3162,35 +3174,35 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 
 ----------------------------------------------------------------------------------------------------
-[T122]  for slab 0.4.12
+[T123]  for slab 0.4.12
 
 Copyright (c) 2019 Carl Lerche
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T123]  for smallvec 1.16.3
+[T124]  for smallvec 1.16.3
 
 Copyright (c) 2018 The Servo Project Developers
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T124]  for stable_deref_trait 1.2.1
+[T125]  for stable_deref_trait 1.2.1
 
 Copyright (c) 2017 Robert Grosse
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T125]  for strict-num 0.1.1
+[T126]  for strict-num 0.1.1
 
 Copyright (c) 2022 Yevhenii Reizner
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T126]  for subtle 2.6.1
+[T127]  for subtle 2.6.1
 
 Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
 Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
@@ -3223,7 +3235,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[T127]  for tiny-skia 0.11.4, tiny-skia-path 0.11.4
+[T128]  for tiny-skia 0.11.4, tiny-skia-path 0.11.4
 
 Copyright (c) 2011 Google Inc. All rights reserved.
 Copyright (c) 2020 Yevhenii Reizner All rights reserved.
@@ -3257,7 +3269,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[T128]  for tokio 1.53.3
+[T129]  for tokio 1.53.3
 
 MIT License
 
@@ -3266,7 +3278,7 @@ Copyright (c) Tokio Contributors
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T129]  for tokio-rustls 0.26.6
+[T130]  for tokio-rustls 0.26.6
 
                               Apache License
                         Version 2.0, January 2004
@@ -3300,35 +3312,35 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[T130]  for tokio-rustls 0.26.6
+[T131]  for tokio-rustls 0.26.6
 
 Copyright (c) 2017 quininer kel
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T131]  for tower 0.5.3, tower-layer 0.3.3, tower-service 0.3.3
+[T132]  for tower 0.5.3, tower-layer 0.3.3, tower-service 0.3.3
 
 Copyright (c) 2019 Tower Contributors
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T132]  for tower-http 0.6.11
+[T133]  for tower-http 0.6.11
 
 Copyright (c) 2019-2021 Tower Contributors
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T133]  for tracing 0.1.44, tracing-core 0.1.36
+[T134]  for tracing 0.1.44, tracing-core 0.1.36
 
 Copyright (c) 2019 Tokio Contributors
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T134]  for tracing-core 0.1.36
+[T135]  for tracing-core 0.1.36
 
 The MIT License (MIT)
 
@@ -3337,7 +3349,7 @@ Copyright (c) 2014 Mathijs van de Nes
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T135]  for try-lock 0.2.5
+[T136]  for try-lock 0.2.5
 
 Copyright (c) 2018-2023 Sean McArthur
 Copyright (c) 2016 Alex Crichton
@@ -3345,19 +3357,19 @@ Copyright (c) 2016 Alex Crichton
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T136]  for ttf-parser 0.21.1
+[T137]  for ttf-parser 0.21.1
 
 Copyright (c) 2018 Yevhenii Reizner
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T137]  for typenum 1.20.1
+[T138]  for typenum 1.20.1
 
 MIT OR Apache-2.0
 
 ----------------------------------------------------------------------------------------------------
-[T138]  for typenum 1.20.1
+[T139]  for typenum 1.20.1
 
                               Apache License
                         Version 2.0, January 2004
@@ -3391,7 +3403,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[T139]  for typenum 1.20.1
+[T140]  for typenum 1.20.1
 
 The MIT License (MIT)
 
@@ -3400,14 +3412,14 @@ Copyright (c) 2014 Paho Lurie-Gregg
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T140]  for universal-hash 0.5.1
+[T141]  for universal-hash 0.5.1
 
 Copyright (c) 2019-2020 RustCrypto Developers
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T141]  for untrusted 0.9.0
+[T142]  for untrusted 0.9.0
 
 // Copyright 2015-2016 Brian Smith.
 //
@@ -3424,7 +3436,7 @@ Copyright (c) 2019-2020 RustCrypto Developers
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[T142]  for utf8_iter 1.0.4
+[T143]  for utf8_iter 1.0.4
 
 Copyright Mozilla Foundation
 
@@ -3470,21 +3482,21 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ----------------------------------------------------------------------------------------------------
-[T143]  for utf8_iter 1.0.4
+[T144]  for utf8_iter 1.0.4
 
 Copyright Mozilla Foundation
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T144]  for want 0.3.2
+[T145]  for want 0.3.2
 
 Copyright (c) 2018-2019 Sean McArthur
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T145]  for webpki-roots 1.0.10
+[T146]  for webpki-roots 1.0.10
 
 # Community Data License Agreement - Permissive - Version 2.0
 
@@ -3549,7 +3561,7 @@ of Data, including for example machine learning models and models'
 insights.
 
 ----------------------------------------------------------------------------------------------------
-[T146]  for zerocopy 0.8.63
+[T147]  for zerocopy 0.8.63
 
                                  Apache License
                            Version 2.0, January 2004
@@ -3583,7 +3595,7 @@ insights.
    limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[T147]  for zerocopy 0.8.63
+[T148]  for zerocopy 0.8.63
 
 Copyright 2019 The Fuchsia Authors.
 
@@ -3611,14 +3623,14 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[T148]  for zerocopy 0.8.63
+[T149]  for zerocopy 0.8.63
 
 Copyright 2023 The Fuchsia Authors
 
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T149]  for zeroize 1.8.2
+[T150]  for zeroize 1.8.2
 
 MIT License
 
@@ -3627,7 +3639,7 @@ Copyright (c) 2018-2021 The RustCrypto Project Developers
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T150]  for zlib-rs 0.6.8
+[T151]  for zlib-rs 0.6.8
 
 (C) 2024 Trifecta Tech Foundation
 
@@ -3650,7 +3662,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ----------------------------------------------------------------------------------------------------
-[T151]  for Rust
+[T152]  for Rust
 
 Short version for non-lawyers:
 
@@ -3874,7 +3886,7 @@ their own copyright notices and license terms:
     written authorization of the copyright holder.
 
 ----------------------------------------------------------------------------------------------------
-[T152]  for @dnd-kit/accessibility 3.1.1 (web), @dnd-kit/core 6.3.1 (web), @dnd-kit/utilities 3.2.2 (web)
+[T153]  for @dnd-kit/accessibility 3.1.1 (web), @dnd-kit/core 6.3.1 (web), @dnd-kit/utilities 3.2.2 (web)
 
 MIT License
 
@@ -3883,7 +3895,7 @@ Copyright (c) 2021, Claudéric Demers
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T153]  for @tanstack/query-core 5.102.8 (web), @tanstack/react-query 5.102.8 (web)
+[T154]  for @tanstack/query-core 5.102.8 (web), @tanstack/react-query 5.102.8 (web)
 
 MIT License
 
@@ -3892,7 +3904,7 @@ Copyright (c) 2021-present Tanner Linsley
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T154]  for clsx 2.1.1 (web)
+[T155]  for clsx 2.1.1 (web)
 
 MIT License
 
@@ -3901,7 +3913,7 @@ Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T155]  for cookie 1.1.1 (web)
+[T156]  for cookie 1.1.1 (web)
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
@@ -3923,17 +3935,17 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[T156]  for cookie 1.1.1 (web)
+[T157]  for cookie 1.1.1 (web)
 
 (The MIT License)
 
 Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com>
 Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>
 
-[the MIT licence's permission notice and disclaimer: [T155]]
+[the MIT licence's permission notice and disclaimer: [T156]]
 
 ----------------------------------------------------------------------------------------------------
-[T157]  for js-tokens 4.0.0 (web)
+[T158]  for js-tokens 4.0.0 (web)
 
 The MIT License (MIT)
 
@@ -3942,7 +3954,7 @@ Copyright (c) 2014, 2015, 2016, 2017, 2018 Simon Lydell
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T158]  for loose-envify 1.4.0 (web)
+[T159]  for loose-envify 1.4.0 (web)
 
 The MIT License (MIT)
 
@@ -3951,7 +3963,7 @@ Copyright (c) 2015 Andres Suarez <zertosh@gmail.com>
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T159]  for react 18.3.1 (web), react-dom 18.3.1 (web), scheduler 0.23.2 (web)
+[T160]  for react 18.3.1 (web), react-dom 18.3.1 (web), scheduler 0.23.2 (web)
 
 MIT License
 
@@ -3960,7 +3972,7 @@ Copyright (c) Facebook, Inc. and its affiliates.
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T160]  for react-router 7.18.7 (web), react-router-dom 7.18.7 (web)
+[T161]  for react-router 7.18.7 (web), react-router-dom 7.18.7 (web)
 
 MIT License
 
@@ -3971,7 +3983,7 @@ Copyright (c) Shopify Inc. 2022-2023
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T161]  for set-cookie-parser 2.7.3 (web)
+[T162]  for set-cookie-parser 2.7.3 (web)
 
 The MIT License (MIT)
 
@@ -3980,7 +3992,7 @@ Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/)
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T162]  for tslib 2.9.1 (web)
+[T163]  for tslib 2.9.1 (web)
 
 Copyright (c) Microsoft Corporation.
 
@@ -3996,7 +4008,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[T163]  for vite 8.3.8 (web), vite 8.3.8 (docs-site)
+[T164]  for vite 8.3.8 (web), vite 8.3.8 (docs-site)
 
 Vite is released under the MIT license:
 
@@ -4007,7 +4019,7 @@ Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T164]  for rolldown 1.2.19 (web), rolldown 1.2.19 (docs-site)
+[T165]  for rolldown 1.2.19 (web), rolldown 1.2.19 (docs-site)
 
 MIT License
 
@@ -4020,7 +4032,7 @@ end of terms and conditions
 The licenses of externally maintained libraries from which parts of the Software is derived are listed [here](https://github.com/rolldown/rolldown/blob/main/THIRD-PARTY-LICENSE).
 
 ----------------------------------------------------------------------------------------------------
-[T165]  for rolldown 1.2.19 (web), rolldown 1.2.19 (docs-site)
+[T166]  for rolldown 1.2.19 (web), rolldown 1.2.19 (docs-site)
 
 The MIT License (MIT)
 
@@ -4037,7 +4049,7 @@ Copyright (c) 2020 Evan Wallace
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T166]  for tailwindcss 3.4.19 (web)
+[T167]  for tailwindcss 3.4.19 (web)
 
 MIT License
 
@@ -4046,7 +4058,7 @@ Copyright (c) Tailwind Labs, Inc.
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T167]  for tailwindcss 3.4.19 (web)
+[T168]  for tailwindcss 3.4.19 (web)
 
 MIT License
 
@@ -4059,7 +4071,7 @@ Copyright (c) Jonathan Reinink
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T168]  for astro 7.3.5 (docs-site)
+[T169]  for astro 7.3.5 (docs-site)
 
 MIT License
 
@@ -4086,7 +4098,7 @@ Copyright (c) 2019-present, Yuxi (Evan) You and Vite contributors
 """
 
 ----------------------------------------------------------------------------------------------------
-[T169]  for @astrojs/starlight 0.42.5 (docs-site)
+[T170]  for @astrojs/starlight 0.42.5 (docs-site)
 
 MIT License
 
@@ -4095,7 +4107,7 @@ Copyright (c) 2023 [Astro contributors](https://github.com/withastro/starlight/g
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T170]  for astro-expressive-code 0.44.3 (docs-site), expressive-code 0.44.3 (docs-site), @expressive-code/core 0.44.3 (docs-site), @expressive-code/plugin-frames 0.44.3 (docs-site), @expressive-code/plugin-shiki 0.44.3 (docs-site), @expressive-code/plugin-text-markers 0.44.3 (docs-site)
+[T171]  for astro-expressive-code 0.44.3 (docs-site), expressive-code 0.44.3 (docs-site), @expressive-code/core 0.44.3 (docs-site), @expressive-code/plugin-frames 0.44.3 (docs-site), @expressive-code/plugin-shiki 0.44.3 (docs-site), @expressive-code/plugin-text-markers 0.44.3 (docs-site)
 
 MIT License
 
@@ -4104,7 +4116,7 @@ Copyright (c) 2023 Tibor Schiemann
 [the MIT licence's permission notice and disclaimer: [T4]]
 
 ----------------------------------------------------------------------------------------------------
-[T171]  for pagefind 1.6.0 (docs-site), @pagefind/default-ui 1.6.0 (docs-site)
+[T172]  for pagefind 1.6.0 (docs-site), @pagefind/default-ui 1.6.0 (docs-site)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the ""Software""), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -4113,7 +4125,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[T172]  for pagefind 1.6.0 (docs-site), @pagefind/default-ui 1.6.0 (docs-site)
+[T173]  for pagefind 1.6.0 (docs-site), @pagefind/default-ui 1.6.0 (docs-site)
 
 pagefind
 
@@ -4123,13 +4135,13 @@ All rights reserved.
 
 MIT License
 
-[the MIT licence's permission notice and disclaimer: [T171]]
+[the MIT licence's permission notice and disclaimer: [T172]]
 
 Includes other software related under the MIT license:
 - vscode-ripgrep, Copyright Microsoft Corporation. For licensing see /LICENSE/LICENSE-vscode-ripgrep
 
 ----------------------------------------------------------------------------------------------------
-[T173]  for pagefind 1.6.0 (docs-site), @pagefind/default-ui 1.6.0 (docs-site)
+[T174]  for pagefind 1.6.0 (docs-site), @pagefind/default-ui 1.6.0 (docs-site)
 
 vscode-ripgrep
 
@@ -4139,10 +4151,10 @@ All rights reserved.
 
 MIT License
 
-[the MIT licence's permission notice and disclaimer: [T171]]
+[the MIT licence's permission notice and disclaimer: [T172]]
 
 ----------------------------------------------------------------------------------------------------
-[T174]  for Inter
+[T175]  for Inter
 
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -4238,7 +4250,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[T175]  for Unicode CLDR
+[T176]  for Unicode CLDR
 
 COPYRIGHT AND PERMISSION NOTICE
 
@@ -4301,7 +4313,7 @@ authorization of the copyright holder.
 SPDX-License-Identifier: Unicode-3.0
 
 ----------------------------------------------------------------------------------------------------
-[T176]  for SQLite
+[T177]  for SQLite
 
 2001-09-15
 

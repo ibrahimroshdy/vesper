@@ -648,6 +648,11 @@ fn take(raw: Raw, cal: &mut Calendar) {
     // cancelled one is only read to be left out.)
     // An event longer than MAX_LENGTH_DAYS is malformed too.
     let length = raw.length();
+    // A moved or cancelled occurrence: the series leaves it out, even when where it went cannot
+    // be read, and a moved one that can stands on its own.
+    if let Some(rid) = raw.recurrence_id.filter(|_| !raw.uid.is_empty()) {
+        cal.replaced.entry(raw.uid.clone()).or_default().insert(rid);
+    }
     if raw.unknown_zone || raw.bad.is_some() || (raw.start.is_none() && !raw.cancelled) {
         cal.skipped += 1;
         return;
@@ -656,16 +661,7 @@ fn take(raw: Raw, cal: &mut Calendar) {
         cal.skipped += 1;
         return;
     };
-    if let Some(rid) = raw.recurrence_id {
-        // A moved or cancelled occurrence: the series leaves it out, and a moved one stands on
-        // its own.
-        if !raw.uid.is_empty() {
-            cal.replaced.entry(raw.uid.clone()).or_default().insert(rid);
-        }
-        if raw.cancelled {
-            return;
-        }
-    } else if raw.cancelled {
+    if raw.cancelled {
         return;
     }
     let Some(start) = raw.start else {
@@ -1325,6 +1321,27 @@ mod tests {
         ]);
         let c = read(&x, CAIRO).unwrap();
         assert_eq!((c.events.len(), c.skipped), (0, 1));
+    }
+
+    /// Moved to a time nobody can place: not shown there, and not at the time it left either.
+    #[test]
+    fn an_occurrence_moved_to_an_unknown_zone_is_gone_from_its_old_time() {
+        let x = cal(&[
+            "BEGIN:VEVENT",
+            "UID:class",
+            "DTSTART:20261022T090000Z",
+            "RRULE:FREQ=DAILY;COUNT=3",
+            "END:VEVENT",
+            "BEGIN:VEVENT",
+            "UID:class",
+            "RECURRENCE-ID:20261023T090000Z",
+            "DTSTART;TZID=Nowhere Standard Time:20261023T150000",
+            "END:VEVENT",
+        ]);
+        let c = read(&x, CAIRO).unwrap();
+        assert_eq!((c.events.len(), c.skipped), (1, 1));
+        let w = c.window(d("2026-10-22"), d("2026-10-30"));
+        assert_eq!(w.items.len(), 2, "the 22nd and the 24th");
     }
 
     #[test]

@@ -859,7 +859,7 @@ export function createHub(opts: HubOptions = {}) {
     if (!m2) throw new Fail(422, "Paste the calendar's link: it starts with https:// or webcal://", "url");
     if (s.includes("missing")) throw new Fail(422, "Can't read that link: calendar feed responded 404", "url");
     if (s.includes("page"))
-      throw new Fail(422, "That link does not give a calendar. Copy the calendar's ICS or webcal link", "url");
+      throw new Fail(422, "That link gives no calendar. Copy the calendar's own ICS or webcal link", "url");
     return { href: s.replace(/^webcals?:/i, "https:"), host: m2[2]!.replace(/:\d+$/, "") };
   };
   const signIn = (b: Record<string, unknown>) => {

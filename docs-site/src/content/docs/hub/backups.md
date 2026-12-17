@@ -30,7 +30,7 @@ everything else: a backup on the same disk as the database does not survive the 
   says which key is wrong;
 - **merged by name**: a layout with a known name gets a new version when it differs, an unknown
   one is created; templates the same, the built-in one left alone; a snapshot is added unless its
-  layout already has one by that name;
+  layout already has the same one. Two of one name come back as two;
 - walls are not in the file: they stay as they are.
 
 The YAML is Vesper's own format (`vesper: 1`), not the config file's. A config cannot be made

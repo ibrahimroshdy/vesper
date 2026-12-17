@@ -165,7 +165,8 @@ pub fn parse_timings(body: &str) -> Result<PrayerPayload, String> {
 }
 
 pub fn widget(cfg: PrayerCfg, http: Arc<dyn Http>, now: Clock) -> WidgetDef {
-    // Prayer times are fixed for a day: an hour keeps the Pi's request count low.
+    // Prayer times are fixed for a day: an hour is plenty, and a new day's are asked for at once.
+    let day = cfg.timezone.0;
     WidgetDef::new("prayer", "Aladhan", Duration::from_secs(3600), move || {
         let (cfg, http, now) = (cfg.clone(), http.clone(), now.clone());
         async move {
@@ -173,6 +174,7 @@ pub fn widget(cfg: PrayerCfg, http: Arc<dyn Http>, now: Clock) -> WidgetDef {
             fetch(&*http, &timings_url(&cfg, &zoned_ddmmyyyy(t, &cfg)), t).await
         }
     })
+    .daily(day)
 }
 
 #[cfg(test)]

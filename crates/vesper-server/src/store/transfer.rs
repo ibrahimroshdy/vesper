@@ -3,13 +3,14 @@
 //!
 //! Import merges by name: a layout with a known name gets a new version (when it differs), an
 //! unknown one is created; templates likewise (the built-in one is left alone); a snapshot is
-//! added unless its layout already has one by that name. Everything is validated before
-//! anything is written, and it is written in one transaction.
+//! added unless its layout already has it, by name and content. Names are not unique: two of one
+//! name in the file are two on the hub too, the second never written over the first. Everything
+//! is validated before anything is written, and it is written in one transaction.
 
 use super::layouts::{insert_layout, layout_by_slug, write_version, BUILTIN_TEMPLATE};
 use super::{clean_name, iso, layout_from_json, slugify, summarize, to_json, unique_slug};
 use super::{Result, Store, StoreError};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use vesper_types::Layout;
 
@@ -31,6 +32,9 @@ pub struct ExportFile {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExportLayout {
     pub name: String,
+    /// Tells two layouts of one name apart. Absent from a file an older hub wrote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
     pub layout: Layout,
 }
 
@@ -39,6 +43,13 @@ pub struct ExportSnapshot {
     pub name: String,
     /// The name of the layout it belongs to.
     pub layout: String,
+    /// That layout's `slug` in this file.
+    #[serde(
+        default,
+        rename = "layoutSlug",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub layout_slug: Option<String>,
     pub content: Layout,
 }
 
@@ -73,30 +84,39 @@ fn checked(l: &Layout, key: &str) -> Result<()> {
         .map_err(|e| StoreError::invalid(format!("{key}.{}", e.key), e.message))
 }
 
+/// The slugs of everything of this name in `table`, the oldest first.
+fn named(c: &rusqlite::Connection, table: &str, name: &str) -> Result<Vec<String>> {
+    let mut st = c.prepare_cached(&format!(
+        "SELECT slug FROM {table} WHERE name = ?1 ORDER BY id"
+    ))?;
+    let rows = st.query_map([name], |r| r.get(0))?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
 impl Store {
     pub fn export(&self) -> Result<ExportFile> {
         let now = self.now();
         self.with(|c| {
             let mut st = c.prepare(
-                "SELECT l.name, v.layout_json FROM layouts l JOIN versions v ON v.id = l.current_version_id ORDER BY l.name COLLATE NOCASE",
+                "SELECT l.name, l.slug, v.layout_json FROM layouts l JOIN versions v ON v.id = l.current_version_id ORDER BY l.name COLLATE NOCASE, l.id",
             )?;
             let layouts = st
-                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get::<_, String>(2)?)))?
                 .collect::<std::result::Result<Vec<_>, _>>()?
                 .into_iter()
-                .map(|(name, j)| Ok(ExportLayout { name, layout: layout_from_json(&j)? }))
+                .map(|(name, slug, j)| Ok(ExportLayout { name, slug, layout: layout_from_json(&j)? }))
                 .collect::<Result<Vec<_>>>()?;
             let mut st = c.prepare(
-                "SELECT s.name, l.name, v.layout_json FROM snapshots s JOIN versions v ON v.id = s.version_id JOIN layouts l ON l.id = v.layout_id ORDER BY s.id",
+                "SELECT s.name, l.name, l.slug, v.layout_json FROM snapshots s JOIN versions v ON v.id = s.version_id JOIN layouts l ON l.id = v.layout_id ORDER BY s.id",
             )?;
             let snapshots = st
-                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get::<_, String>(3)?)))?
                 .collect::<std::result::Result<Vec<_>, _>>()?
                 .into_iter()
-                .map(|(name, layout, j)| Ok(ExportSnapshot { name, layout, content: layout_from_json(&j)? }))
+                .map(|(name, layout, layout_slug, j)| Ok(ExportSnapshot { name, layout, layout_slug, content: layout_from_json(&j)? }))
                 .collect::<Result<Vec<_>>>()?;
             let mut st = c.prepare(
-                "SELECT name, builtin, layout_json FROM templates ORDER BY builtin DESC, name COLLATE NOCASE",
+                "SELECT name, builtin, layout_json FROM templates ORDER BY builtin DESC, name COLLATE NOCASE, id",
             )?;
             let templates = st
                 .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?
@@ -146,42 +166,69 @@ impl Store {
         self.with(|c| {
             let tx = c.transaction()?;
             let mut rep = ImportReport::default();
-            let slug_of = |tx: &rusqlite::Transaction, name: &str| -> Result<Option<String>> {
-                Ok(tx
-                    .query_row("SELECT slug FROM layouts WHERE name = ?1", [name.trim()], |r| r.get(0))
-                    .optional()?)
-            };
+            // The hub's slug for each of the file's layouts, in the file's order. A layout of the
+            // hub's is taken by one of the file's at most: the one with its slug, else the one
+            // that is the same, else the first of that name.
+            let mut slugs: Vec<String> = Vec::new();
             for l in &file.layouts {
                 let name = l.name.trim();
-                match slug_of(&tx, name)? {
-                    Some(slug) => {
-                        let cur = layout_by_slug(&tx, &slug)?;
+                let mut same_name = named(&tx, "layouts", name)?;
+                same_name.retain(|s| {
+                    !slugs.contains(s)
+                        // Another of the file's own, still to come.
+                        && (Some(s) == l.slug.as_ref()
+                            || !file.layouts.iter().any(|o| o.name.trim() == name && o.slug.as_ref() == Some(s)))
+                });
+                let mut found = None;
+                for slug in same_name {
+                    let cur = layout_by_slug(&tx, &slug)?;
+                    let same = Some(&slug) == l.slug.as_ref() || cur.layout == l.layout;
+                    if same || found.is_none() {
+                        found = Some(cur);
+                    }
+                    if same {
+                        break;
+                    }
+                }
+                slugs.push(match found {
+                    Some(cur) => {
                         if cur.layout != l.layout {
                             let line = format!("Imported: {}", summarize(&cur.layout, &l.layout));
                             write_version(&tx, cur.id, &l.layout, &line, now)?;
                             rep.layouts_updated += 1;
                         }
+                        cur.slug
                     }
                     None => {
-                        insert_layout(&tx, name, &l.layout, "Imported", now)?;
                         rep.layouts_created += 1;
+                        insert_layout(&tx, name, &l.layout, "Imported", now)?.1
                     }
-                }
+                });
             }
             for (i, s) in file.snapshots.iter().enumerate() {
-                let slug = slug_of(&tx, &s.layout)?.ok_or_else(|| {
+                let layout = s.layout.trim();
+                let of = |l: &ExportLayout| l.name.trim() == layout;
+                let at = file
+                    .layouts
+                    .iter()
+                    .position(|l| of(l) && s.layout_slug.is_some() && l.slug == s.layout_slug)
+                    .or_else(|| file.layouts.iter().position(of));
+                let slug = match at.and_then(|i| slugs.get(i).cloned()) {
+                    Some(slug) => Some(slug),
+                    None => named(&tx, "layouts", layout)?.into_iter().next(),
+                };
+                let slug = slug.ok_or_else(|| {
                     StoreError::invalid(format!("snapshots[{i}].layout"), format!("no layout called {}", s.layout))
                 })?;
                 let cur = layout_by_slug(&tx, &slug)?;
-                let exists = tx
-                    .query_row(
-                        "SELECT 1 FROM snapshots s JOIN versions v ON v.id = s.version_id WHERE v.layout_id = ?1 AND s.name = ?2",
-                        params![cur.id, s.name.trim()],
-                        |r| r.get::<_, i64>(0),
-                    )
-                    .optional()?
-                    .is_some();
-                if exists {
+                let have = {
+                    let mut st = tx.prepare_cached(
+                        "SELECT v.layout_json FROM snapshots s JOIN versions v ON v.id = s.version_id WHERE v.layout_id = ?1 AND s.name = ?2",
+                    )?;
+                    let rows = st.query_map(params![cur.id, s.name.trim()], |r| r.get::<_, String>(0))?;
+                    rows.collect::<std::result::Result<Vec<_>, _>>()?
+                };
+                if have.iter().any(|j| layout_from_json(j).is_ok_and(|l| l == s.content)) {
                     continue;
                 }
                 // Kept in History beside the live version, without becoming live.
@@ -196,17 +243,26 @@ impl Store {
                 )?;
                 rep.snapshots_added += 1;
             }
+            let mut taken: Vec<String> = Vec::new();
             for t in &file.templates {
                 let name = t.name.trim();
-                let row: Option<(String, i64)> = tx
-                    .query_row("SELECT slug, builtin FROM templates WHERE name = ?1", [name], |r| Ok((r.get(0)?, r.get(1)?)))
-                    .optional()?;
+                let json = to_json(&t.layout);
+                // As the layouts are: one of the hub's for one of the file's, the same first.
+                let row: Option<(String, i64)> = {
+                    let mut st = tx.prepare_cached(
+                        "SELECT slug, builtin FROM templates WHERE name = ?1 ORDER BY layout_json != ?2, id",
+                    )?;
+                    let rows = st.query_map(params![name, json], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    let rows = rows.collect::<std::result::Result<Vec<(String, i64)>, _>>()?;
+                    rows.into_iter().find(|(s, _)| !taken.contains(s))
+                };
                 match row {
                     Some((slug, b)) if b != 0 || slug == BUILTIN_TEMPLATE => {}
                     Some((slug, _)) => {
+                        taken.push(slug.clone());
                         if tx.execute(
                             "UPDATE templates SET layout_json = ?2 WHERE slug = ?1 AND layout_json != ?2",
-                            params![slug, to_json(&t.layout)],
+                            params![slug, json],
                         )? > 0
                         {
                             rep.templates_updated += 1;
@@ -217,8 +273,9 @@ impl Store {
                         let slug = unique_slug(&tx, "templates", &slugify(name, "template"))?;
                         tx.execute(
                             "INSERT INTO templates (slug, name, layout_json, builtin, created_at) VALUES (?1, ?2, ?3, 0, ?4)",
-                            params![slug, name, to_json(&t.layout), now],
+                            params![slug, name, json, now],
                         )?;
+                        taken.push(slug);
                         rep.templates_created += 1;
                     }
                 }
@@ -293,12 +350,59 @@ mod tests {
         assert_eq!(v[0].summary, "Imported: Theme pinned to day");
     }
 
+    /// Names are not unique, so a file can hold two of one: both come back, each with its own.
+    #[test]
+    fn two_of_the_same_name_both_come_back() {
+        let (a, _) = store();
+        let themed = |theme| Layout {
+            theme,
+            ..Layout::default()
+        };
+        let (day, night) = (themed(ThemeChoice::Day), themed(ThemeChoice::Night));
+        for l in [&day, &night] {
+            let slug = a.create_layout("Desk", None).unwrap().slug;
+            let saved = a.save_layout(&slug, l, 1, None).unwrap();
+            a.snapshot(saved.version_id, "Good").unwrap();
+            a.create_template("Plain", TemplateFrom::Layout(slug.clone()))
+                .unwrap();
+        }
+        // Two snapshots of one name on one layout, too.
+        let s = a.save_layout("desk", &night, 2, None).unwrap();
+        a.snapshot(s.version_id, "Good").unwrap();
+        let yaml = a.export_yaml().unwrap();
+
+        let b = Store::open_memory().unwrap();
+        let rep = b.import_yaml(&yaml).unwrap();
+        assert_eq!(
+            (
+                rep.layouts_created,
+                rep.templates_created,
+                rep.snapshots_added
+            ),
+            (3, 2, 3),
+            "{rep:?}"
+        );
+        let strip = |mut f: ExportFile| {
+            f.exported_at.clear();
+            // An empty store has no template of its own.
+            f.templates.retain(|t| !t.builtin);
+            f
+        };
+        let same = strip(b.export().unwrap()) == strip(a.export().unwrap());
+        assert!(
+            same,
+            "everything as it was, each snapshot on its own layout"
+        );
+        assert_eq!(b.import_yaml(&yaml).unwrap(), ImportReport::default());
+    }
+
     #[test]
     fn an_invalid_file_writes_nothing_and_names_the_key() {
         let (s, _) = store();
         let mut file = s.export().unwrap();
         file.layouts.push(ExportLayout {
             name: "New".into(),
+            slug: None,
             layout: Layout::default(),
         });
         let mut bad = Layout::default();

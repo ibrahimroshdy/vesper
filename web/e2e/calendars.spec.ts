@@ -60,7 +60,7 @@ test("a calendar by its link: read first, the reason shown, then in the list", a
   await sheet(page).getByLabel("Link", { exact: true }).fill("https://calendar.example.com/page");
   await sheet(page).getByLabel("Name", { exact: true }).fill("Club");
   await sheet(page).getByRole("button", { name: "Add calendar" }).click();
-  await expect(sheet(page).getByText("That link does not give a calendar.")).toBeVisible();
+  await expect(sheet(page).getByText("That link gives no calendar.")).toBeVisible();
   await expectNoEllipsis(page);
   await shot(page, "calendars-link");
   await sheet(page).getByLabel("Link", { exact: true }).fill("webcal://calendar.example.com/club.ics?token=sekrit");

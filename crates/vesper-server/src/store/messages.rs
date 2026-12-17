@@ -14,7 +14,7 @@
 //! `settle` reads is bounded by them, never by history. `MESSAGE_ROWS_MAX` is a ceiling under it.
 
 use super::{iso, Result, Store, StoreError};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use vesper_types::{
@@ -352,29 +352,24 @@ fn settle(c: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// The wall a name, slug or id names.
-fn wall_of(c: &Connection, t: &Target) -> Result<Option<i64>> {
-    Ok(match t {
-        Target::Id(id) => c
-            .query_row("SELECT id FROM walls WHERE id = ?1", [id], |r| r.get(0))
-            .optional()?,
+/// The walls a slug, name or id names: names are not unique, so a name is every wall called that.
+fn walls_of(c: &Connection, t: &Target) -> Result<Vec<i64>> {
+    let of = |sql: &str, p: &dyn rusqlite::ToSql| -> Result<Vec<i64>> {
+        let mut st = c.prepare_cached(sql)?;
+        let rows = st.query_map([p], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    };
+    match t {
+        Target::Id(id) => of("SELECT id FROM walls WHERE id = ?1", id),
         Target::Name(n) => {
             let n = n.trim();
-            match c
-                .query_row("SELECT id FROM walls WHERE slug = ?1", [n], |r| r.get(0))
-                .optional()?
-            {
-                Some(id) => Some(id),
-                None => c
-                    .query_row(
-                        "SELECT id FROM walls WHERE name = ?1 COLLATE NOCASE ORDER BY id LIMIT 1",
-                        [n],
-                        |r| r.get(0),
-                    )
-                    .optional()?,
+            let slug = of("SELECT id FROM walls WHERE slug = ?1", &n)?;
+            if !slug.is_empty() {
+                return Ok(slug);
             }
+            of("SELECT id FROM walls WHERE name = ?1 COLLATE NOCASE", &n)
         }
-    })
+    }
 }
 
 const INFO_SELECT: &str =
@@ -433,10 +428,14 @@ impl Store {
                     Target::Name(n) => format!("{n:?}"),
                     Target::Id(id) => format!("{id}"),
                 };
-                let id = wall_of(&tx, t)?.ok_or_else(|| {
-                    StoreError::invalid(format!("walls[{i}]"), format!("no wall called {what}"))
-                })?;
-                ids.insert(id);
+                let of = walls_of(&tx, t)?;
+                if of.is_empty() {
+                    return Err(StoreError::invalid(
+                        format!("walls[{i}]"),
+                        format!("no wall called {what}"),
+                    ));
+                }
+                ids.extend(of);
             }
             let up: Vec<i64> = {
                 let mut st = tx.prepare(
@@ -924,6 +923,20 @@ mod tests {
             e => panic!("{e:?}"),
         }
         assert_eq!(s.messages().unwrap().len(), 1, "nothing sent on a refusal");
+    }
+
+    /// Names are not unique: "Kitchen" is every wall called that, its slug only the one.
+    #[test]
+    fn a_name_two_walls_share_reaches_both() {
+        let (s, _) = testing::store();
+        claimed(&s, "ka", "Kitchen", "living-room");
+        claimed(&s, "kb", "Kitchen", "living-room");
+        let slugs = |n: &str| -> Vec<String> {
+            let m = send(&s, "Dinner", Some(vec![n]), 60);
+            m.walls.into_iter().map(|w| w.slug).collect()
+        };
+        assert_eq!(slugs("Kitchen"), ["kitchen", "kitchen-2"]);
+        assert_eq!(slugs("kitchen-2"), ["kitchen-2"]);
     }
 
     #[test]
