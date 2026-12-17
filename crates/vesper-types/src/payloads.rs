@@ -329,6 +329,10 @@ pub struct FeedStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarPayload {
+    /// The time zone every date and time here is in. The hub sends each wall its layout's own;
+    /// `None` from a hub before this field, whose times are in its config's zone.
+    #[serde(default, skip_serializing_if = "none")]
+    pub zone: Option<String>,
     pub today: String,
     pub horizon_days: u32,
     pub items: Vec<CalendarItem>,

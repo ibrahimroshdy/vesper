@@ -496,6 +496,22 @@ fn the_seeking_card_names_the_hub() {
     );
 }
 
+/// Before the hub answers the wall knows neither its zone nor, on a Pi, the right time.
+#[test]
+fn the_seeking_card_has_no_clock() {
+    let (cfg, w) = (Layout::default(), WidgetSet::default());
+    let mut r = Renderer::new(1280, 800);
+    let mut at = |iso: &str| {
+        let mut m = model(t(iso), &cfg, &w);
+        m.card = Some(Card::Seeking {
+            hub: "http://192.168.1.21:7900",
+        });
+        r.render(&m);
+        r.rgba().to_vec()
+    };
+    assert!(at("2026-10-22T09:30:10Z") == at("2026-10-22T09:31:20Z"));
+}
+
 /// Every text on every card clears its contrast floor at every solar elevation (so at every
 /// hour and in every pinned theme), and at the four named instants as rendered.
 #[test]

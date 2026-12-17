@@ -447,6 +447,30 @@ async fn a_new_feed_reaches_the_walls_without_a_restart_and_none_means_no_widget
     assert_eq!(wall.calendar, set.calendar);
 }
 
+/// The place is picked in the panel and the hub's own zone is in a file nobody need write, so
+/// the two differ for most: each wall's events are on its own place's clock.
+#[tokio::test]
+async fn each_walls_events_are_on_its_own_places_clock() {
+    let t = cal_hub("", Arc::new(FakeHttp::ok(ICS)), key());
+    let cookie = login(&t.state).await;
+    let link = json!({ "url": "https://calendar.example.com/school.ics", "name": "School" });
+    let r = post(&t, &cookie, "/api/v1/calendars/link", link).await;
+    assert!(r.status.is_success(), "{:?}", r.json());
+    for (zone, starts, ends) in [
+        ("Europe/London", "16:00", "17:00"),
+        ("America/New_York", "11:00", "12:00"),
+        ("Asia/Kolkata", "20:30", "21:30"),
+    ] {
+        let mut l = Layout::default();
+        l.zones.home = zone.into();
+        let c = data_for(&t.state, &l).await.calendar.unwrap().payload;
+        assert_eq!(c.zone.as_deref(), Some(zone));
+        let piano = &c.items[0];
+        assert_eq!(piano.start_time.as_deref(), Some(starts), "{zone}");
+        assert_eq!(piano.end_time.as_deref(), Some(ends), "{zone}");
+    }
+}
+
 #[tokio::test]
 async fn a_feed_taken_out_of_the_config_file_is_cleared_from_the_walls_too() {
     let t = cal_hub(

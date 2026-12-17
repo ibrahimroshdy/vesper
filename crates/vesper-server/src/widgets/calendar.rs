@@ -87,7 +87,10 @@ fn ymd(d: NaiveDate) -> String {
 
 /// What one feed gives between `today` and `today + horizon_days` in `home`.
 pub struct FeedItems {
+    /// What the walls are sent, yesterday's all-day events too.
     pub items: Vec<CalendarItem>,
+    /// How many of them are today's or to come.
+    pub upcoming: u32,
     /// Series that ran past the reader's caps (shown once, marked Repeats).
     pub capped: u32,
     /// Events not worked out because the feed's budget for the window ran out.
@@ -106,6 +109,8 @@ fn items_of(
     let to = today
         .checked_add_signed(Duration::days(i64::from(horizon_days)))
         .unwrap_or(today);
+    let yesterday = today.pred_opt().unwrap_or(today);
+    let mut upcoming = 0;
     let day_start = ics::resolve(today.and_time(NaiveTime::MIN), home);
     let w = cal.window(today, to);
     let items = w
@@ -114,33 +119,20 @@ fn items_of(
         .filter_map(|o| {
             let (start_date, start_time, last_date, end_time, all_day) = match o.span {
                 Span::Days(first, last) => {
-                    if first > to || last < today {
+                    // Yesterday's too: it is still that day west of here ([`in_zone`]).
+                    if first > to || last < yesterday {
                         return None;
                     }
+                    upcoming += u32::from(last >= today);
                     (first, None, (last != first).then_some(last), None, true)
                 }
                 Span::Timed(a, b) => {
-                    let first = a.with_timezone(&home).date_naive();
+                    let (first, start, last, end) = placed(a, (b > a).then_some(b), home);
                     if first > to || (b <= day_start && a < day_start) {
                         return None;
                     }
-                    // The last day it runs into: the end's own date, but an end at midnight runs
-                    // into none of that day, and its "00:00" is the midnight closing the day
-                    // before (the wall reads it so).
-                    let end = b.with_timezone(&home);
-                    let last = match end.date_naive().pred_opt() {
-                        Some(before) if b > a && end.time().num_seconds_from_midnight() == 0 => {
-                            before
-                        }
-                        _ => end.date_naive(),
-                    };
-                    (
-                        first,
-                        Some(hm(a, home)),
-                        (last > first).then_some(last),
-                        (b > a).then(|| hm(b, home)),
-                        false,
-                    )
+                    upcoming += 1;
+                    (first, Some(start), last, end, false)
                 }
             };
             Some(CalendarItem {
@@ -159,6 +151,7 @@ fn items_of(
         .collect();
     FeedItems {
         items,
+        upcoming,
         capped: w.capped,
         skipped: w.skipped,
     }
@@ -169,6 +162,66 @@ struct Slot<'a> {
     name: &'a str,
     colour: MarkerColour,
     read: &'a FeedRead,
+}
+
+/// A timed event's `startDate`, `startTime`, `lastDate` and `endTime` in `tz`.
+fn placed(
+    start: DateTime<Utc>,
+    end: Option<DateTime<Utc>>,
+    tz: Tz,
+) -> (NaiveDate, String, Option<NaiveDate>, Option<String>) {
+    let first = start.with_timezone(&tz).date_naive();
+    // The last day it runs into: the end's own date, but an end at midnight runs into none of
+    // that day, and its "00:00" is the midnight closing the day before (the wall reads it so).
+    let last = end.map(|b| {
+        let b = b.with_timezone(&tz);
+        match b.date_naive().pred_opt() {
+            Some(before) if b.time().num_seconds_from_midnight() == 0 => before,
+            _ => b.date_naive(),
+        }
+    });
+    (
+        first,
+        hm(start, tz),
+        last.filter(|l| *l > first),
+        end.map(|b| hm(b, tz)),
+    )
+}
+
+/// `p` with every date and time in `to`, for a wall whose layout's place is there. An all-day
+/// event is its calendar day everywhere. A payload that does not say its zone is left as it is.
+pub fn in_zone(mut p: CalendarPayload, to: Tz, now: DateTime<Utc>) -> CalendarPayload {
+    let Some(from) = p.zone.as_deref().and_then(|z| z.parse::<Tz>().ok()) else {
+        return p;
+    };
+    if from == to {
+        return p;
+    }
+    let utc = |t: f64| DateTime::<Utc>::from_timestamp(t as i64, 0);
+    for e in &mut p.items {
+        let (start, end) = vesper_core::scene::calendar_times(from, e);
+        let Some(start) = start.and_then(utc) else {
+            continue;
+        };
+        let (first, time, last, end) = placed(start, end.and_then(utc), to);
+        e.start_date = ymd(first);
+        e.start_time = Some(time);
+        e.last_date = last.map(ymd);
+        e.end_time = end;
+    }
+    // Stable: what falls together keeps the feeds' order.
+    p.items.sort_by(by_day);
+    p.today = ymd(now.with_timezone(&to).date_naive());
+    p.zone = Some(to.name().to_owned());
+    p
+}
+
+/// By day; all-day events lead their day; then by clock time.
+fn by_day(a: &CalendarItem, b: &CalendarItem) -> std::cmp::Ordering {
+    a.start_date
+        .cmp(&b.start_date)
+        .then(b.all_day.cmp(&a.all_day))
+        .then(a.start_time.cmp(&b.start_time))
 }
 
 fn build(home: Tz, horizon_days: u32, slots: &[Slot], now: DateTime<Utc>) -> CalendarPayload {
@@ -195,23 +248,21 @@ fn build(home: Tz, horizon_days: u32, slots: &[Slot], now: DateTime<Utc>) -> Cal
             let mine = items_of(cal, s.name, s.colour, home, today, horizon_days);
             status.updated_at = Some(iso(*at));
             status.events = cal.event_count();
-            status.upcoming = u32::try_from(mine.items.len()).unwrap_or(u32::MAX);
+            status.upcoming = mine.upcoming;
             status.skipped = cal.skipped.saturating_add(mine.skipped);
             status.first_only = cal.first_only().saturating_add(mine.capped);
             items.extend(mine.items.into_iter().map(|it| (i, it)));
         }
         feeds.push(status);
     }
-    // By day; all-day events lead their day; then by clock time, the feeds' order, title.
+    // Then the feeds' order, title.
     items.sort_by(|(fa, a), (fb, b)| {
-        a.start_date
-            .cmp(&b.start_date)
-            .then(b.all_day.cmp(&a.all_day))
-            .then(a.start_time.cmp(&b.start_time))
+        by_day(a, b)
             .then(fa.cmp(fb))
             .then(a.summary.cmp(&b.summary))
     });
     CalendarPayload {
+        zone: Some(home.name().to_owned()),
         today: ymd(today),
         horizon_days,
         items: items.into_iter().map(|(_, it)| it).collect(),
@@ -907,6 +958,7 @@ impl Live {
             &iso(now),
             // `feeds` written out, though empty: a payload without it is an older hub's.
             serde_json::json!({
+                "zone": self.cals.home_zone.name(),
                 "today": ymd(now.with_timezone(&self.cals.home_zone).date_naive()),
                 "horizonDays": self.cals.horizon_days,
                 "items": [],
@@ -1031,13 +1083,11 @@ impl Live {
         let (c, now, horizon) = (cal.clone(), self.now(), self.cals.horizon_days);
         let n = tokio::task::spawn_blocking(move || {
             let today = now.with_timezone(&home).date_naive();
-            items_of(&c, "", MarkerColour::Blue, home, today, horizon)
-                .items
-                .len()
+            items_of(&c, "", MarkerColour::Blue, home, today, horizon).upcoming
         })
         .await
         .map_err(|_| "calendar read stopped".to_owned())?;
-        Ok((cal, u32::try_from(n).unwrap_or(u32::MAX)))
+        Ok((cal, n))
     }
 }
 
@@ -1139,6 +1189,98 @@ mod tests {
             ]
         );
         assert!(!uids.contains(&"far-future@vesper.test"));
+    }
+
+    /// The hub reads every calendar in its own zone, but a wall shows the clock of its layout's
+    /// place: an event at 15:00 in London is at 10:00 on a wall in New York.
+    #[test]
+    fn a_wall_elsewhere_gets_every_time_in_its_own_zone() {
+        let item =
+            |uid: &str, date: &str, span: Option<(&str, &str)>, last: Option<&str>| CalendarItem {
+                uid: uid.into(),
+                summary: uid.into(),
+                start_date: date.into(),
+                start_time: span.map(|s| s.0.into()),
+                all_day: span.is_none(),
+                recurring: false,
+                feed: None,
+                colour: None,
+                last_date: last.map(String::from),
+                end_time: span.map(|s| s.1.into()).filter(|e: &String| !e.is_empty()),
+            };
+        let p = CalendarPayload {
+            zone: Some("Europe/London".into()),
+            today: "2026-12-17".into(),
+            horizon_days: 7,
+            items: vec![
+                item("birthday", "2026-12-17", None, None),
+                item("tea", "2026-12-17", Some(("15:00", "16:00")), None),
+                item("show", "2026-12-17", Some(("20:00", "00:00")), None),
+                item("early", "2026-12-18", Some(("02:00", "03:30")), None),
+                item("flight", "2026-12-18", Some(("03:00", "09:00")), None),
+                item("call", "2026-12-18", Some(("04:30", "05:00")), None),
+                item("open", "2026-12-18", Some(("12:00", "")), None),
+                item(
+                    "night",
+                    "2026-12-18",
+                    Some(("22:00", "06:00")),
+                    Some("2026-12-19"),
+                ),
+            ],
+            feeds: vec![],
+        };
+        let now = at("2026-12-18T03:30:00Z");
+        let line = |i: &CalendarItem| {
+            format!(
+                "{} {} {} to {} {}",
+                i.uid,
+                i.start_date,
+                i.start_time.as_deref().unwrap_or("-"),
+                i.last_date.as_deref().unwrap_or("-"),
+                i.end_time.as_deref().unwrap_or("-")
+            )
+        };
+        let ny = in_zone(p.clone(), chrono_tz::America::New_York, now);
+        assert_eq!(
+            (ny.zone.as_deref(), &*ny.today),
+            (Some("America/New_York"), "2026-12-17")
+        );
+        assert_eq!(
+            ny.items.iter().map(line).collect::<Vec<_>>(),
+            [
+                "birthday 2026-12-17 - to - -",
+                "tea 2026-12-17 10:00 to - 11:00",
+                "show 2026-12-17 15:00 to - 19:00",
+                "early 2026-12-17 21:00 to - 22:30",
+                "flight 2026-12-17 22:00 to 2026-12-18 04:00",
+                // Midnight in New York closes the 17th.
+                "call 2026-12-17 23:30 to - 00:00",
+                "open 2026-12-18 07:00 to - -",
+                "night 2026-12-18 17:00 to 2026-12-19 01:00",
+            ]
+        );
+        // And back: the same times as they came, the order too.
+        let back = in_zone(ny, chrono_tz::Europe::London, now);
+        assert_eq!(back.items, p.items);
+        assert_eq!(back.today, "2026-12-18");
+        // A payload that does not say its zone is left as it is.
+        let old = CalendarPayload { zone: None, ..p };
+        assert_eq!(in_zone(old.clone(), chrono_tz::Asia::Tokyo, now), old);
+    }
+
+    /// West of the hub a day ends later than the hub's: its all-day events are still sent, and
+    /// each wall drops what is over in its own zone.
+    #[test]
+    fn an_all_day_event_is_sent_until_its_day_is_over_everywhere() {
+        const BODY: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;VALUE=DATE:20261217\r\nSUMMARY:Birthday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let on = |now: &str| {
+            let p = one(BODY, chrono_tz::Europe::London, 7, now);
+            (p.items.len(), p.feeds[0].upcoming)
+        };
+        assert_eq!(on("2026-12-17T12:00:00Z"), (1, 1));
+        let next = on("2026-12-18T04:00:00Z");
+        assert_eq!(next, (1, 0), "sent, no longer counted as to come");
+        assert_eq!(on("2026-12-19T01:00:00Z"), (0, 0));
     }
 
     #[test]

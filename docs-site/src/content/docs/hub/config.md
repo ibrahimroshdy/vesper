@@ -49,7 +49,7 @@ to the config do not move existing layouts; the panel does.
 | `widgets.homelab.gatusUrl` | URL | no | `http` or `https` | The Gatus instance. Unset, and with no Prometheus either: HOMELAB leaves the rotation |
 | `widgets.host` | `{}` | no | | The machine the hub runs on |
 | `widgets.cluster.prometheusUrl` | URL | no | `http` or `https` | Prometheus, for machines, pods and alerts. The widget is built only when set |
-| `widgets.calendars.homeZone` | IANA zone | with `calendars` | | The zone events are placed in, the panel's calendars too (without the block: `timezone`) |
+| `widgets.calendars.homeZone` | IANA zone | with `calendars` | | The zone of events that name none, the panel's calendars too (without the block: `timezone`). A wall shows every event on its own place's clock |
 | `widgets.calendars.horizonDays` | number | no | 0 to 14, default 7 | How far ahead, the panel's calendars too |
 | `widgets.calendars.feeds` | list | with `calendars` | 1 to 8 feeds, counted with the panel's | The ICS feeds ([calendar](/docs/feeds/calendar/)) |
 | `widgets.calendars.feeds[].name` | text | yes | 1 to 16 characters, no two alike (capitals make no difference, A to Z only) | What the wall and the panel call it |

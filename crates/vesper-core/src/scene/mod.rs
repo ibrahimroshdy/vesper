@@ -906,7 +906,7 @@ pub(crate) fn wrap(cx: &mut Ctx, face: Face, size: f32, width: f32, text: &str) 
 /// (decision W21). `endTime` is on `lastDate` (else `startDate`), and "00:00" there is the
 /// midnight that closes that day: the hub sends the last day an event runs into, so one ending at
 /// midnight ends as the next day begins. Both `None` for an all-day item.
-pub(crate) fn calendar_times(tz: Tz, e: &vesper_types::CalendarItem) -> (Option<f64>, Option<f64>) {
+pub fn calendar_times(tz: Tz, e: &vesper_types::CalendarItem) -> (Option<f64>, Option<f64>) {
     use chrono::{NaiveDate, NaiveTime, TimeZone};
     if e.all_day {
         return (None, None);
@@ -1506,8 +1506,9 @@ impl Renderer {
             prog_n: 0,
             field: screen_bg(sch.screen, m, &pal),
         };
-        // The calibration card has no top bar, so no clock.
-        if matches!(m.card, Some(Card::Calibrate { .. })) {
+        // The calibration card has no top bar, so no clock; a wall still looking for its hub knows
+        // neither the zone nor, on a machine with no clock of its own, the time.
+        if matches!(m.card, Some(Card::Calibrate { .. } | Card::Seeking { .. })) {
             return;
         }
         if !self.seconds {

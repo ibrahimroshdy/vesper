@@ -110,7 +110,7 @@ widgets:
 | Address | `url`, or `urlEnv`: the name of an environment variable holding it, read when the hub starts. Unset, empty or not `http(s)`, the hub does not start, and says which key |
 | Colour | `blue`, `orange`, `green`, `pink`, `yellow`, `purple`, `teal` or `red`. Unset: the first no other feed has |
 | Read | Every 5 minutes, by the hub only, each feed on its own. A feed that fails keeps its last good events, marked stale, and is tried again within a minute; the others are untouched. One bad event never fails a feed: it is left out and counted |
-| Kept | Events on today or within `horizonDays` days, in `homeZone` |
+| Kept | Events on today or within `horizonDays` days |
 | Private | An address may be a secret, in its path or a token: it never leaves the hub. `/api/v1/config` drops it, and the wall and `/metrics` show the feed's name only |
 | Built | Only when there is a calendar, here or from the panel |
 
@@ -137,18 +137,19 @@ Each event shows its feed's colour as a small square or strip, always on black, 
 every hour of the day and night. The text stays in the screen's own colours. With two feeds or more
 an event also names its feed, where there is room. An event under way says **NOW** and when it
 ends; one over several days shows on each of them, and one begun yesterday counts as today's.
-Times are as they fall in `homeZone`: set that to the zone of the place your layouts show.
+Times are on the clock of the layout's place: the same event is at 16:00 on a wall in London and at
+11:00 on one in New York.
 
 ## How events are read
 
 | In the feed | On the wall |
 |---|---|
 | An all-day event (`DTSTART` a date) | That calendar day, never shifted by a zone. `DTEND` is the day after the last; an event over several days shows on each |
-| A time in UTC (`...Z`) | That instant, in `homeZone` |
-| A time with `TZID=` | That wall time in that zone: a tz database name (`Europe/London`), or a Windows name as Outlook and Exchange write them (`W. Europe Standard Time`), mapped by Unicode CLDR's table |
+| A time in UTC (`...Z`) | That instant, on the clock of the layout's place |
+| A time with `TZID=` | The instant it is in that zone, the same way: a tz database name (`Europe/London`), or a Windows name as Outlook and Exchange write them (`W. Europe Standard Time`), mapped by Unicode CLDR's table |
 | A `TZID` nothing knows | That event is left out and counted in the feed's status. The rest of the feed is read |
 | A value that cannot be read: no `DTSTART`, a date, `DURATION`, `EXDATE` or `RRULE` that breaks the format, a line with no value, an event longer than ten years | That event is left out and counted, the same way. The rest of the feed is read |
-| A time with no zone | Wall time in `homeZone` |
+| A time with no zone | That time in `homeZone` |
 | `DTEND` or `DURATION` | The end: "12:00 to 13:30", or NOW and UNTIL while it runs. An event that ends at midnight runs to the end of its day |
 | `STATUS:CANCELLED` | Not shown |
 | A body that is not an iCalendar (it does not begin with `BEGIN:VCALENDAR`: an error page, a sign-in page), an HTTP error, or a body over 5 MB | The read fails; the feed keeps its last good events, marked stale |

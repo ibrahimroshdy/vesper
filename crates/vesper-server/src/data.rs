@@ -440,6 +440,9 @@ impl Data {
         let wants = needs(layout, &self.src);
         self.keyed.ensure(&wants).await;
         let mut list = assemble(base, &wants, &self.src, |k| self.keyed.current(k));
+        if let Some(c) = list.iter_mut().find(|x| x.id == "calendar") {
+            self.calendar_at(c, layout);
+        }
         if let Some(h) = self.holidays_for(layout) {
             match list.iter_mut().find(|x| x.id == "holidays") {
                 Some(slot) => *slot = h,
@@ -447,6 +450,22 @@ impl Data {
             }
         }
         list
+    }
+
+    /// The calendar's dates and times in the layout's own zone: the hub reads every feed once,
+    /// in its config's, and a wall draws them on its place's clock.
+    fn calendar_at(&self, c: &mut WidgetData<Value>, layout: &Layout) {
+        let Ok(to) = layout.home_zone().parse::<Tz>() else {
+            return;
+        };
+        let Ok(p) = serde_json::from_value(c.payload.clone()) else {
+            return; // Not read yet: no payload.
+        };
+        let p = crate::widgets::calendar::in_zone(p, to, (self.src.now)());
+        // Only what moved: a payload with no feeds says so in words serde would leave out (W34).
+        c.payload["zone"] = json!(p.zone);
+        c.payload["today"] = json!(p.today);
+        c.payload["items"] = json!(p.items);
     }
 
     /// The layout's holidays, when one of its screens draws them: its countries' public
@@ -1062,6 +1081,25 @@ mod tests {
                 json!({"timezone": "Africa/Cairo"}),
             ),
         ];
+        // A wall with no calendar any more is told so in words the conversion must not lose.
+        let none = json!({"zone": "Africa/Cairo", "today": "2026-11-12", "horizonDays": 7, "items": [], "feeds": []});
+        let c = WidgetData::ok(
+            "calendar",
+            "calendar",
+            "2026-11-12T10:00:00.000Z",
+            none.clone(),
+        );
+        let ldn = Layout {
+            home: Some(london()),
+            ..Layout::default()
+        };
+        let got = d.widgets_for(vec![c], &ldn).await;
+        assert_eq!(got[0].payload["zone"], "Europe/London");
+        assert_eq!(
+            got[0].payload["feeds"],
+            json!([]),
+            "named, though empty (W34)"
+        );
         let mut got = d.widgets_for(base.clone(), &Layout::default()).await;
         // Your calendar: the default layout shows holidays (AHEAD, NOW's line), a widget of its
         // own; the default set is otherwise as it is.
