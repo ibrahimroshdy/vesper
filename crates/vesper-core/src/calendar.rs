@@ -19,7 +19,12 @@ fn countries_table() -> &'static Vec<(&'static str, &'static str)> {
 
 fn zones_table() -> &'static Vec<(&'static str, &'static str)> {
     static T: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
-    T.get_or_init(|| tsv(include_str!("../assets/zone-countries.tsv")))
+    T.get_or_init(|| {
+        tsv(crate::geo::ZONES)
+            .into_iter()
+            .map(|(zone, rest)| (zone, rest.split('\t').next().unwrap_or(rest)))
+            .collect()
+    })
 }
 
 fn tsv(s: &'static str) -> Vec<(&'static str, &'static str)> {
@@ -58,34 +63,29 @@ pub fn zone_countries() -> &'static [(&'static str, &'static str)] {
 }
 
 /// The country of the layout's place: its geocoded code, else its zone's country, else the home
-/// zone's.
+/// zone's. `None` for a zone that is no country's (UTC).
 pub fn place_country(l: &Layout) -> Option<String> {
     match &l.home {
         Some(p) => p
             .country_code
             .clone()
             .or_else(|| zone_country(&p.zone).map(String::from)),
-        // The home zone's city when the wall knows it; else the place is the default one
-        // (Cairo, as `widgets::home_spot` has it).
-        None if crate::geo::place_for_zone(&l.zones.home).is_some() => {
-            zone_country(&l.zones.home).map(String::from)
-        }
-        None => zone_country(vesper_types::DEFAULT_HOME_ZONE).map(String::from),
+        None => zone_country(&l.zones.home).map(String::from),
     }
 }
 
 /// The prayer times a layout asks for: at its place, by its method (the place's country's unless
 /// it picked one, or a widget's own from before layouts had one), Asr school and high-latitude
-/// rule.
-pub fn prayer_key(l: &Layout, widget_method: Option<u32>) -> DataKey {
-    let at = widgets::home_spot(l);
+/// rule. `None` without a place.
+pub fn prayer_key(l: &Layout, widget_method: Option<u32>) -> Option<DataKey> {
+    let at = widgets::home_spot(l)?;
     let c = &l.calendar;
-    DataKey::Prayer {
+    Some(DataKey::Prayer {
         at,
         method: widget_method.unwrap_or_else(|| c.method(place_country(l).as_deref())),
         school: c.prayer.school.param(),
         latitude: c.prayer.high_latitude.param(at.lat()),
-    }
+    })
 }
 
 /// The countries a layout shows holidays for: its own list, else its place's country.

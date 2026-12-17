@@ -3,7 +3,7 @@
 
 use super::now::short_name;
 use super::weather::centred;
-use super::{Ctx, Screen};
+use super::{Ctx, Screen, NO_PLACE};
 use crate::astro;
 use crate::calendar;
 use crate::font::{Anchor, Face};
@@ -72,7 +72,7 @@ impl Widget for SunArc {
     }
     fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
         if o.flag("prayerTicks") && l.calendar.rhythm == Rhythm::Prayer {
-            vec![calendar::prayer_key(l, None)]
+            calendar::prayer_key(l, None).into_iter().collect()
         } else {
             Vec::new()
         }
@@ -96,7 +96,11 @@ impl Widget for SunArc {
         let clock = cx.m.formats();
         let now = cx.m.now;
         let start = timez::day_start(now, cx.tz);
-        let sd = astro::sun_day(start, cx.lat, cx.lon);
+        let Some((lat, lon)) = cx.spot else {
+            centred(cx, r, Face::Black, 48.0, p.ink, NO_PLACE);
+            return r.h;
+        };
+        let sd = astro::sun_day(start, lat, lon);
 
         // The arc, drawn straight onto the field. SKY's region keeps its old geometry; any other
         // fits the arc and the hours inside.
@@ -126,7 +130,7 @@ impl Widget for SunArc {
         let pts: Vec<(f32, f32, f64)> = (0..=96)
             .map(|i| {
                 let t = start + i as f64 * 900.0;
-                let e = astro::solar_elevation(t, cx.lat, cx.lon);
+                let e = astro::solar_elevation(t, lat, lon);
                 (x_of(t), y_of(e), e)
             })
             .collect();
@@ -168,7 +172,7 @@ impl Widget for SunArc {
         if rhythm == Rhythm::Sun && o.flag("prayerTicks") {
             // The sun's own moments as the ticks, the next one hot.
             let end = start + 86400.0;
-            let events = calendar::sun_events_between(start, end, cx.tz, cx.lat, cx.lon);
+            let events = calendar::sun_events_between(start, end, cx.tz, lat, lon);
             let next = events.iter().position(|e| e.at > now);
             for (i, e) in events.iter().enumerate() {
                 let c = if next == Some(i) { p.hot } else { p.ink };
@@ -192,7 +196,7 @@ impl Widget for SunArc {
                 }
             }
         }
-        let e_now = astro::solar_elevation(now, cx.lat, cx.lon);
+        let e_now = astro::solar_elevation(now, lat, lon);
         // The sun stays whole inside its part: in from the sides at midnight, and not drawn when
         // it is further below the horizon than the part goes.
         let nx = x_of(now).clamp(r.x + 26.0, r.right() - 26.0);
@@ -237,7 +241,7 @@ impl Widget for PrayerList {
     }
     fn needs(&self, _o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
         if l.calendar.rhythm == Rhythm::Prayer {
-            vec![calendar::prayer_key(l, None)]
+            calendar::prayer_key(l, None).into_iter().collect()
         } else {
             Vec::new()
         }
@@ -263,7 +267,10 @@ impl Widget for PrayerList {
             }
             Err(None) => {
                 let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
-                let text = "No prayer data";
+                let text = match cx.spot {
+                    Some(_) => "No prayer data",
+                    None => NO_PLACE,
+                };
                 cx.t(
                     Face::Bold,
                     32.0,
@@ -379,9 +386,12 @@ fn table(cx: &mut Ctx, r: &Region, rows: &[Moment]) {
 /// dusk, those that happen. A day the sun never rises or never sets in says so in its middle.
 fn sun_list(cx: &mut Ctx, r: &Region, o: &Opts) {
     let now = cx.m.now;
-    let start = calendar::sun_start(now, cx.tz, cx.lat, cx.lon);
-    let events = calendar::sun_events(start, cx.lat, cx.lon);
-    let day = astro::sun_day(start, cx.lat, cx.lon);
+    let Some((lat, lon)) = cx.spot else {
+        return centred(cx, r, Face::Black, 42.0, cx.pal.ink, "No sun times");
+    };
+    let start = calendar::sun_start(now, cx.tz, lat, lon);
+    let events = calendar::sun_events(start, lat, lon);
+    let day = astro::sun_day(start, lat, lon);
     if events.is_empty() {
         let words = day.polar().unwrap_or("No sunrise or sunset today");
         return centred(cx, r, Face::Black, 42.0, cx.pal.ink, words);

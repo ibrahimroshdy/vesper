@@ -10,14 +10,19 @@ pub struct Place {
     pub lon: f64,
 }
 
-/// Zones the wall knows by name: the city the zone is named for, at the tz database's
-/// coordinates for it (`zone.tab`, 2026f). A zone is shared by many cities, so the wall never
+/// The tz database's `zone.tab` (zone, country, latitude, longitude), baked by
+/// `tools/make_countries.py`.
+pub(crate) const ZONES: &str = include_str!("../assets/zone-countries.tsv");
+
+/// The city a zone is named for, where the tz database puts it; `None` for a zone that is no
+/// city's (UTC, `Etc/GMT+3`) or an old alias. A zone is shared by many cities, so the wall never
 /// guesses which one a person means: the 2026-10-18 amendment's CALGARY, SF and ATLANTA were one
 /// owner's cities and wrong for everyone else in those zones (superseded 2026-12-06). A layout
 /// that wants its own city sets its place.
 pub fn place_for_zone(zone: &str) -> Option<Place> {
     let p = |label, lat, lon| Some(Place { label, lat, lon });
     match zone {
+        // The first sixteen keep the coordinates every wall has drawn them at.
         "Africa/Cairo" => p("CAIRO", 30.05, 31.23),
         "America/Edmonton" => p("EDMONTON", 53.55, -113.47),
         "America/Toronto" => p("TORONTO", 43.65, -79.38),
@@ -34,21 +39,49 @@ pub fn place_for_zone(zone: &str) -> Option<Place> {
         "Asia/Singapore" => p("SINGAPORE", 1.35, 103.82),
         "Asia/Tokyo" => p("TOKYO", 35.68, 139.69),
         "Australia/Sydney" => p("SYDNEY", -33.87, 151.21),
-        _ => None,
+        _ => zone_cities()
+            .binary_search_by_key(&zone, |(z, _)| z)
+            .ok()
+            .map(|i| zone_cities()[i].1),
     }
+}
+
+/// Every zone of `zone.tab` with its city, sorted by zone as the file is.
+fn zone_cities() -> &'static [(&'static str, Place)] {
+    static T: OnceLock<Vec<(&'static str, Place)>> = OnceLock::new();
+    T.get_or_init(|| {
+        ZONES
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| {
+                let mut f = l.split('\t');
+                let (zone, _country) = (f.next()?, f.next()?);
+                let place = Place {
+                    // Made once for the life of the program, like the rest of the table.
+                    label: city_of(zone).leak(),
+                    lat: f.next()?.parse().ok()?,
+                    lon: f.next()?.parse().ok()?,
+                };
+                Some((zone, place))
+            })
+            .collect()
+    })
+}
+
+/// "Europe/Madrid" as "MADRID": the zone's last part.
+fn city_of(zone: &str) -> String {
+    zone.rsplit('/')
+        .next()
+        .unwrap_or(zone)
+        .replace('_', " ")
+        .to_uppercase()
 }
 
 /// Display label for a zone: the known city, else the last path segment.
 pub fn label_for_zone(zone: &str) -> String {
     place_for_zone(zone)
         .map(|p| p.label.to_string())
-        .unwrap_or_else(|| {
-            zone.rsplit('/')
-                .next()
-                .unwrap_or(zone)
-                .replace('_', " ")
-                .to_uppercase()
-        })
+        .unwrap_or_else(|| city_of(zone))
 }
 
 /// Land as closed rings of (lon, lat) degrees; holes are rings too (fill them even-odd).

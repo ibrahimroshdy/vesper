@@ -325,12 +325,16 @@ mod tests {
             (home.name.as_str(), home.zone.as_str()),
             ("London", "Europe/London")
         );
-        // A zone the wall has no city for, and no coordinates: no place; the panel asks for one.
-        let cfg =
-            parse_config(&BASE.replace("Europe/Lisbon}", "Europe/Lisbon, strip: []}")).unwrap();
-        let mut c2 = cfg.clone();
-        c2.zones.home = crate::config::Zone(chrono_tz::Atlantic::Azores);
-        let l = layout_from_config(&c2);
-        assert_eq!((l.home, l.zones.home.as_str()), (None, "Atlantic/Azores"));
+        // Every zone's city is known; one with none (UTC) is no place, and the panel asks for one.
+        let mut cfg = parse_config(BASE).unwrap();
+        cfg.zones.home = crate::config::Zone(chrono_tz::Europe::Madrid);
+        let home = layout_from_config(&cfg).home.unwrap();
+        assert_eq!(
+            (home.name.as_str(), home.country_code.as_deref()),
+            ("Madrid", Some("ES"))
+        );
+        cfg.zones.home = crate::config::Zone(chrono_tz::UTC);
+        let l = layout_from_config(&cfg);
+        assert_eq!((l.home, l.zones.home.as_str()), (None, "UTC"));
     }
 }

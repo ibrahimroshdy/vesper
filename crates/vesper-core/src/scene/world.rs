@@ -197,31 +197,33 @@ impl Widget for WorldMap {
             cx.cv.polygon(&poly, p.black, a);
         }
 
-        // Home: the map's own, else the layout's place, else the home zone's city.
-        let (home_name, (hlat, hlon), home_time) = match o.place("home") {
-            Some(h) => (
+        // Home: the map's own, else the layout's place, else the home zone's city, else nowhere.
+        let home = match o.place("home") {
+            Some(h) => Some((
                 h.name.clone(),
                 (h.lat, h.lon),
                 timez::local(now, timez::zone(&h.zone)),
-            ),
-            None => (
-                cx.home_place_name()
-                    .unwrap_or_else(|| city(&geo::label_for_zone(&cx.m.layout.zones.home))),
-                (cx.lat, cx.lon),
-                cx.home.clone(),
-            ),
+            )),
+            None => cx.spot.map(|at| (cx.home_name(), at, cx.home.clone())),
         };
-        let mut pins = vec![Pin {
-            at: proj(hlon as f32, hlat as f32),
-            name: home_name,
-            time: cx.hm(&home_time),
-        }];
+        let mut pins: Vec<Pin> = home
+            .iter()
+            .map(|(name, (lat, lon), time)| Pin {
+                at: proj(*lon as f32, *lat as f32),
+                name: name.clone(),
+                time: cx.hm(time),
+            })
+            .collect();
+        // The first pins are home's: one, or none.
+        let homes = pins.len();
         for c in cities(cx, o).into_iter().take(MAX_CITIES) {
             let Some((lat, lon)) = c.at else {
                 continue;
             };
             // Home again needs no second label on the same square.
-            if c.map_label == pins[0].name && (lat - hlat).abs() + (lon - hlon).abs() < 0.2 {
+            if home.as_ref().is_some_and(|(name, (hlat, hlon), _)| {
+                c.map_label == *name && (lat - hlat).abs() + (lon - hlon).abs() < 0.2
+            }) {
                 continue;
             }
             let l = timez::local(now, timez::zone(&c.zone));
@@ -239,13 +241,15 @@ impl Widget for WorldMap {
         cx.cv.circle(sun.0, sun.1, 17.0, p.accent, 1.0);
 
         // Every square, home's on top, then every label: no square over a label.
-        for q in &pins[1..] {
+        for q in &pins[homes..] {
             let (x, y) = q.at;
             cx.cv.rect(x - 8.0, y - 8.0, 16.0, 16.0, p.ink, 1.0);
         }
-        let (hx, hy) = pins[0].at;
-        cx.cv.rect(hx - 9.0, hy - 9.0, 18.0, 18.0, p.accent, 1.0);
-        cx.cv.rect(hx - 9.0, hy - 9.0, 18.0, 4.0, p.black, 1.0);
+        for q in &pins[..homes] {
+            let (hx, hy) = q.at;
+            cx.cv.rect(hx - 9.0, hy - 9.0, 18.0, 18.0, p.accent, 1.0);
+            cx.cv.rect(hx - 9.0, hy - 9.0, 18.0, 4.0, p.black, 1.0);
+        }
         let bounds = (r.x + 6.0, r.y + 6.0, r.x + r.w - 6.0, r.y + r.h - 6.0);
         let (cv, fonts) = (&*cx.cv, &mut *cx.fonts);
         let tags = tags(&pins, sun, bounds, &mut |s| {
@@ -253,7 +257,7 @@ impl Widget for WorldMap {
         });
         for (i, t) in tags.iter().enumerate() {
             if let Some(t) = t {
-                label(cx, t.at.0, t.at.1, &t.text, t.at.2, i == 0);
+                label(cx, t.at.0, t.at.1, &t.text, t.at.2, i < homes);
             }
         }
         r.h
@@ -461,9 +465,10 @@ fn difference(cx: &mut Ctx, minutes: i32, width: f32) -> Option<(f32, String)> {
     })
 }
 
-/// "TORONTO" → "Toronto"; a label of three letters or fewer stays as it is.
-fn city(label: &str) -> String {
-    if label.chars().count() <= 3 {
+/// "TORONTO" → "Toronto"; a label of three letters or fewer, or with a figure in it ("UTC",
+/// "GMT+3"), stays as it is.
+pub(crate) fn city(label: &str) -> String {
+    if label.chars().count() <= 3 || label.contains(|c: char| c.is_ascii_digit()) {
         label.to_string()
     } else {
         super::now::title(label)

@@ -120,10 +120,10 @@ impl Want {
 /// enabled screen's widgets, with their options), mapped onto what a wall's data holds: one
 /// weather and one set of prayer times, at the layout's place, and any number of quotes.
 ///
-/// - The place is the layout's `home`; without one, the city of its home zone when the wall
-///   knows that city, else the hub's configured place (none: nothing to read at). The
-///   configured place reads the default set: weather in the default units at the configured
-///   coordinates, and prayer times by the configured city.
+/// - The place is the layout's `home`; without one, the city of its home zone; with neither (a
+///   zone of UTC) there is no weather and there are no prayer times. The hub's configured place
+///   reads the default set: weather in the default units at the configured coordinates, and
+///   prayer times by the configured city.
 /// - Weather comes in the layout's units when a widget there asks for them, else in the units
 ///   the first one asks for.
 /// - No weather or prayer widget has a place of its own (decisions W1): the place is set once,
@@ -132,13 +132,11 @@ impl Want {
 pub fn needs(layout: &Layout, src: &Sources) -> Vec<Want> {
     let keys = registry::needs(layout);
     let core_home = registry::home_spot(layout);
-    // The layout's place and zone, or `None` for the configured place.
-    let place: Option<(Spot, Tz)> = match &layout.home {
-        Some(p) => p.zone.parse().ok().map(|z| (Spot::of(p), z)),
-        None => vesper_core::geo::place_for_zone(&layout.zones.home)
-            .and_then(|_| layout.zones.home.parse().ok())
-            .map(|z| (core_home, z)),
-    };
+    // The layout's place and zone.
+    let place: Option<(Spot, Tz)> = core_home.and_then(|at| {
+        let zone = layout.home.as_ref().map_or(&layout.zones.home, |p| &p.zone);
+        Some((at, zone.parse().ok()?))
+    });
     let own = |configured: Tz| match place {
         Some((at, zone)) if !(layout.home.is_none() && zone == configured) => Some((at, zone)),
         _ => None,
@@ -147,7 +145,7 @@ pub fn needs(layout: &Layout, src: &Sources) -> Vec<Want> {
     let units: Vec<Units> = keys
         .iter()
         .filter_map(|k| match k {
-            DataKey::Weather { at, units } if *at == core_home => Some(*units),
+            DataKey::Weather { at, units } if Some(*at) == core_home => Some(*units),
             _ => None,
         })
         .collect();
@@ -171,10 +169,10 @@ pub fn needs(layout: &Layout, src: &Sources) -> Vec<Want> {
             method,
             school,
             latitude,
-        } if *at == core_home => Some((*method, *school, *latitude)),
+        } if Some(*at) == core_home => Some((*at, *method, *school, *latitude)),
         _ => None,
     });
-    if let (true, Some((method, school, latitude))) = (src.prayer_on, prayer) {
+    if let (true, Some((home, method, school, latitude))) = (src.prayer_on, prayer) {
         let key = |at| DataKey::Prayer {
             at,
             method,
@@ -187,7 +185,7 @@ pub fn needs(layout: &Layout, src: &Sources) -> Vec<Want> {
                 // The configured place with other settings (a method, school or high-latitude
                 // rule of the layout's own): read by coordinates there.
                 None if (method, school, latitude) != (src.prayer_method, 0, 0) => {
-                    out.push(Want::new(key(core_home), Some(configured)));
+                    out.push(Want::new(key(home), Some(configured)));
                 }
                 None => {}
             },
@@ -437,6 +435,10 @@ impl Data {
         let wants = needs(layout, &self.src);
         self.keyed.ensure(&wants).await;
         let mut list = assemble(base, &wants, &self.src, |k| self.keyed.current(k));
+        // A layout with no place has no weather, and never the configured place's.
+        if registry::home_spot(layout).is_none() {
+            list.retain(|w| !matches!(w.id.as_str(), "weather" | "prayer"));
+        }
         if let Some(c) = list.iter_mut().find(|x| x.id == "calendar") {
             self.calendar_at(c, layout);
         }
@@ -820,19 +822,48 @@ mod tests {
     }
 
     #[test]
-    fn a_home_zone_the_wall_knows_moves_the_weather_and_one_it_does_not_keeps_the_hubs() {
+    fn a_home_zone_moves_the_weather_to_its_city() {
         let s = src(&cfg(ON), FakeHttp::status(500));
         let mut l = Layout::default();
-        l.zones.home = "Europe/London".into();
-        let w = needs(&l, &s);
-        assert_eq!(w[0].zone, Some(chrono_tz::Europe::London));
-        assert!(!s.is_default(&w[0].key));
-        assert!(matches!(w[1].key, DataKey::Prayer { .. }));
-        // A zone the wall has no city for: the hub's configured place, as before v2.
-        l.zones.home = "Asia/Tehran".into();
-        let w = needs(&l, &s);
-        assert!(s.is_default(&w[0].key));
-        assert!(!w.iter().any(|w| matches!(w.key, DataKey::Prayer { .. })));
+        for (zone, tz) in [
+            ("Europe/London", chrono_tz::Europe::London),
+            ("Asia/Tehran", chrono_tz::Asia::Tehran),
+        ] {
+            l.zones.home = zone.into();
+            let w = needs(&l, &s);
+            assert_eq!(w[0].zone, Some(tz));
+            assert!(!s.is_default(&w[0].key));
+            assert!(matches!(w[1].key, DataKey::Prayer { .. }));
+        }
+    }
+
+    /// A zone with no city has no place: nothing is read for one, and the configured place's
+    /// weather and prayer times (Cairo's, here) never reach its wall.
+    #[tokio::test]
+    async fn a_zone_with_no_city_never_gets_the_configured_places_figures() {
+        let l = {
+            let mut l = Layout::default();
+            l.zones.home = "UTC".into();
+            l
+        };
+        let hub = Data::new(src(&cfg(ON), FakeHttp::status(500)));
+        assert!(!needs(&l, &hub.src)
+            .iter()
+            .any(|w| matches!(w.key, DataKey::Weather { .. } | DataKey::Prayer { .. })));
+        let base = ["weather", "prayer", "calendar"]
+            .map(|id| WidgetData::failed(id, "x", None, "x"))
+            .to_vec();
+        let ids: Vec<String> = hub
+            .widgets_for(base, &l)
+            .await
+            .into_iter()
+            .map(|w| w.id)
+            .collect();
+        assert!(ids.contains(&"calendar".to_owned()), "{ids:?}");
+        assert!(
+            !ids.iter().any(|i| i == "weather" || i == "prayer"),
+            "{ids:?}"
+        );
     }
 
     #[test]
@@ -845,7 +876,7 @@ mod tests {
             ..Layout::default()
         };
         let at = Spot::of(&london());
-        assert_eq!(registry::home_spot(&l), at);
+        assert_eq!(registry::home_spot(&l), Some(at));
         let w = needs(&l, &s);
         assert_eq!(
             w[0],

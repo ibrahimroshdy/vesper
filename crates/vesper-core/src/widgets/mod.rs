@@ -345,15 +345,14 @@ impl Opts {
     }
 }
 
-/// Where the layout is: its home place, else the city of its home zone (Cairo by default). In
-/// v2.0 a wall has one weather and one set of prayer times, for this place: no weather or
+/// Where the layout is: its home place, else the city of its home zone. `None` when neither says
+/// where (a home zone of UTC): nothing is read or worked out for a place then, and never for some
+/// other city. A wall has one weather and one set of prayer times, for this place: no weather or
 /// prayer widget has a place of its own.
-pub fn home_spot(layout: &Layout) -> Spot {
+pub fn home_spot(layout: &Layout) -> Option<Spot> {
     match &layout.home {
-        Some(p) => Spot::of(p),
-        None => crate::geo::place_for_zone(&layout.zones.home)
-            .map(|p| Spot::new(p.lat, p.lon))
-            .unwrap_or(Spot::new(30.05, 31.23)),
+        Some(p) => Some(Spot::of(p)),
+        None => crate::geo::place_for_zone(&layout.zones.home).map(|p| Spot::new(p.lat, p.lon)),
     }
 }
 

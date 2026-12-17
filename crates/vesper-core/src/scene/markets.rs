@@ -582,9 +582,7 @@ fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
         1.0,
         &title,
     );
-    let city = cx
-        .home_place_name()
-        .unwrap_or_else(|| super::now::cap(&crate::geo::label_for_zone(&cx.m.layout.zones.home)));
+    let city = cx.home_name();
     // The board's own line breaks, which read best; a longer city name wraps afresh.
     let lines: Vec<String> = if w > 400.0 {
         vec![
@@ -1035,9 +1033,7 @@ fn draw_rows(
 /// to fit (the source is never dropped).
 fn compact_info(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), title: &str, more: usize) {
     let p = cx.pal;
-    let city = cx
-        .home_place_name()
-        .unwrap_or_else(|| super::now::cap(&crate::geo::label_for_zone(&cx.m.layout.zones.home)));
+    let city = cx.home_name();
     let inner = w - 36.0;
     let mut rows = vec![Row::new(title, Face::Black, 26.0, 22.0).optional()];
     if more > 0 {

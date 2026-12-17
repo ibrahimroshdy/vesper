@@ -3,7 +3,7 @@
 
 use super::icons::{self, weather_label};
 use super::now::{lines_of, notice, title};
-use super::{stack, Ctx, Row, Screen};
+use super::{stack, Ctx, Row, Screen, NO_PLACE};
 use crate::font::{Anchor, Face};
 use crate::format;
 use crate::palette::Rgb;
@@ -19,8 +19,17 @@ fn weather<'a>(cx: &Ctx<'a>) -> Result<&'a WidgetData<WeatherPayload>, String> {
     cx.weather_at(cx.m.layout.home.as_ref())
         .map_err(|e| match e {
             Some(elsewhere) => format!("No weather for {elsewhere}"),
+            None if cx.spot.is_none() => NO_PLACE.to_string(),
             None => "No weather data".to_string(),
         })
+}
+
+/// The reading a weather widget needs: at the layout's place, none without one.
+fn weather_key(l: &Layout, units: Units) -> Vec<DataKey> {
+    widgets::home_spot(l)
+        .map(|at| DataKey::Weather { at, units })
+        .into_iter()
+        .collect()
 }
 
 /// The units a weather widget's fetch and figures use: its own, else the layout's.
@@ -148,10 +157,7 @@ impl Widget for WeatherNow {
         ]
     }
     fn needs(&self, _o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
-        vec![DataKey::Weather {
-            at: widgets::home_spot(l),
-            units: l.units,
-        }]
+        weather_key(l, l.units)
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
         s.widgets.weather.is_some()
@@ -485,10 +491,7 @@ impl Widget for WeatherTiles {
         ]
     }
     fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
-        vec![DataKey::Weather {
-            at: widgets::home_spot(l),
-            units: units_of(o, l),
-        }]
+        weather_key(l, units_of(o, l))
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
         s.widgets.weather.is_some()
@@ -671,10 +674,7 @@ impl Widget for Weather24h {
         ]
     }
     fn needs(&self, _o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
-        vec![DataKey::Weather {
-            at: widgets::home_spot(l),
-            units: l.units,
-        }]
+        weather_key(l, l.units)
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
         s.widgets.weather.is_some()

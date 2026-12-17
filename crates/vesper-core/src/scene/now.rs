@@ -6,7 +6,7 @@
 //! templates each widget draws exactly what the screens drew before they were widgets.
 
 use super::icons;
-use super::{ascii_fold, stack, Ctx, Row, Screen};
+use super::{ascii_fold, stack, Ctx, Row, Screen, NO_PLACE};
 use crate::astro;
 use crate::calendar;
 use crate::font::{Anchor, Face, Fonts};
@@ -50,7 +50,7 @@ impl Widget for Date {
     fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
         // The Hijri date comes with the prayer times.
         if hijri_on(o, l) {
-            vec![calendar::prayer_key(l, None)]
+            calendar::prayer_key(l, None).into_iter().collect()
         } else {
             Vec::new()
         }
@@ -394,9 +394,11 @@ fn hours_minutes(secs: f64) -> String {
 }
 
 /// The sun's day the wall tells: today's, or yesterday's until its last moment has passed.
-fn sun_today(cx: &Ctx) -> astro::SunDay {
-    let start = calendar::sun_start(cx.m.now, cx.tz, cx.lat, cx.lon);
-    astro::sun_day(start, cx.lat, cx.lon)
+/// `None` without a place.
+fn sun_today(cx: &Ctx) -> Option<astro::SunDay> {
+    let (lat, lon) = cx.spot?;
+    let start = calendar::sun_start(cx.m.now, cx.tz, lat, lon);
+    Some(astro::sun_day(start, lat, lon))
 }
 
 /// A rise or a set in the layout's clock; a day at the edge of a polar season has only one.
@@ -409,28 +411,32 @@ fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
     let l = cx.home.clone();
     cx.block(r.x, r.y, r.w, r.h, p.yellow);
     // Today as a bar: black night, white wherever the sun is up (past midnight too), a red
-    // marker for now.
+    // marker for now. Without a place nothing knows where the night is, so there is no bar.
     let start = timez::day_start(cx.m.now, cx.tz);
     let (bx, by, bw, bh) = (r.x + 28.0, r.y + 18.0, r.w - 64.0, 30.0);
-    cx.block(bx, by, bw, bh, p.black);
-    let f = |t: f64| ((t - start) / 86400.0) as f32;
-    let end = start + 86400.0;
-    for (rise, set) in astro::up_spans(start, end, cx.lat, cx.lon) {
-        let (mut x, mut w) = (bx + bw * f(rise), bw * (f(set) - f(rise)));
-        if set == end {
-            // To the bar's very edge: a block's corner and its width are floored apart.
-            x = x.floor();
-            w = bx + bw - x;
+    if let Some((lat, lon)) = cx.spot {
+        cx.block(bx, by, bw, bh, p.black);
+        let f = |t: f64| ((t - start) / 86400.0) as f32;
+        let end = start + 86400.0;
+        for (rise, set) in astro::up_spans(start, end, lat, lon) {
+            let (mut x, mut w) = (bx + bw * f(rise), bw * (f(set) - f(rise)));
+            if set == end {
+                // To the bar's very edge: a block's corner and its width are floored apart.
+                x = x.floor();
+                w = bx + bw - x;
+            }
+            cx.block(x, by, w, bh, p.land);
         }
-        cx.block(x, by, w, bh, p.land);
+        let nx = bx + bw * f(cx.m.now).min(1.0);
+        cx.block(nx - 7.0, by - 12.0, 14.0, bh + 24.0, p.hot);
     }
-    let nx = bx + bw * f(cx.m.now).min(1.0);
-    cx.block(nx - 7.0, by - 12.0, 14.0, bh + 24.0, p.hot);
 
     let sd = sun_today(cx);
-    let facts: Vec<(Anchor, f32, &str, String)> = match sd.polar() {
-        Some(words) => vec![(Anchor::Left, bx, "DAYLIGHT", words.to_string())],
-        None => [
+    let words = sd.map_or(Some(NO_PLACE), |sd| sd.polar());
+    let facts: Vec<(Anchor, f32, &str, String)> = match (words, sd) {
+        (Some(words), _) => vec![(Anchor::Left, bx, "DAYLIGHT", words.to_string())],
+        (None, None) => Vec::new(),
+        (None, Some(sd)) => [
             (
                 "sunrise",
                 Anchor::Left,
@@ -473,7 +479,7 @@ fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
                 Anchor::Right => half[1] += w,
             }
         }
-        let room = if sd.polar().is_some() { bw } else { bw / 2.0 };
+        let room = if words.is_some() { bw } else { bw / 2.0 };
         if half[0] <= room && half[1] <= room {
             break;
         }
@@ -497,9 +503,7 @@ fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
     if r.h < 250.0 {
         return;
     }
-    let city = cx
-        .home_place_name()
-        .unwrap_or_else(|| cap(&crate::geo::label_for_zone(&cx.m.layout.zones.home)));
+    let city = cx.home_name();
     let off = l.offset_min;
     let utc = format!(
         "UTC{}{}",
@@ -511,7 +515,11 @@ fn sun_bar(cx: &mut Ctx, r: &Region, o: &Opts) {
         }
     );
     // A long name shrinks, then goes without its offset.
-    let mut place = format!("{city}, {utc}");
+    let mut place = match cx.spot {
+        // A zone that is only an offset ("UTC", "GMT+3") is no name to put before it.
+        None if city == city.to_uppercase() => utc,
+        _ => format!("{city}, {utc}"),
+    };
     let mut place_size = cx.fit_size(Face::Bold, 28.0, 22.0, 0.0, bw, &place);
     let mut place_w = cx.cv.measure(cx.fonts, Face::Bold, place_size, 0.0, &place);
     if place_w > bw {
@@ -571,7 +579,9 @@ pub(crate) fn today_holiday(cx: &Ctx) -> Option<String> {
 /// The sun's times as labelled figures, and the line of daylight under them. A polar day or
 /// night has one figure, its words, and no daylight to add.
 fn sun_facts(cx: &Ctx, o: &Opts) -> (Vec<(&'static str, String)>, Option<String>) {
-    let sd = sun_today(cx);
+    let Some(sd) = sun_today(cx) else {
+        return (vec![("DAYLIGHT", NO_PLACE.to_string())], None);
+    };
     let noon = || ("noon", "NOON", sun_time(cx, Some(sd.noon)));
     if let Some(words) = sd.polar() {
         // Where the sun is up all day, its highest still says something; below it, nothing.
@@ -789,10 +799,9 @@ impl Widget for NextPrayer {
         if l.calendar.rhythm != Rhythm::Prayer {
             return Vec::new();
         }
-        vec![calendar::prayer_key(
-            l,
-            o.str("method").and_then(|m| m.parse().ok()),
-        )]
+        calendar::prayer_key(l, o.str("method").and_then(|m| m.parse().ok()))
+            .into_iter()
+            .collect()
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
         s.layout.calendar.rhythm != Rhythm::Prayer || s.widgets.prayer.is_some()
@@ -818,6 +827,7 @@ impl Widget for NextPrayer {
         } else {
             let text = match found {
                 Err(Some(elsewhere)) => format!("No prayer times for {elsewhere}"),
+                _ if cx.spot.is_none() => NO_PLACE.to_string(),
                 _ => "No prayer times".to_string(),
             };
             notice(cx, &in_middle(r), "NEXT PRAYER", p.accent, &text, p.white);
@@ -901,8 +911,11 @@ pub(super) fn notice(cx: &mut Ctx, r: &Region, label: &str, lc: Rgb, text: &str,
 /// 16:32", then the daylight left while the sun is up, else how long until it. A polar day or
 /// night says so.
 fn sun_card(cx: &mut Ctx, r: &Region, o: &Opts) {
-    let (now, tz, lat, lon) = (cx.m.now, cx.tz, cx.lat, cx.lon);
-    let polar = sun_today(cx).polar();
+    let (now, tz) = (cx.m.now, cx.tz);
+    let Some((lat, lon)) = cx.spot else {
+        return rhythm_card(cx, r, "SUN", NO_PLACE, "", None);
+    };
+    let polar = sun_today(cx).and_then(|sd| sd.polar());
     let Some(next) = calendar::next_sun(now, tz, lat, lon) else {
         let words = polar.unwrap_or("No sunrise or sunset today");
         return rhythm_card(cx, r, "SUN", words, "", None);

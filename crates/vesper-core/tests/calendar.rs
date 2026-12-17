@@ -68,13 +68,13 @@ fn the_default_layout_asks_for_what_the_hub_always_did() {
     let l = Layout::default();
     assert_eq!(
         calendar::prayer_key(&l, None),
-        DataKey::Prayer {
+        Some(DataKey::Prayer {
             // The city of the home zone, as `widgets::home_spot` has it.
             at: Spot::new(30.05, 31.23),
             method: 5,
             school: 0,
             latitude: 0
-        }
+        })
     );
 }
 
@@ -90,12 +90,12 @@ fn a_layout_in_europe_asks_with_its_countrys_method_and_a_high_latitude_rule() {
         )),
         ..Layout::default()
     };
-    let DataKey::Prayer {
+    let Some(DataKey::Prayer {
         method,
         school,
         latitude,
         ..
-    } = calendar::prayer_key(&l, None)
+    }) = calendar::prayer_key(&l, None)
     else {
         panic!()
     };
@@ -103,18 +103,18 @@ fn a_layout_in_europe_asks_with_its_countrys_method_and_a_high_latitude_rule() {
     l.calendar.prayer.school = School::Hanafi;
     l.calendar.prayer.high_latitude = HighLatitude::Seventh;
     l.calendar.prayer.method = Some(12);
-    let DataKey::Prayer {
+    let Some(DataKey::Prayer {
         method,
         school,
         latitude,
         ..
-    } = calendar::prayer_key(&l, None)
+    }) = calendar::prayer_key(&l, None)
     else {
         panic!()
     };
     assert_eq!((method, school, latitude), (12, 1, 2));
     // A widget's own method still wins (layouts saved before the layout had one).
-    let DataKey::Prayer { method, .. } = calendar::prayer_key(&l, Some(5)) else {
+    let Some(DataKey::Prayer { method, .. }) = calendar::prayer_key(&l, Some(5)) else {
         panic!()
     };
     assert_eq!(method, 5);

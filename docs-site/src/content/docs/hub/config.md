@@ -28,6 +28,11 @@ there is one, else the home zone's city), with the config's strip of cities, the
 rhythm, AHEAD without the US economic releases, and MARKETS and MONEY switched off. Later edits
 to the config do not move existing layouts; the panel does.
 
+Every zone has a city: `Europe/Madrid` alone gives Madrid's sun, weather and public holidays.
+A zone that is only an offset (`UTC`, `Etc/GMT+3`) has none, and neither has an old name such
+as `US/Eastern`. There the wall keeps the time and says "No place set" where a place is needed,
+until a layout gets one in the panel.
+
 ## Keys
 
 | Key | Type | Required | Rules | What it does |

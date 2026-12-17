@@ -507,8 +507,8 @@ pub struct Ctx<'a> {
     pub(crate) m: &'a Model<'a>,
     pub(crate) tz: Tz,
     pub(crate) home: Local,
-    pub(crate) lat: f64,
-    pub(crate) lon: f64,
+    /// Where home is (latitude, longitude); `None` when the layout does not say.
+    pub(crate) spot: Option<(f64, f64)>,
     /// 0..1 entrance animation of the screen being drawn.
     pub(crate) enter: f32,
     pub(crate) sch: Schedule,
@@ -522,6 +522,9 @@ pub struct Ctx<'a> {
 /// height follow the canvas, `Ctx::content_w`, `Ctx::content_h`).
 pub(crate) const CX: f32 = 20.0;
 pub(crate) const CY: f32 = 88.0;
+
+/// What a widget says in the place of a figure that needs to know where home is.
+pub(crate) const NO_PLACE: &str = "No place set";
 
 /// How far (degrees) a weather reading's grid point may sit from the place it is for.
 const PLACE_SLACK: f64 = 0.25;
@@ -616,10 +619,12 @@ impl<'a> Ctx<'a> {
         None
     }
 
-    /// The layout's home place's name, when it has one ("London"); `None` is the home zone's
-    /// city, which each widget writes in its own way from `geo::label_for_zone`.
-    pub(crate) fn home_place_name(&self) -> Option<String> {
-        self.m.layout.home.as_ref().map(|p| p.name.clone())
+    /// What to call home: the layout's place's name ("London"), else its home zone's city.
+    pub(crate) fn home_name(&self) -> String {
+        match &self.m.layout.home {
+            Some(p) => p.name.clone(),
+            None => world::city(&geo::label_for_zone(&self.m.layout.zones.home)),
+        }
     }
 
     /// The weather to draw for `place`: `Err(Some(name))` when what the wall holds is another
@@ -733,6 +738,7 @@ pub(crate) fn draw_widgets(cx: &mut Ctx, mut placed: Vec<Placed>) -> Vec<Placed>
                 .find_map(|p| p.widget.empty())
                 .unwrap_or("Nothing to show yet"),
         ),
+        Screen::Weather if cx.spot.is_none() => Some(NO_PLACE),
         s => widgets::builtin(&s.id()).and_then(|b| b.empty),
     };
     if let Some(text) = empty {
@@ -993,22 +999,25 @@ fn card_key(m: &Model) -> u64 {
     h.finish() | 1
 }
 
-/// The palette at this minute, the home zone and the home place's coordinates.
-fn frame_env(m: &Model) -> (Palette, Tz, f64, f64) {
-    let home_zone = m.layout.home_zone();
-    let (lat, lon) = match &m.layout.home {
-        Some(p) => (p.lat, p.lon),
-        None => geo::place_for_zone(home_zone)
-            .map(|p| (p.lat, p.lon))
-            .unwrap_or((30.05, 31.23)),
+/// The palette at this minute, the home zone and the home place's coordinates. With no place the
+/// colours follow the zone's clock, as on the equator in the middle of the zone: light from six to
+/// six. Nothing printed comes from that.
+fn frame_env(m: &Model) -> (Palette, Tz, Option<(f64, f64)>) {
+    let tz = timez::zone(m.layout.home_zone());
+    let spot = match &m.layout.home {
+        Some(p) => Some((p.lat, p.lon)),
+        None => geo::place_for_zone(m.layout.home_zone()).map(|p| (p.lat, p.lon)),
     };
-    let tz = timez::zone(home_zone);
+    let (lat, lon) = spot.unwrap_or_else(|| {
+        let l = timez::local(m.now, tz);
+        (0.0, l.offset_min as f64 / 4.0)
+    });
     let minute_now = (m.now / 60.0).floor() * 60.0;
     let pal = Palette::at(
         m.theme()
             .elevation(crate::astro::solar_elevation(minute_now, lat, lon)),
     );
-    (pal, tz, lat, lon)
+    (pal, tz, spot)
 }
 
 /// The box the per-second layer touches in the top bar (design units): the clock, right-aligned
@@ -1168,7 +1177,7 @@ impl Renderer {
         if let Some(b) = self.cv.boxes.as_mut() {
             b.clear();
         }
-        let (pal, tz, lat, lon) = frame_env(m);
+        let (pal, tz, spot) = frame_env(m);
         let minute_now = (m.now / 60.0).floor() * 60.0;
         let screen = m.pin.unwrap_or(Screen::Now);
         let dwell = dwell_of(m.layout, screen);
@@ -1193,8 +1202,7 @@ impl Renderer {
             m: &mq,
             tz,
             home: timez::local(minute_now, tz),
-            lat,
-            lon,
+            spot,
             enter: 1.0,
             sch,
             prog_n: 0,
@@ -1215,7 +1223,7 @@ impl Renderer {
             b.clear();
         }
         let sch = schedule(m);
-        let (pal, tz, lat, lon) = frame_env(m);
+        let (pal, tz, spot) = frame_env(m);
         let minute_now = (m.now / 60.0).floor() * 60.0;
         let animate_entrance = self.last_draw_ms < SLOW_DRAW_MS;
         // A message covers the screens: nothing under it slides or settles, and the screen
@@ -1266,8 +1274,7 @@ impl Renderer {
                     from,
                     pal,
                     tz,
-                    lat,
-                    lon,
+                    spot,
                     minute_now,
                     false,
                 );
@@ -1278,8 +1285,7 @@ impl Renderer {
                     to,
                     pal,
                     tz,
-                    lat,
-                    lon,
+                    spot,
                     minute_now,
                     false,
                 );
@@ -1288,7 +1294,7 @@ impl Renderer {
             }
             self.slide_bg = screen_bg(sch.screen, m, &pal);
             self.compose_slide(ease_in_out(p), pal);
-            self.draw_seconds(m, pal, tz, lat, lon, sch);
+            self.draw_seconds(m, pal, tz, spot, sch);
             self.key = None;
             return Damage {
                 full: true,
@@ -1308,13 +1314,12 @@ impl Renderer {
                 s,
                 pal,
                 tz,
-                lat,
-                lon,
+                spot,
                 minute_now,
                 true,
             );
             self.last_draw_ms = t0.elapsed().as_secs_f64() * 1000.0;
-            self.draw_seconds(m, pal, tz, lat, lon, sch);
+            self.draw_seconds(m, pal, tz, spot, sch);
             self.key = None;
             return Damage {
                 full: true,
@@ -1344,8 +1349,7 @@ impl Renderer {
                 sch,
                 pal,
                 tz,
-                lat,
-                lon,
+                spot,
                 minute_now,
                 true,
             );
@@ -1353,9 +1357,9 @@ impl Renderer {
             self.base.pm = self.cv.pm.clone();
             self.pal = Some(pal);
             self.key = Some(key);
-            self.draw_seconds(m, pal, tz, lat, lon, sch);
+            self.draw_seconds(m, pal, tz, spot, sch);
             if !shown {
-                self.prepare_next(m, pal, tz, lat, lon, minute_now, sch, animate_entrance);
+                self.prepare_next(m, pal, tz, spot, minute_now, sch, animate_entrance);
             }
             return Damage {
                 full: true,
@@ -1373,8 +1377,7 @@ impl Renderer {
                 m,
                 tz,
                 home,
-                lat,
-                lon,
+                spot,
                 enter: 1.0,
                 sch,
                 prog_n: 0,
@@ -1388,9 +1391,9 @@ impl Renderer {
         for r in &rects {
             self.restore(*r);
         }
-        self.draw_seconds(m, pal, tz, lat, lon, sch);
+        self.draw_seconds(m, pal, tz, spot, sch);
         if !shown {
-            self.prepare_next(m, pal, tz, lat, lon, minute_now, sch, animate_entrance);
+            self.prepare_next(m, pal, tz, spot, minute_now, sch, animate_entrance);
         }
         Damage { full: false, rects }
     }
@@ -1404,8 +1407,7 @@ impl Renderer {
         m: &Model,
         pal: Palette,
         tz: Tz,
-        lat: f64,
-        lon: f64,
+        spot: Option<(f64, f64)>,
         minute_now: f64,
         sch: Schedule,
         animate: bool,
@@ -1438,8 +1440,7 @@ impl Renderer {
             to,
             pal,
             tz,
-            lat,
-            lon,
+            spot,
             minute_now,
             false,
         );
@@ -1458,8 +1459,7 @@ impl Renderer {
         sch: Schedule,
         pal: Palette,
         tz: Tz,
-        lat: f64,
-        lon: f64,
+        spot: Option<(f64, f64)>,
         minute_now: f64,
         _settled: bool,
     ) -> Vec<Placed> {
@@ -1485,8 +1485,7 @@ impl Renderer {
             m: &mq,
             tz,
             home,
-            lat,
-            lon,
+            spot,
             enter: sch.enter,
             sch,
             prog_n: 0,
@@ -1514,7 +1513,14 @@ impl Renderer {
         placed
     }
 
-    fn draw_seconds(&mut self, m: &Model, pal: Palette, tz: Tz, lat: f64, lon: f64, sch: Schedule) {
+    fn draw_seconds(
+        &mut self,
+        m: &Model,
+        pal: Palette,
+        tz: Tz,
+        spot: Option<(f64, f64)>,
+        sch: Schedule,
+    ) {
         let home = timez::local(m.now, tz);
         let mut cx = Ctx {
             cv: &mut self.cv,
@@ -1523,8 +1529,7 @@ impl Renderer {
             m,
             tz,
             home,
-            lat,
-            lon,
+            spot,
             enter: 1.0,
             sch,
             prog_n: 0,
