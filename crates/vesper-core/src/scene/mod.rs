@@ -314,6 +314,13 @@ pub(crate) fn offline_empty(m: &Model) -> bool {
     matches!(m.link, Link::Offline { .. }) && m.widgets == &WidgetSet::default()
 }
 
+/// The instant `w` was read, when nothing has been read since for over `after` seconds: the hub
+/// marked it stale, or the wall cannot reach the hub.
+pub(crate) fn old_at<P>(m: &Model, w: &vesper_types::WidgetData<P>, after: f64) -> Option<f64> {
+    let out = w.stale || matches!(m.link, Link::Offline { .. });
+    timez::parse_iso(&w.updated_at).filter(|t| out && m.now - t > after)
+}
+
 /// Which screen shows at `m.now`, how far into its dwell, and the slide. Each screen stays for
 /// its own dwell; the rotation repeats every sum of them, counted on the rotation's clock
 /// (`message::rotation_now`: the wall's own, less the time messages held it).
@@ -551,6 +558,19 @@ impl<'a> Ctx<'a> {
     /// A local time's hours and minutes in the layout's clock format.
     pub(crate) fn hm(&self, l: &Local) -> String {
         crate::format::local_hm(self.m.formats(), l)
+    }
+
+    /// When `w` was read ("14:05", "Mon 14:05", "15 Oct"), if it is too old to pass for now: the
+    /// hub could not read it again, or the wall cannot reach the hub, for over `after` seconds.
+    pub(crate) fn old_since<P>(
+        &self,
+        w: &vesper_types::WidgetData<P>,
+        after: f64,
+    ) -> Option<String> {
+        old_at(self.m, w, after).map(|t| {
+            let local = |t: f64| timez::local(t, self.tz);
+            crate::format::when(self.m.formats(), &local(self.m.now), &local(t))
+        })
     }
 
     /// A Celsius reading in the layout's unit.

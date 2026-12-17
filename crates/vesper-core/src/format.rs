@@ -216,6 +216,24 @@ pub fn local_hm(f: impl Into<Clocking>, l: &Local) -> String {
     hm(f, l.h, l.m)
 }
 
+/// When something happened, read at `now`: "14:05" today, "Mon 14:05" within the last six days,
+/// "15 Oct" before that (a week back the weekday would be today's own).
+pub fn when(f: Formats, now: &Local, t: &Local) -> String {
+    let day = |l: &Local| chrono::NaiveDate::from_ymd_opt(l.year, l.month, l.day);
+    let days = day(now)
+        .zip(day(t))
+        .map_or(0, |(a, b)| (a - b).num_days().abs());
+    match days {
+        0 => local_hm(f, t),
+        1..=6 => format!(
+            "{} {}",
+            &WEEKDAYS[(t.weekday % 7) as usize][..3],
+            local_hm(f, t)
+        ),
+        _ => short_date(f.date, t),
+    }
+}
+
 /// An `HH:MM` string from a feed (prayer times) in the format. On a 24-hour clock with its
 /// leading zero, or when it does not parse, it is returned as it came.
 pub fn hm_str(f: impl Into<Clocking>, s: &str) -> String {
@@ -266,6 +284,35 @@ mod tests {
     /// 2026-10-22 14:05:09 in Cairo.
     fn l() -> Local {
         local(1792667109.0, zone("Africa/Cairo"))
+    }
+
+    #[test]
+    fn a_past_time_says_its_day_unless_it_is_today() {
+        let (f, day, now) = (Formats::default(), 86_400.0, 1792667109.0);
+        let at = |t: f64| {
+            when(
+                f,
+                &local(now, zone("Africa/Cairo")),
+                &local(t, zone("Africa/Cairo")),
+            )
+        };
+        assert_eq!(at(now), "14:05");
+        assert_eq!(at(now - 14.0 * 3600.0), "00:05");
+        assert_eq!(at(now - 15.0 * 3600.0), "Wed 23:05");
+        assert_eq!(at(now - 6.0 * day), "Fri 14:05");
+        // A week back the weekday would be today's own: the date, and no time.
+        assert_eq!(at(now - 7.0 * day), "15 Oct");
+        // A clock that jumped back is no reason to leave the day out.
+        assert_eq!(at(now + day), "Fri 14:05");
+        let us = Formats {
+            clock: ClockFormat::H12,
+            date: DateFormat::MonthDaySlash,
+            ..f
+        };
+        let now_l = local(now, zone("Africa/Cairo"));
+        let at = |t: f64| when(us, &now_l, &local(t, zone("Africa/Cairo")));
+        assert_eq!(at(now - day), "Wed 2:05 PM");
+        assert_eq!(at(now - 30.0 * day), "09/22");
     }
 
     #[test]
