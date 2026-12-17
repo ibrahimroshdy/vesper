@@ -2403,17 +2403,13 @@ fn without_a_panel_address_the_walls_own_is_the_panel() {
         Ok(None),
         "a Secure cookie over plain HTTP"
     );
+    // No wall can use an https address, and a browser can.
+    assert_eq!(
+        panel_url_from("", "https://vesper.example.com", true),
+        some("https://vesper.example.com")
+    );
     assert_eq!(panel_url_from("", "", false), Ok(None));
-    // An address no wall can use is said at start, with the reason.
-    for (wall, why) in [
-        ("https://vesper.example.com", "walls speak plain http"),
-        ("192.168.1.10:7900", "starts with http://"),
-        ("http://", "no host"),
-        ("http://192.168.1.10 :7900", "no spaces"),
-    ] {
-        let e = panel_url_from(PANEL, wall, false).unwrap_err();
-        assert!(e.starts_with("VESPER_WALL_URL") && e.contains(why), "{e}");
-    }
+    assert_eq!(panel_url_from("", "192.168.1.10:7900", false), Ok(None));
     assert!(
         panel_url_from("vesper", WALL, false).is_err(),
         "its own mistake is still said"

@@ -49,12 +49,40 @@ pub struct Install {
     sums: Mutex<HashMap<PathBuf, (SystemTime, u64, String)>>,
 }
 
+/// `VESPER_WALL_URL`, the hub's address as walls reach it: empty is `None`. A wall speaks plain http
+/// only, so one installed with an `https://` address, or with no scheme, could never reach the hub.
+/// The error names the variable.
+fn parse_wall_url(v: &str) -> Result<Option<String>, String> {
+    let v = v.trim();
+    if v.is_empty() {
+        return Ok(None);
+    }
+    let why = match v.strip_prefix("http://") {
+        Some(host) if host.is_empty() || host.starts_with('/') => "the address has no host",
+        Some(_) if v.chars().any(|c| c.is_whitespace() || c.is_control()) => {
+            "an address has no spaces"
+        }
+        Some(_) => return Ok(Some(v.trim_end_matches('/').to_owned())),
+        None if v.starts_with("https://") => {
+            "walls speak plain http to the hub, so give its own port on your network"
+        }
+        None => "a wall address starts with http://",
+    };
+    Err(format!(
+        "VESPER_WALL_URL {v:?}: {why}, like http://192.168.1.10:7900"
+    ))
+}
+
 impl Install {
+    /// A wall address no wall can use is said in the log and counts as not set: `/install` then asks
+    /// for a real one. It never stops the hub, whose browser walls need no such address.
     pub fn new(wall_url: Option<String>, kiosk_dir: PathBuf) -> Self {
+        let wall_url = parse_wall_url(&wall_url.unwrap_or_default()).unwrap_or_else(|e| {
+            crate::log::warn_!("{e}. Until then it counts as not set");
+            None
+        });
         Self {
-            wall_url: wall_url
-                .map(|u| u.trim().trim_end_matches('/').to_owned())
-                .filter(|u| !u.is_empty()),
+            wall_url,
             kiosk_dir,
             sums: Mutex::new(HashMap::new()),
         }

@@ -143,10 +143,9 @@ fn title(s: &str) -> String {
 
 /// The hub, when `DATA_DIR` is set: reads `VESPER_PASSWORD_HASH` (refusing to start on one that is
 /// not an argon2 PHC string), `VESPER_COOKIE_SECURE=1`, `VESPER_TRUSTED_PROXIES` (refusing
-/// one that is not a list of addresses or ranges), `VESPER_WALL_URL` (refusing one that is not an
-/// http address), `VESPER_PANEL_URL` (refusing one that is not an http or https address; unset,
-/// `VESPER_WALL_URL` stands in) and `VESPER_MESSAGE_TOKEN` (refusing one shorter than 32
-/// characters, without repeating it), then opens (creating both) `$DATA_DIR/vesper.db` and seeds
+/// one that is not a list of addresses or ranges), `VESPER_PANEL_URL` (refusing one that is not
+/// an http or https address; unset, `VESPER_WALL_URL` stands in) and `VESPER_MESSAGE_TOKEN`
+/// (refusing one shorter than 32 characters, without repeating it), then opens (creating both) `$DATA_DIR/vesper.db` and seeds
 /// an empty database from the config (its Living room and its built-in template:
 /// `layout_from_config`). `None` without `DATA_DIR`: the server
 /// then behaves exactly as before the hub existed.

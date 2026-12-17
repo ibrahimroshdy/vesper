@@ -33,22 +33,25 @@ fn hub(dir: &Path, env: &[(&str, &str)]) -> Command {
     c
 }
 
-/// Wait for the hub to listen; its address.
-fn listening(hub: &mut Child) -> String {
-    let line = BufReader::new(hub.stderr.take().unwrap())
+/// What the hub says until it listens, and its address; `None` when it stopped instead.
+fn start(hub: &mut Child) -> (String, Option<String>) {
+    let mut said = String::new();
+    let addr = BufReader::new(hub.stderr.take().unwrap())
         .lines()
         .map_while(Result::ok)
-        .find(|l| l.contains("listening on"))
-        .expect("the hub starts");
-    let addr = line.split("listening on ").nth(1).unwrap();
-    addr.split(' ').next().unwrap().to_owned()
+        .find_map(|l| {
+            said += &format!("{l}\n");
+            let at = l.split("listening on ").nth(1)?;
+            Some(at.split(' ').next()?.to_owned())
+        });
+    (said, addr)
 }
 
-fn post(addr: &str, path: &str, body: &str) -> String {
+fn request(addr: &str, what: &str, body: &str) -> String {
     let mut s = std::net::TcpStream::connect(addr).unwrap();
     write!(
         s,
-        "POST {path} HTTP/1.1\r\nHost: hub\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "{what} HTTP/1.1\r\nHost: hub\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     )
     .unwrap();
@@ -72,16 +75,6 @@ fn a_mistake_in_the_environment_stops_the_hub_before_it_makes_a_database() {
             "$argon2id$v=19",
             "Put the hash in single quotes, so its $ signs are kept",
         ),
-        (
-            "VESPER_WALL_URL",
-            "https://vesper.example.com",
-            "walls speak plain http",
-        ),
-        (
-            "VESPER_WALL_URL",
-            "192.168.1.10:7900",
-            "starts with http://",
-        ),
         ("VESPER_PANEL_URL", "vesper", "starts with https://"),
         ("VESPER_TRUSTED_PROXIES", "traefik", "not an address"),
         ("VESPER_MESSAGE_TOKEN", "short", "32"),
@@ -100,6 +93,33 @@ fn a_mistake_in_the_environment_stops_the_hub_before_it_makes_a_database() {
     }
 }
 
+/// A hub whose walls are all browsers works with any address there, so an update must not stop it.
+#[test]
+fn a_wall_address_no_wall_can_use_is_a_warning_and_the_hub_starts() {
+    for (value, says) in [
+        ("https://vesper.example.com", "walls speak plain http"),
+        ("192.168.1.10:7900", "starts with http://"),
+    ] {
+        let dir = fresh("wall-url");
+        let mut h = hub(&dir, &[("VESPER_WALL_URL", value)]).spawn().unwrap();
+        let (said, addr) = start(&mut h);
+        // The installer asks for a real one, rather than set a wall up that reaches nobody.
+        let script = addr.map(|a| request(&a, "GET /install", ""));
+        let _ = h.kill();
+        let _ = h.wait();
+        let script = script.unwrap_or_else(|| panic!("{value} stopped the hub: {said}"));
+        assert!(
+            script.contains("Set VESPER_WALL_URL on the hub"),
+            "{script}"
+        );
+        assert!(
+            said.contains("VESPER_WALL_URL") && said.contains(says),
+            "{said}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 #[test]
 fn a_clean_stop_leaves_everything_in_the_one_database_file() {
     let dir = fresh("clean-stop");
@@ -107,15 +127,15 @@ fn a_clean_stop_leaves_everything_in_the_one_database_file() {
     let mut h = hub(&dir, &[("BACKUP_DIR", backups.to_str().unwrap())])
         .spawn()
         .unwrap();
-    let addr = listening(&mut h);
+    let addr = start(&mut h).1.expect("the hub starts");
     // A wall's connection, open between its polls.
     let mut wall = std::net::TcpStream::connect(&addr).unwrap();
     wall.write_all(b"GET /api/v1/health HTTP/1.1\r\nHost: hub\r\n\r\n")
         .unwrap();
     assert!(wall.read(&mut [0u8; 512]).unwrap() > 0);
-    let r = post(
+    let r = request(
         &addr,
-        "/api/v1/enrol",
+        "POST /api/v1/enrol",
         r#"{"key":"wall-key-aaaaaaaaaaaaaaaaaaaa","version":"0.4.0","profile":{"width":1280,"height":800,"depth":"rgb","refreshSecs":1,"animated":true}}"#,
     );
     assert!(r.starts_with("HTTP/1.1 200"), "{r}");
