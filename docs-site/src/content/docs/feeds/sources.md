@@ -52,7 +52,7 @@ sources: some days past it, AHEAD says the list is due for a review.
 
 | | What the wall shows |
 |---|---|
-| A source fails | Its last good value, marked stale, with the time it was read. It is tried again after half a minute, then after twice as long each time, until its usual schedule is sooner |
+| A source fails | Its last good value, marked stale, with the time it was read. Weather over an hour old says when it is from ("From 14:05", "From Mon 14:05") on NOW and WEATHER, and another day's high, low and passed hours are not shown. It is tried again after half a minute, then after twice as long each time, until its usual schedule is sooner |
 | A source never answered | The widget says so, or gives its space to the others; a screen with nothing to show leaves the rotation |
 | One market fails | That tile says "no reading"; the rest of the board stands |
 | Weather or prayer times not in the config | No weather or prayer data on this hub, whatever the layout's place |
