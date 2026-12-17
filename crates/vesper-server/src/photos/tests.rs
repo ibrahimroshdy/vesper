@@ -340,6 +340,68 @@ async fn an_unreachable_immich_is_passed_over_and_the_folder_fills_every_visit()
     assert_eq!(r.photos.payload().count, 5);
 }
 
+/// A share that drops for a moment: the photos are passed over, not given up until a restart.
+/// Away as a whole, or an empty mount point where the share was.
+#[tokio::test]
+async fn a_folder_that_drops_out_for_a_moment_comes_back() {
+    for empty in [false, true] {
+        let r = rig(&format!("drop-{empty}"), two_photos(), 3, 50);
+        r.photos.refresh(true).await;
+        r.down.store(true, Ordering::SeqCst);
+        let aside = r.folder.with_extension("aside");
+        std::fs::rename(&r.folder, &aside).unwrap();
+        if empty {
+            std::fs::create_dir(&r.folder).unwrap();
+        }
+        for v in 0..6 {
+            assert!(r.photos.photo(Some((1, v)), (64, 36)).await.is_none());
+        }
+        let p = r.photos.payload();
+        assert_eq!(
+            (p.sources[1].count, p.sources[1].skipped),
+            (3, 0),
+            "none refused"
+        );
+        if empty {
+            std::fs::remove_dir(&r.folder).unwrap();
+        }
+        std::fs::rename(&aside, &r.folder).unwrap();
+        // The minute it is passed over for is up.
+        lock(&r.photos.state)
+            .source_mut("folder")
+            .unwrap()
+            .away_until = None;
+        for v in 6..9 {
+            assert!(
+                r.photos.photo(Some((1, v)), (64, 36)).await.is_some(),
+                "visit {v}"
+            );
+        }
+    }
+}
+
+/// One file taken out of the folder: the others go on at once, and it is dealt again when a
+/// listing finds it back.
+#[tokio::test]
+async fn a_file_taken_out_is_passed_over_until_the_next_listing() {
+    let r = rig("taken", two_photos(), 3, 50);
+    r.photos.refresh(true).await;
+    r.down.store(true, Ordering::SeqCst);
+    let aside = r.data.join("p1.jpg");
+    std::fs::rename(r.folder.join("p1.jpg"), &aside).unwrap();
+    for v in 0..6 {
+        assert!(
+            r.photos.photo(Some((1, v)), (64, 36)).await.is_some(),
+            "visit {v}"
+        );
+    }
+    let folder = |r: &Rig| r.photos.payload().sources[1].count;
+    assert_eq!(folder(&r), 2);
+    std::fs::rename(&aside, r.folder.join("p1.jpg")).unwrap();
+    r.photos.refresh(true).await;
+    assert_eq!(folder(&r), 3, "the same file, back");
+}
+
 #[tokio::test]
 async fn a_photo_immich_no_longer_has_is_skipped_for_good() {
     let base = two_photos();

@@ -75,7 +75,8 @@ to the address Immich itself answers on.
 | `folder` | An absolute path inside the hub's container, like `/photos`. Missing or not a folder: the hub does not start, naming `widgets.photos.folder` |
 | Read | JPEG, PNG and WebP files, by their extension, in the folder and every folder below it. Files and folders whose names start with `.` are skipped; links to folders are not followed |
 | Turned | By the photo's EXIF orientation, as a camera or phone writes it |
-| Left out | A file that is not a JPEG, PNG or WebP inside, cannot be read, is over 64 MB, or has more than 40 megapixels: counted in the panel as left out |
+| Left out | A file that is not a JPEG, PNG or WebP inside, is over 64 MB, or has more than 40 megapixels: counted in the panel as left out |
+| Not there for a moment | When the folder cannot be read, or is empty where it was not (a share that dropped out), its photos wait a minute and are tried again. One file that is gone is passed over until the next listing |
 
 Mount it **read-only**: the hub never writes there. The image runs as user 1000, so the files
 must be readable by that user (or by everyone).

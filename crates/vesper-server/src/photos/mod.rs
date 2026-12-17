@@ -101,6 +101,9 @@ struct Source {
     /// Pictures that could not be prepared (too many pixels, broken, gone from Immich): never
     /// dealt again until the source lists them with another version. Always listed ones.
     bad: HashSet<String>,
+    /// Files that could not be read while their folder could: passed over until the next
+    /// listing says whether they are there.
+    gone: HashSet<String>,
     listed_at: Option<DateTime<Utc>>,
     error: Option<String>,
     /// Left out by the last listing (videos are not counted: they are not pictures).
@@ -141,7 +144,11 @@ fn kind_of(key: &str) -> &str {
 fn dealable(sources: &[Source], key: &str, now: Instant) -> bool {
     let kind = kind_of(key);
     sources.iter().any(|s| {
-        s.kind == kind && s.items.contains_key(key) && !s.bad.contains(key) && !s.away(now)
+        s.kind == kind
+            && s.items.contains_key(key)
+            && !s.bad.contains(key)
+            && !s.gone.contains(key)
+            && !s.away(now)
     })
 }
 
@@ -171,7 +178,9 @@ pub struct Ready {
 enum Failed {
     /// The picture itself: never dealt again.
     Bad(String),
-    /// The way to it (Immich down): its source is passed over for a while, the next picture
+    /// This file could not be read just now: not dealt until its source is listed again.
+    Gone(String),
+    /// The way to it (Immich down, the folder's share not there): its source is passed over for a while, the next picture
     /// tried.
     Away(String),
 }
@@ -424,6 +433,7 @@ impl Photos {
                     .zip(old.get(k))
                     .is_some_and(|(new, was)| new.version == was.version)
             });
+            s.gone.clear();
             s.items = items;
             s.skipped = skipped;
             s.listed_at = Some(now);
@@ -441,7 +451,8 @@ impl Photos {
     /// read or written under.
     pub fn payload(&self) -> PhotosPayload {
         let st = lock(&self.state);
-        let shown = |s: &Source| s.items.len().saturating_sub(s.bad.len()) as u32;
+        let out = |s: &Source| s.bad.len() + s.gone.len();
+        let shown = |s: &Source| s.items.len().saturating_sub(out(s)) as u32;
         PhotosPayload {
             count: st.sources.iter().map(shown).sum(),
             sources: st
@@ -454,7 +465,7 @@ impl Photos {
                     listed_at: s.listed_at.map(iso),
                     stale: s.error.is_some(),
                     error: s.error.clone(),
-                    skipped: s.skipped + s.bad.len() as u32,
+                    skipped: s.skipped + out(s) as u32,
                 })
                 .collect(),
             cache_used: self.cache.used(),
@@ -528,6 +539,14 @@ impl Photos {
                     if let Some(s) = st.source_mut(kind_of(&key)) {
                         if s.items.contains_key(&key) {
                             s.bad.insert(key);
+                        }
+                    }
+                }
+                Failed::Gone(why) => {
+                    crate::log::info!("photos: a picture is passed over for now: {why}");
+                    if let Some(s) = st.source_mut(kind_of(&key)) {
+                        if s.items.contains_key(&key) {
+                            s.gone.insert(key);
                         }
                     }
                 }
@@ -632,7 +651,11 @@ impl Photos {
             let b = tokio::task::spawn_blocking(move || folder::read(&root, &rel))
                 .await
                 .map_err(|e| Failed::Away(e.to_string()))?
-                .map_err(Failed::Bad)?;
+                .map_err(|e| match e {
+                    folder::Unread::Bad(why) => Failed::Bad(why),
+                    folder::Unread::File(why) => Failed::Gone(why),
+                    folder::Unread::Folder(why) => Failed::Away(why),
+                })?;
             (turn, b, true)
         } else {
             return Err(Failed::Bad("an unknown source".into()));
@@ -714,6 +737,7 @@ impl Source {
             albums,
             items: Arc::default(),
             bad: HashSet::new(),
+            gone: HashSet::new(),
             listed_at: None,
             error: None,
             skipped: 0,

@@ -177,20 +177,39 @@ impl Folder {
     }
 }
 
+/// Why a listed file was not read.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// Not one to show, whenever it is asked for.
+    Bad(String),
+    /// Only this file: deleted, or not ours to read.
+    File(String),
+    /// The whole folder: a share that dropped out, or the empty mount point it leaves.
+    Folder(String),
+}
+
 /// The bytes of a listed file (`rel` from [`Folder::list`]) under `root`.
-pub fn read(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+pub fn read(root: &Path, rel: &str) -> Result<Vec<u8>, Unread> {
     if rel
         .split('/')
         .any(|p| p == ".." || p.is_empty() || p.starts_with('.'))
     {
-        return Err("not a listed file".into());
+        return Err(Unread::Bad("not a listed file".into()));
     }
+    let unread = |e: std::io::Error| {
+        let there = std::fs::read_dir(root).is_ok_and(|mut d| matches!(d.next(), Some(Ok(_))));
+        if there {
+            Unread::File(format!("cannot read it: {}", e.kind()))
+        } else {
+            Unread::Folder(format!("the folder is not there: {}", e.kind()))
+        }
+    };
     let path = root.join(rel);
-    let md = std::fs::metadata(&path).map_err(|e| format!("cannot read it: {}", e.kind()))?;
+    let md = std::fs::metadata(&path).map_err(unread)?;
     if md.len() > FILE_MAX_BYTES {
-        return Err("the file grew too big".into());
+        return Err(Unread::Bad("the file grew too big".into()));
     }
-    std::fs::read(&path).map_err(|e| format!("cannot read it: {}", e.kind()))
+    std::fs::read(&path).map_err(unread)
 }
 
 #[cfg(test)]
