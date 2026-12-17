@@ -2,11 +2,14 @@
 //! faulty, and every Gatus check as a chip, grouped. The poster colour is the verdict. The top bar
 //! shows it on every screen only when something is wrong; then this screen comes round more often.
 
-use super::{stack, Ctx, Row, Screen};
+use super::{names, old_at, stack, Ctx, Link, Model, Row, Screen};
 use crate::font::{Anchor, Face};
 use crate::palette::{Palette, Rgb};
+use crate::timez;
 use crate::widgets::{OnField, Opts, Region, Scope, Widget};
-use vesper_types::{Choice, DataKey, Layout, NodeStat, OptionSpec, Size, WidgetSet};
+use vesper_types::{
+    Choice, ClusterPayload, DataKey, HomelabCheck, Layout, NodeStat, OptionSpec, Size, WidgetSet,
+};
 
 /// The most machines the band holds.
 const MAX_MACHINES: usize = 3;
@@ -25,65 +28,126 @@ pub struct Status {
     pub short: String,
 }
 
-pub fn status(w: &WidgetSet) -> Status {
-    let checks = w
-        .homelab
-        .as_ref()
-        .filter(|h| !h.payload.is_fixture && !h.payload.checks.is_empty())
-        .map(|h| &h.payload.checks);
-    let (_up, total, down): (usize, usize, Vec<String>) = match checks {
-        Some(c) => (
-            c.iter()
-                .filter(|c| c.status.eq_ignore_ascii_case("up"))
-                .count(),
-            c.len(),
-            c.iter()
-                .filter(|c| !c.status.eq_ignore_ascii_case("up"))
-                .map(|c| c.label.clone())
-                .collect(),
-        ),
-        None => (0, 0, Vec::new()),
-    };
-    let cl = w.cluster.as_ref().map(|c| &c.payload);
-    let alerts = cl.map(|c| c.alerts.len()).unwrap_or(0);
-    let critical = cl.is_some_and(|c| {
-        c.alerts
-            .iter()
-            .any(|a| a.severity.eq_ignore_ascii_case("critical"))
-    });
-    let unhealthy = cl.map(|c| c.pods_unhealthy).unwrap_or(0);
-    let hub_hot = hub_too_hot(w);
-    let full = cl.is_some_and(|c| c.nodes.iter().any(|n| n.disk_pct.is_some_and(|d| d > 90.0)));
+/// How long a reading may go unread before it is no longer news, in seconds.
+const OLD: f64 = 300.0;
 
-    let have_data = total > 0 || cl.is_some();
-    let level = if !down.is_empty() || critical {
-        Level::Bad
-    } else if alerts > 0 || unhealthy > 0 || hub_hot || full {
-        Level::Warn
-    } else if have_data {
-        Level::Ok
-    } else {
-        Level::Unknown
-    };
+/// When `w` was read ("Mon 14:05") and who has not answered since, once it is too old to vouch
+/// for anything: its own source (or `what`, unnamed), or the hub when the wall has lost it.
+fn silent<P>(
+    m: &Model,
+    w: Option<&vesper_types::WidgetData<P>>,
+    what: &str,
+) -> Option<(String, String)> {
+    let w = w?;
+    // By the minute, as the screens are drawn, so a tick never disagrees with the frame.
+    let now = (m.now / 60.0).floor() * 60.0;
+    let mut t = old_at(&Model { now, ..*m }, w, OLD)?;
+    let mut who = if w.source.is_empty() { what } else { &w.source };
+    if let (Link::Offline { last_ok }, false) = (m.link, w.stale) {
+        who = "the hub";
+        t = last_ok.unwrap_or(t);
+    }
+    let local = |t: f64| timez::local(t, timez::zone(m.layout.home_zone()));
+    let when = crate::format::when(m.formats(), &local(now), &local(t));
+    Some((who.to_string(), when))
+}
 
+/// What the homelab's readings can vouch for at `m.now`.
+struct News<'a> {
+    /// The service checks and the cluster's figures, when they are not too old.
+    checks: Option<&'a [HomelabCheck]>,
+    cluster: Option<&'a ClusterPayload>,
+    /// Who has not answered, and since when, for each when they are.
+    no_checks: Option<(String, String)>,
+    no_cluster: Option<(String, String)>,
+}
+
+impl News<'_> {
+    /// Who stopped answering, in as few sentences as say it.
+    fn unheard(&self, services: bool, pods: bool) -> Vec<String> {
+        let (c, k) = (
+            self.no_checks.as_ref().filter(|_| services),
+            self.no_cluster.as_ref().filter(|_| pods),
+        );
+        let say = |who: &str, when: &str| format!("No answer from {who} since {when}");
+        match (c, k) {
+            (Some((a, t)), Some((b, u))) if t == u && a != b => {
+                vec![say(&format!("{a} or {b}"), t)]
+            }
+            (Some(a), Some(b)) if a == b => vec![say(&a.0, &a.1)],
+            _ => c.into_iter().chain(k).map(|(a, t)| say(a, t)).collect(),
+        }
+    }
+}
+
+fn news<'a>(m: &Model<'a>) -> News<'a> {
+    let gatus = m.widgets.homelab.as_ref();
+    let gatus = gatus.filter(|h| !h.payload.is_fixture && !h.payload.checks.is_empty());
+    let cluster = m.widgets.cluster.as_ref();
+    let no_checks = silent(m, gatus, "the service checks");
+    let no_cluster = silent(m, cluster, "the cluster");
+    News {
+        checks: gatus
+            .filter(|_| no_checks.is_none())
+            .map(|h| &h.payload.checks[..]),
+        cluster: cluster.filter(|_| no_cluster.is_none()).map(|c| &c.payload),
+        no_checks,
+        no_cluster,
+    }
+}
+
+/// A service check's last result. One that has none yet is neither up nor down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Check {
+    Down,
+    Waiting,
+    Up,
+}
+
+fn result(c: &HomelabCheck) -> Check {
+    match &c.status {
+        s if s.eq_ignore_ascii_case("up") => Check::Up,
+        s if s.eq_ignore_ascii_case("down") => Check::Down,
+        _ => Check::Waiting,
+    }
+}
+
+/// The verdict on the homelab: the worst of `issues`, so the colour of the field and the rows
+/// under NEEDS A LOOK cannot disagree. Good only on something read and nothing silent.
+pub fn status(m: &Model) -> Status {
+    let iss = issues(m);
+    let n = news(m);
+    let level = match iss.first() {
+        Some(i) => i.level,
+        None if n.checks.is_some() || n.cluster.is_some() => Level::Ok,
+        None => Level::Unknown,
+    };
+    let count = |what: What| iss.iter().filter(|i| i.what == what).count();
+    let s = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+    let pods = n.cluster.map_or(0, |c| c.pods_unhealthy as usize);
     let short = match level {
         Level::Ok => "All good".to_string(),
-        Level::Bad if !down.is_empty() => format!("{} down", down.len()),
-        Level::Bad => "Alert".to_string(),
-        Level::Warn => {
-            if alerts > 0 {
-                format!("{alerts} alert{}", if alerts == 1 { "" } else { "s" })
-            } else if unhealthy > 0 {
-                format!("{unhealthy} pod{}", if unhealthy == 1 { "" } else { "s" })
-            } else if hub_hot {
-                "Hub hot".to_string()
-            } else {
-                "Disk full".to_string()
-            }
-        }
         Level::Unknown => "No data".to_string(),
+        Level::Bad if count(What::Down) > 0 => format!("{} down", count(What::Down)),
+        Level::Bad => "Alert".to_string(),
+        Level::Warn if count(What::Alert) > 0 => s(count(What::Alert), "alert"),
+        Level::Warn if pods > 0 => s(pods, "pod"),
+        Level::Warn => [
+            (What::Hot, "Hub hot"),
+            (What::Disk, "Disk full"),
+            (What::Memory, "Memory full"),
+        ]
+        .iter()
+        .find(|(w, _)| count(*w) > 0)
+        .map_or("CPU busy", |(_, s)| s)
+        .to_string(),
     };
     Status { level, short }
+}
+
+/// No Gatus and no Prometheus: only the machine the hub runs on, and it is not too hot.
+pub fn hub_alone(w: &WidgetSet) -> bool {
+    w.cluster.is_none() && real_checks(w).is_none_or(|h| h.checks.is_empty()) && !hub_too_hot(w)
 }
 
 /// The hub's own machine is over 80 °C (no sensor is no verdict).
@@ -122,7 +186,7 @@ fn short_name(n: &str, prefix: &str) -> String {
 }
 
 /// The prefix of the cluster's node names (`shared_prefix`).
-fn node_prefix(c: &vesper_types::ClusterPayload) -> &str {
+fn node_prefix(c: &ClusterPayload) -> &str {
     let names: Vec<&str> = c.nodes.iter().map(|n| n.name.as_str()).collect();
     shared_prefix(&names)
 }
@@ -147,13 +211,28 @@ struct Machine {
     cpu: Option<f64>,
     mem: Option<f64>,
     disk: Option<f64>,
+    /// Its figures are from a while ago (`sub` says when), so none of them is a warning.
+    old: bool,
+}
+
+impl Machine {
+    /// The colour of a figure's bar, and of the figure.
+    fn colours(&self, v: f64, p: Palette) -> (Rgb, Rgb) {
+        match v {
+            _ if self.old => (p.mute, p.mute),
+            v if v >= 90.0 => (p.red, p.ink),
+            v if v >= 75.0 => (p.amber, p.ink),
+            _ => (p.ink, p.ink),
+        }
+    }
 }
 
 fn join(parts: Vec<Option<String>>) -> String {
     parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 
-fn machines(w: &WidgetSet) -> Vec<Machine> {
+fn machines(m: &Model) -> Vec<Machine> {
+    let w = m.widgets;
     let mut out = Vec::new();
     if let Some(c) = &w.cluster {
         let prefix = node_prefix(&c.payload);
@@ -174,6 +253,7 @@ fn machines(w: &WidgetSet) -> Vec<Machine> {
                 cpu: h.cpu_pct,
                 mem: h.mem_pct,
                 disk: h.disk_pct,
+                old: false,
             });
         }
     } else if let Some(h) = &w.host {
@@ -196,7 +276,16 @@ fn machines(w: &WidgetSet) -> Vec<Machine> {
                 .zip(p.mem_total_bytes)
                 .map(|(u, t)| u as f64 / t as f64 * 100.0),
             disk: None,
+            old: false,
         });
+    }
+    let since = silent(m, w.cluster.as_ref(), "")
+        .or_else(|| silent(m, w.host.as_ref().filter(|_| w.cluster.is_none()), ""));
+    if let Some((_, when)) = since {
+        for m in &mut out {
+            m.sub = format!("as of {when}");
+            m.old = true;
+        }
     }
     out
 }
@@ -213,6 +302,7 @@ fn from_node(n: &NodeStat, prefix: &str) -> Machine {
         cpu: n.cpu_pct,
         mem: n.mem_pct,
         disk: n.disk_pct,
+        old: false,
     }
 }
 
@@ -222,13 +312,22 @@ const CARD_W: f32 = 380.0;
 
 /// A machine card smaller than HOMELAB's (a bigger text size): the name, the readings line, then
 /// each bar with its figure, the bars as tall as there is room for. The readings line goes first.
-fn compact_card(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), m: &Machine, bars: &[&str]) {
+fn compact_card(
+    cx: &mut Ctx,
+    (x, y, w, h): (f32, f32, f32, f32),
+    m: &Machine,
+    others: &[String],
+    bars: &[&str],
+) {
     let p = cx.pal;
     cx.block(x, y, w, h, p.paper);
     let pad = 18.0;
     let inner = w - 2.0 * pad;
-    let name = cx.fit_size(Face::Black, 32.0, 22.0, 0.0, inner, &m.name);
-    let mut rows = vec![Row::new(m.name.clone(), Face::Black, name, 22.0)];
+    let (size, name) = names::fit(cx, Face::Black, (32.0, 22.0), inner, 2, &m.name, others);
+    let mut rows: Vec<Row> = name
+        .iter()
+        .map(|n| Row::new(n.clone(), Face::Black, size, 22.0))
+        .collect();
     // The second line: the readings, when they fit.
     let second = (!m.sub.is_empty())
         .then(|| {
@@ -251,26 +350,28 @@ fn compact_card(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), m: &Machine, b
         rows.push(Row::new(*lab, Face::Black, 44.0, 24.0));
     }
     let at = stack(&rows, h, 14.0, 6.0);
-    let first_bar = 1 + has_second as usize;
+    let first_bar = name.len() + has_second as usize;
     if at[first_bar..].iter().any(Option::is_none) {
         // Not every bar fits under the name: the figures side by side instead, under their
         // labels, so none is dropped.
-        return compact_columns(cx, (x, y, w, h), m, &vals);
+        return compact_columns(cx, (x, y, w, h), m, others, &vals);
     }
-    if let Some((b, s)) = at[0] {
-        cx.t(
-            Face::Black,
-            s,
-            0.0,
-            Anchor::Left,
-            x + pad,
-            y + b,
-            p.ink,
-            1.0,
-            &m.name,
-        );
+    for (n, at) in name.iter().zip(&at) {
+        if let Some((b, s)) = *at {
+            cx.t(
+                Face::Black,
+                s,
+                0.0,
+                Anchor::Left,
+                x + pad,
+                y + b,
+                p.ink,
+                1.0,
+                n,
+            );
+        }
     }
-    if let (true, Some((b, s))) = (has_second, at[1]) {
+    if let (true, Some((b, s))) = (has_second, at[first_bar - 1]) {
         cx.t(
             Face::Bold,
             s,
@@ -307,13 +408,7 @@ fn compact_card(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), m: &Machine, b
         cx.block(bx, y + b - bh, bw, bh, p.paper.mix(p.ink, 0.14));
         let (text, colour) = match v {
             Some(v) => {
-                let c = if *v >= 90.0 {
-                    p.red
-                } else if *v >= 75.0 {
-                    p.amber
-                } else {
-                    p.ink
-                };
+                let (c, figure) = m.colours(*v, p);
                 cx.block(
                     bx,
                     y + b - bh,
@@ -321,7 +416,7 @@ fn compact_card(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), m: &Machine, b
                     bh,
                     c,
                 );
-                (format!("{}", (*v * prog as f64).round() as i64), p.ink)
+                (format!("{}", (*v * prog as f64).round() as i64), figure)
             }
             None => ("–".to_string(), p.mute),
         };
@@ -345,14 +440,13 @@ fn compact_columns(
     cx: &mut Ctx,
     (x, y, w, h): (f32, f32, f32, f32),
     m: &Machine,
+    others: &[String],
     vals: &[(&str, Option<f64>)],
 ) {
     let p = cx.pal;
     cx.block(x, y, w, h, p.paper);
     let pad = 16.0;
     let inner = w - 2.0 * pad;
-    let name = cx.fit_size(Face::Black, 32.0, 22.0, 0.0, inner, &m.name);
-    let mut rows = vec![Row::new(m.name.clone(), Face::Black, name, 22.0)];
     let n = vals.len().max(1) as f32;
     let col = inner / n;
     let figure = vals
@@ -361,26 +455,41 @@ fn compact_columns(
         .fold(44.0f32, |s, t| {
             s.min(cx.fit_size(Face::Black, 44.0, 26.0, 0.0, col - 10.0, &t))
         });
-    rows.push(Row::new("CPU", Face::Black, 22.0, 22.0));
-    rows.push(Row::new("100", Face::Black, figure, 26.0));
-    let at = stack(&rows, h, 10.0, 5.0);
-    if let Some((b, s)) = at[0] {
-        cx.t(
-            Face::Black,
-            s,
-            0.0,
-            Anchor::Left,
-            x + pad,
-            y + b,
-            p.ink,
-            1.0,
-            &m.name,
-        );
+    // A long name on two lines, when the figures still fit under it.
+    let (mut name, mut at) = (Vec::new(), Vec::new());
+    for lines in [2, 1] {
+        let size;
+        (size, name) = names::fit(cx, Face::Black, (32.0, 22.0), inner, lines, &m.name, others);
+        let mut rows: Vec<Row> = name
+            .iter()
+            .map(|n| Row::new(n.clone(), Face::Black, size, 22.0))
+            .collect();
+        rows.push(Row::new("CPU", Face::Black, 22.0, 22.0));
+        rows.push(Row::new("100", Face::Black, figure, 26.0));
+        at = stack(&rows, h, 10.0, 5.0);
+        if at.iter().all(Option::is_some) {
+            break;
+        }
+    }
+    for (n, at) in name.iter().zip(&at) {
+        if let Some((b, s)) = *at {
+            cx.t(
+                Face::Black,
+                s,
+                0.0,
+                Anchor::Left,
+                x + pad,
+                y + b,
+                p.ink,
+                1.0,
+                n,
+            );
+        }
     }
     let prog = cx.prog();
     for (j, (lab, v)) in vals.iter().enumerate() {
         let cx0 = x + pad + j as f32 * col;
-        if let Some((b, _)) = at[1] {
+        if let Some((b, _)) = at[name.len()] {
             cx.t(
                 Face::Black,
                 22.0,
@@ -393,17 +502,14 @@ fn compact_columns(
                 lab,
             );
         }
-        if let Some((b, s)) = at[2] {
+        if let Some((b, s)) = at[name.len() + 1] {
             let (text, c) = match v {
                 Some(v) => {
                     // The figure carries the warning the bar would: red over 90, amber over 75,
                     // where that colour reads on the card.
-                    let c = if *v >= 90.0 {
-                        p.legible(p.red, p.paper)
-                    } else if *v >= 75.0 {
-                        p.legible(p.amber, p.paper)
-                    } else {
-                        p.ink
+                    let c = match m.colours(*v, p) {
+                        (c, _) if m.old => c,
+                        (c, _) => p.legible(c, p.paper),
                     };
                     (format!("{}", (*v * prog as f64).round() as i64), c)
                 }
@@ -415,7 +521,7 @@ fn compact_columns(
 }
 
 /// One usage row: label, a flat bar, the number. Red above 90 %.
-fn row(cx: &mut Ctx, x: f32, y: f32, label: &str, v: Option<f64>) {
+fn row(cx: &mut Ctx, x: f32, y: f32, m: &Machine, label: &str, v: Option<f64>) {
     let p = cx.pal;
     let prog = cx.prog();
     cx.t(
@@ -433,13 +539,7 @@ fn row(cx: &mut Ctx, x: f32, y: f32, label: &str, v: Option<f64>) {
     cx.block(bx, y - 24.0, bw, bh, p.paper.mix(p.ink, 0.14));
     match v {
         Some(v) => {
-            let c = if v >= 90.0 {
-                p.red
-            } else if v >= 75.0 {
-                p.amber
-            } else {
-                p.ink
-            };
+            let (c, figure) = m.colours(v, p);
             cx.block(
                 bx,
                 y - 24.0,
@@ -455,7 +555,7 @@ fn row(cx: &mut Ctx, x: f32, y: f32, label: &str, v: Option<f64>) {
                 Anchor::Right,
                 x + 352.0,
                 y + 4.0,
-                p.ink,
+                figure,
                 1.0,
                 &format!("{shown}"),
             );
@@ -476,85 +576,94 @@ fn row(cx: &mut Ctx, x: f32, y: f32, label: &str, v: Option<f64>) {
     }
 }
 
-/// One thing that needs a look: how bad, and a sentence.
-pub struct Issue {
-    pub level: Level,
-    pub text: String,
+/// What an issue is about, for the words on the top bar's chip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum What {
+    Down,
+    Alert,
+    Pods,
+    Hot,
+    Disk,
+    Memory,
+    Cpu,
+    Silent,
 }
 
-/// Everything faulty, worst first: services down, alerts firing, unhealthy pods, the hub machine's
-/// heat, and any machine close to the limit.
-pub fn issues(w: &WidgetSet) -> Vec<Issue> {
+/// One thing that needs a look: how bad, and a sentence around the name it is about, which is
+/// the part that may be shortened.
+struct Issue {
+    level: Level,
+    what: What,
+    before: &'static str,
+    name: String,
+    after: String,
+}
+
+/// Everything that needs a look, worst first: services down, alerts firing, unhealthy pods, the
+/// hub machine's heat, any machine close to the limit, and whoever has stopped answering.
+fn issues(m: &Model) -> Vec<Issue> {
+    let n = news(m);
     let mut out = Vec::new();
-    if let Some(h) = w.homelab.as_ref().filter(|h| !h.payload.is_fixture) {
-        for c in h
-            .payload
-            .checks
-            .iter()
-            .filter(|c| !c.status.eq_ignore_ascii_case("up"))
-        {
-            out.push(Issue {
-                level: Level::Bad,
-                text: format!("{} is down", c.label),
-            });
-        }
+    let mut add = |level, what, before, name: &str, after: String| {
+        out.push(Issue {
+            level,
+            what,
+            before,
+            name: name.to_string(),
+            after,
+        })
+    };
+    let checks = n.checks.unwrap_or_default();
+    for c in checks.iter().filter(|c| result(c) == Check::Down) {
+        add(Level::Bad, What::Down, "", &c.label, " is down".into());
     }
-    if let Some(c) = w.cluster.as_ref().map(|c| &c.payload) {
+    if let Some(c) = n.cluster {
         for a in &c.alerts {
-            let lvl = if a.severity.eq_ignore_ascii_case("critical") {
+            let level = if a.severity.eq_ignore_ascii_case("critical") {
                 Level::Bad
             } else {
                 Level::Warn
             };
-            out.push(Issue {
-                level: lvl,
-                text: format!("Alert: {}", a.name),
-            });
+            add(level, What::Alert, "Alert: ", &a.name, String::new());
         }
         if c.pods_unhealthy > 0 {
-            out.push(Issue {
-                level: Level::Warn,
-                text: format!(
-                    "{} pod{} not healthy",
-                    c.pods_unhealthy,
-                    if c.pods_unhealthy == 1 { "" } else { "s" }
-                ),
-            });
+            let s = if c.pods_unhealthy == 1 { "" } else { "s" };
+            let after = format!("{} pod{s} not healthy", c.pods_unhealthy);
+            add(Level::Warn, What::Pods, "", "", after);
         }
         let prefix = node_prefix(c);
+        let mut full = |name: &str, what, word: &str, v: Option<f64>| {
+            if let Some(v) = v.filter(|v| *v >= 90.0) {
+                let after = format!(" {word} at {}%", v.round() as i64);
+                add(Level::Warn, what, "", name, after);
+            }
+        };
         for n in &c.nodes {
             let name = short_name(&n.name, prefix);
-            for (what, v) in [
-                ("disk", n.disk_pct),
-                ("memory", n.mem_pct),
-                ("CPU", n.cpu_pct),
-            ] {
-                if let Some(v) = v.filter(|v| *v >= 90.0) {
-                    out.push(Issue {
-                        level: Level::Warn,
-                        text: format!("{name} {what} at {}%", v.round() as i64),
-                    });
-                }
-            }
+            full(&name, What::Disk, "disk", n.disk_pct);
+            full(&name, What::Memory, "memory", n.mem_pct);
+            full(&name, What::Cpu, "CPU", n.cpu_pct);
         }
         if let Some(h) = &c.proxmox {
-            for (what, v) in [("disk", h.disk_pct), ("memory", h.mem_pct)] {
-                if let Some(v) = v.filter(|v| *v >= 90.0) {
-                    out.push(Issue {
-                        level: Level::Warn,
-                        text: format!("Proxmox {what} at {}%", v.round() as i64),
-                    });
-                }
-            }
+            full("Proxmox", What::Disk, "disk", h.disk_pct);
+            full("Proxmox", What::Memory, "memory", h.mem_pct);
         }
     }
-    if hub_too_hot(w) {
-        out.push(Issue {
-            level: Level::Warn,
-            text: "Hub is too hot".to_string(),
-        });
+    if hub_too_hot(m.widgets) && silent(m, m.widgets.host.as_ref(), "").is_none() {
+        add(Level::Warn, What::Hot, "", "", "Hub is too hot".to_string());
     }
-    out.sort_by_key(|i| i.level != Level::Bad);
+    for after in n.unheard(true, true) {
+        add(Level::Unknown, What::Silent, "", "", after);
+    }
+    if !checks.is_empty() && checks.iter().all(|c| result(c) == Check::Waiting) {
+        let after = "The service checks have no results yet".to_string();
+        add(Level::Unknown, What::Silent, "", "", after);
+    }
+    out.sort_by_key(|i| match i.level {
+        Level::Bad => 0,
+        Level::Warn => 1,
+        Level::Unknown | Level::Ok => 2,
+    });
     out
 }
 
@@ -562,6 +671,8 @@ pub fn issues(w: &WidgetSet) -> Vec<Issue> {
 fn group_of(key: &str) -> &str {
     key.split('_').next().unwrap_or(key)
 }
+
+const NO_RESULT: &str = "No result yet";
 
 /// One thing on the services lines, laid out before it is drawn.
 enum Chip {
@@ -574,7 +685,9 @@ enum Chip {
         y: f32,
         w: f32,
         name: String,
-        up: bool,
+        state: Check,
+        /// Says that it has no result yet.
+        note: bool,
     },
     More {
         x: f32,
@@ -605,6 +718,46 @@ fn real_checks(w: &WidgetSet) -> Option<&vesper_types::HomelabPayload> {
         .as_ref()
         .filter(|h| !h.payload.is_fixture)
         .map(|h| &h.payload)
+}
+
+/// The services and the pods in a sentence: how many are up, or who has not said for how long.
+fn headline(m: &Model, services: bool, pods: bool) -> String {
+    let n = news(m);
+    let mut out = n.unheard(services, pods);
+    if let [_, second] = &mut out[..] {
+        *second = second.replacen("No answer", "none", 1);
+    }
+    if let (Some(checks), true) = (n.checks, services) {
+        let of = |r: Check| checks.iter().filter(|c| result(c) == r).count();
+        let (up, down, waiting) = (of(Check::Up), of(Check::Down), of(Check::Waiting));
+        let s = |n: usize| if n == 1 { "" } else { "s" };
+        if waiting == 0 {
+            out.push(format!("{up} of {} services up", checks.len()));
+        } else if waiting == checks.len() {
+            out.push(format!("{waiting} service{} not checked yet", s(waiting)));
+        } else {
+            // "3 of 4 up" would sound like a failure.
+            out.push(format!("{up} service{} up", s(up)));
+            if down > 0 {
+                out.push(format!("{down} down"));
+            }
+            out.push(format!("{waiting} not checked yet"));
+        }
+    } else if services && real_checks(m.widgets).is_some_and(|h| h.checks.is_empty()) {
+        out.push("No checks yet".into());
+    }
+    if let (Some(c), true) = (n.cluster, pods) {
+        if c.pods_total > 0 {
+            out.push(format!(
+                "{} of {} pods running",
+                c.pods_running, c.pods_total
+            ));
+        } else if out.is_empty() {
+            let s = if c.nodes.len() == 1 { "" } else { "s" };
+            out.push(format!("{} machine{s}", c.nodes.len()));
+        }
+    }
+    out.join(", ")
 }
 
 /// The headline: the two counts that matter, big, straight on the status field. The screen's
@@ -658,39 +811,33 @@ impl Widget for HomelabStatus {
     }
     fn draw(&self, cx: &mut Ctx, r: &Region, o: &Opts) -> f32 {
         let fg = cx.on(cx.field);
-        let mut counts = Vec::new();
-        if let Some(h) = real_checks(cx.m.widgets).filter(|_| o.has("parts", "services")) {
-            let up = h
-                .checks
-                .iter()
-                .filter(|c| c.status.eq_ignore_ascii_case("up"))
-                .count();
-            counts.push(format!("{up} of {} services up", h.checks.len()));
-        }
-        if let Some(c) =
-            cx.m.widgets
-                .cluster
-                .as_ref()
-                .filter(|_| o.has("parts", "pods"))
-        {
-            counts.push(format!(
-                "{} of {} pods running",
-                c.payload.pods_running, c.payload.pods_total
-            ));
-        }
-        let text = counts.join(", ");
-        if r.h < 69.5 {
-            // A shorter strip (a bigger text size): as big as its height and width allow,
-            // wrapping onto a second line rather than under 28.
-            let fit = cx.fit_size(Face::Black, 52.0, 28.0, -1.0, r.w - 32.0, &text);
+        let text = headline(cx.m, o.has("parts", "services"), o.has("parts", "pods"));
+        let width = r.w - 32.0;
+        let fits =
+            |cx: &mut Ctx, s: f32| cx.cv.measure(cx.fonts, Face::Black, s, -1.0, &text) <= width;
+        let fit = cx.fit_size(Face::Black, 52.0, 28.0, -1.0, width, &text);
+        if r.h < 69.5 || !fits(cx, fit) {
+            // A shorter strip (a bigger text size) or a long sentence: as big as its height and
+            // width allow, wrapping onto a second line rather than under 28, or under 28 when
+            // the strip has no room for a second line.
             // Room for a comma's tail under the line, too.
-            let size = fit.min((r.h - 20.0) / 0.98).max(22.0);
-            let lines = super::wrap(cx, Face::Black, size, r.w - 32.0, &text);
-            let mut rows: Vec<Row> = lines
+            let tallest = ((r.h - 20.0) / 0.98).max(22.0);
+            let mut size = fit.min(tallest);
+            let two = 20.0 + 2.0 + 1.72 * 22.0;
+            if !fits(cx, size) && r.h < two {
+                size = cx.fit_size(Face::Black, size, 22.0, -1.0, width, &text);
+            }
+            let (lines, pad) = if fits(cx, size) {
+                (vec![text.clone()], 10.0)
+            } else {
+                let pad = 10.0 - (two - r.h).clamp(0.0, 16.0) / 2.0;
+                (super::wrap(cx, Face::Black, size, width, &text), pad)
+            };
+            let rows: Vec<Row> = lines
                 .iter()
                 .map(|l| Row::new(l.clone(), Face::Black, size, 22.0))
                 .collect();
-            let at = cx.stack_in(r.w - 32.0, r.h, 10.0, 2.0, &mut rows);
+            let at = stack(&rows, r.h, pad, 2.0);
             for (row, a) in rows.iter().zip(at) {
                 if let Some((b, s)) = a {
                     cx.t(
@@ -708,10 +855,9 @@ impl Widget for HomelabStatus {
             }
             return r.h;
         }
-        let size = cx.fit_size(Face::Black, 52.0, 28.0, -1.0, r.w - 32.0, &text);
         cx.t(
             Face::Black,
-            size,
+            fit,
             -1.0,
             Anchor::Left,
             r.x + 16.0,
@@ -769,7 +915,7 @@ impl Widget for Machines {
     }
     fn draw(&self, cx: &mut Ctx, r: &Region, o: &Opts) -> f32 {
         let p = cx.pal;
-        let mut ms = machines(cx.m.widgets);
+        let mut ms = machines(cx.m);
         if let Some(names) = o.strs("machines") {
             ms.retain(|m| names.contains(&m.id) || names.contains(&m.name));
         }
@@ -783,29 +929,43 @@ impl Widget for Machines {
             .collect();
         for (i, m) in ms.iter().enumerate() {
             let x = r.x + i as f32 * (w + 12.0);
+            let others: Vec<String> = ms
+                .iter()
+                .filter(|o| o.id != m.id)
+                .map(|o| o.name.clone())
+                .collect();
             if mh < 199.5 || w < CARD_W {
-                compact_card(cx, (x, gy, w, mh), m, &bars);
+                compact_card(cx, (x, gy, w, mh), m, &others, &bars);
                 continue;
             }
             cx.block(x, gy, w, mh, p.paper);
-            cx.t(
-                Face::Black,
-                32.0,
-                0.0,
-                Anchor::Left,
-                x + 22.0,
-                gy + 40.0,
-                p.ink,
-                1.0,
-                &m.name,
-            );
+            let (size, name) =
+                names::fit(cx, Face::Black, (32.0, 22.0), w - 44.0, 2, &m.name, &others);
+            // A name on two lines takes a little from the readings under it.
+            let (first, sub, sub_size) = match name.len() {
+                1 => (40.0, 70.0, 24.0),
+                _ => (30.0, 79.0, 22.0),
+            };
+            for (k, n) in name.iter().enumerate() {
+                cx.t(
+                    Face::Black,
+                    size,
+                    0.0,
+                    Anchor::Left,
+                    x + 22.0,
+                    gy + first + 25.0 * k as f32,
+                    p.ink,
+                    1.0,
+                    n,
+                );
+            }
             cx.t(
                 Face::Bold,
-                24.0,
+                sub_size,
                 0.0,
                 Anchor::Left,
                 x + 22.0,
-                gy + 70.0,
+                gy + sub,
                 p.mute,
                 1.0,
                 &m.sub,
@@ -819,7 +979,7 @@ impl Widget for Machines {
             .filter(|(k, _, _)| o.has("bars", k))
             .enumerate()
             {
-                row(cx, x + 22.0, gy + 110.0 + j as f32 * 38.0, lab, v);
+                row(cx, x + 22.0, gy + 110.0 + j as f32 * 38.0, m, lab, v);
             }
         }
         if ms.is_empty() {
@@ -871,7 +1031,7 @@ impl Widget for NeedsALook {
     }
     fn draw(&self, cx: &mut Ctx, r: &Region, o: &Opts) -> f32 {
         let p = cx.pal;
-        let iss = issues(cx.m.widgets);
+        let iss = issues(cx.m);
         let (x0, ny, cw) = (r.x, r.y, r.w);
         // As many lines as asked for, and as the region has room for.
         let room = (((r.h - 58.0) / 42.0).floor() as usize).max(1);
@@ -924,16 +1084,29 @@ impl Widget for NeedsALook {
             );
             for (k, it) in iss.iter().take(shown).enumerate() {
                 let y = ny + 58.0 + k as f32 * 42.0;
-                let dot = if it.level == Level::Bad {
-                    p.red
-                } else {
-                    p.amber
+                let dot = match it.level {
+                    Level::Bad => p.red,
+                    Level::Warn => p.amber,
+                    _ => p.white,
                 };
                 cx.block(x0 + 22.0, y + 4.0, 26.0, 26.0, dot);
-                let mut text = it.text.clone();
+                let mut after = it.after.clone();
                 if k + 1 == shown && iss.len() > shown {
-                    text = format!("{text}   + {} more", iss.len() - shown);
+                    after = format!("{after}   + {} more", iss.len() - shown);
                 }
+                // The name gives way, never what is said about it.
+                let around = cx.cv.measure(cx.fonts, Face::Black, 32.0, 0.0, it.before)
+                    + cx.cv.measure(cx.fonts, Face::Black, 32.0, 0.0, &after);
+                let (_, name) = names::fit(
+                    cx,
+                    Face::Black,
+                    (32.0, 32.0),
+                    (cw - 88.0) * 32.0 / 22.0 - around - 8.0,
+                    1,
+                    &it.name,
+                    &[],
+                );
+                let text = format!("{}{}{after}", it.before, name.concat());
                 let size = cx.fit_size(Face::Black, 32.0, 22.0, 0.0, cw - 88.0, &text);
                 cx.t(
                     Face::Black,
@@ -998,7 +1171,8 @@ impl Widget for ServiceChecks {
     fn draw(&self, cx: &mut Ctx, r: &Region, o: &Opts) -> f32 {
         let p = cx.pal;
         let fg = cx.on(cx.field);
-        let mut groups: Vec<(&'static str, Vec<(String, bool)>)> = Vec::new();
+        let mut groups: Vec<(&'static str, Vec<(String, Check)>)> = Vec::new();
+        let old = news(cx.m).no_checks;
         let picked = o.strs("checks");
         if let Some(h) = real_checks(cx.m.widgets) {
             for c in h.checks.iter().filter(|c| {
@@ -1008,7 +1182,13 @@ impl Widget for ServiceChecks {
                 })
             }) {
                 let t = group_title(group_of(&c.key));
-                let item = (c.label.clone(), c.status.eq_ignore_ascii_case("up"));
+                // An old result is none.
+                let state = if old.is_some() {
+                    Check::Waiting
+                } else {
+                    result(c)
+                };
+                let item = (c.label.clone(), state);
                 match groups.iter_mut().find(|g| g.0 == t) {
                     Some(g) => g.1.push(item),
                     None => groups.push((t, vec![item])),
@@ -1033,29 +1213,55 @@ impl Widget for ServiceChecks {
         let (left, right, bottom) = (r.x, r.x + r.w, r.y + r.h);
         let mut ops: Vec<Chip> = Vec::new();
         let mut shown = 0usize;
+        // Old results say when they are from, unless a widget beside them does.
+        let said = crate::widgets::placements(cx.m.layout, cx.sch.screen)
+            .iter()
+            .any(|w| matches!(w.widget.kind(), "homelab-status" | "needs-a-look"));
+        let is_old = old.is_some();
+        let mut since = old
+            .filter(|_| !said)
+            .map(|(_, when)| format!("as of {when}"));
+        // Two checks with no result yet say so; after a restart they all would.
+        let waiting = groups.iter().flat_map(|g| &g.1);
+        let waiting = waiting.filter(|c| c.1 == Check::Waiting).count();
+        let note = if waiting <= 2 && !is_old {
+            cx.cv.measure(cx.fonts, Face::Bold, 22.0, 0.0, NO_RESULT) + 10.0
+        } else {
+            0.0
+        };
         'outer: for (title, mut items) in groups {
             items.sort_by_key(|c| c.1);
             let mut x = left + label_w;
-            let mut first = true;
-            for (name, up) in items {
-                let cw = cx.cv.measure(cx.fonts, Face::Black, 22.0, 0.0, &name) + 52.0;
+            let mut titled = false;
+            if let Some(text) = since.take() {
+                let w = cx.cv.measure(cx.fonts, Face::Black, 22.0, 0.0, &text) + 40.0;
+                ops.push(Chip::More { x, y, w, text });
+                x += w + 6.0;
+            }
+            for (name, state) in items {
+                let note = if state == Check::Waiting { note } else { 0.0 };
+                let room = right - left - label_w - 52.0 - note;
+                let (_, name) = names::fit(cx, Face::Black, (22.0, 22.0), room, 1, &name, &[]);
+                let name = name.concat();
+                let cw = cx.cv.measure(cx.fonts, Face::Black, 22.0, 0.0, &name) + 52.0 + note;
                 if x + cw > right {
                     y += lh + 6.0;
                     x = left + label_w;
-                    first = false;
                 }
                 if y + lh > bottom {
                     break 'outer;
                 }
-                if x == left + label_w && first {
+                if !titled {
                     ops.push(Chip::Title { y, text: title });
+                    titled = true;
                 }
                 ops.push(Chip::Check {
                     x,
                     y,
                     w: cw,
                     name,
-                    up,
+                    state,
+                    note: note > 0.0,
                 });
                 shown += 1;
                 x += cw + 6.0;
@@ -1105,15 +1311,22 @@ impl Widget for ServiceChecks {
                         text,
                     );
                 }
-                Chip::Check { x, y, w, name, up } => {
-                    let (tbg, tfg, dot) = if up {
-                        (p.paper, p.ink, p.ok)
-                    } else {
-                        (p.red, p.white, p.white)
+                Chip::Check {
+                    x,
+                    y,
+                    w,
+                    name,
+                    state,
+                    note,
+                } => {
+                    let (tbg, tfg, dot) = match state {
+                        Check::Up => (p.paper, p.ink, p.ok),
+                        Check::Waiting => (p.paper.mix(p.ink, 0.14), p.ink, p.mute),
+                        Check::Down => (p.red, p.white, p.white),
                     };
                     cx.block(x, y, w, lh, tbg);
                     cx.block(x + 12.0, y + 12.0, 18.0, 18.0, dot);
-                    cx.t(
+                    let end = cx.t(
                         Face::Black,
                         22.0,
                         0.0,
@@ -1124,6 +1337,19 @@ impl Widget for ServiceChecks {
                         1.0,
                         &name,
                     );
+                    if note {
+                        cx.t(
+                            Face::Bold,
+                            22.0,
+                            0.0,
+                            Anchor::Left,
+                            x + 50.0 + end,
+                            y + 29.0,
+                            tfg,
+                            1.0,
+                            NO_RESULT,
+                        );
+                    }
                 }
                 Chip::More { x, y, w, text } => {
                     cx.block(x, y, w, lh, p.black);

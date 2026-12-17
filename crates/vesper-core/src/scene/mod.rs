@@ -244,10 +244,6 @@ pub struct Schedule {
     pub index: i64,
 }
 
-fn homelab_level(w: &WidgetSet) -> homelab::Level {
-    homelab::status(w).level
-}
-
 /// Whether a screen has anything to show: one of its widgets does. NOW, WORLD and SKY always
 /// do (the clock and the sky); a MARKETS or MONEY board the layout gives no tickers has nothing.
 /// Nor has HOMELAB with no Prometheus and no Gatus: the hub's own machine, the one reading every
@@ -258,7 +254,7 @@ fn has_content(s: Screen, w: &WidgetSet, layout: &Layout) -> bool {
         widgets: w,
         screen: s,
     };
-    let hub_alone = s == Screen::Homelab && homelab_level(w) == homelab::Level::Unknown;
+    let hub_alone = s == Screen::Homelab && homelab::hub_alone(w);
     widgets::placements(layout, s).iter().any(|p| {
         p.widget.has_data(&p.opts, scope)
             && !(hub_alone && matches!(p.widget.kind(), "machines" | "needs-a-look"))
@@ -267,8 +263,15 @@ fn has_content(s: Screen, w: &WidgetSet, layout: &Layout) -> bool {
 
 /// The screens in rotation: the layout's enabled screens in its order, skipping those with
 /// nothing to show (if that leaves none, its first enabled screen stays, so the wall is never
-/// blank). While the homelab has a problem it comes round after every other screen.
+/// blank). While the homelab has a problem it comes round after every other screen. Every
+/// reading counts as news here; a wall goes by `turns`.
 pub fn rotation(w: &WidgetSet, layout: &Layout) -> Vec<Screen> {
+    turns(&Model::new(0.0, layout, w))
+}
+
+/// `rotation` at `m.now`: a problem last heard of too long ago no longer brings HOMELAB round.
+fn turns(m: &Model) -> Vec<Screen> {
+    let (w, layout) = (m.widgets, m.layout);
     let enabled: Vec<Screen> = layout
         .rotation
         .iter()
@@ -284,7 +287,7 @@ pub fn rotation(w: &WidgetSet, layout: &Layout) -> Vec<Screen> {
     if base.is_empty() {
         base.push(enabled.first().copied().unwrap_or(Screen::Now));
     }
-    if homelab_level(w) == homelab::Level::Bad && base.contains(&Screen::Homelab) {
+    if homelab::status(m).level == homelab::Level::Bad && base.contains(&Screen::Homelab) {
         let mut out = Vec::new();
         for s in base {
             out.push(s);
@@ -351,7 +354,7 @@ pub fn schedule(m: &Model) -> Schedule {
             index: 0,
         };
     }
-    let list = rotation(m.widgets, m.layout);
+    let list = turns(m);
     let dwells: Vec<f64> = list.iter().map(|s| dwell_of(m.layout, *s)).collect();
     let n = list.len() as i64;
     // The rotation's own clock: the wall's, less the time it stood still under messages (W24).
@@ -426,7 +429,7 @@ pub fn photo_visits(m: &Model) -> PhotoVisits {
             next: None,
         };
     }
-    let list = rotation(m.widgets, m.layout);
+    let list = turns(m);
     let n = list.len() as i64;
     let at = |slot: i64| list[slot.rem_euclid(n) as usize];
     let mut drawn = Vec::new();
@@ -1414,7 +1417,7 @@ impl Renderer {
         if self.slide_key == Some(sk) {
             return;
         }
-        let list = rotation(m.widgets, m.layout);
+        let list = turns(m);
         let slot = sch.index;
         let n = list.len() as i64;
         let next = list[((slot + 1).rem_euclid(n)) as usize];
@@ -1624,7 +1627,7 @@ impl Renderer {
 /// needs a look, red when something is down (a layout cannot recolour it).
 pub(crate) fn screen_bg(screen: Screen, m: &Model, p: &Palette) -> Rgb {
     if screen == Screen::Homelab {
-        return match homelab::status(m.widgets).level {
+        return match homelab::status(m).level {
             homelab::Level::Ok => p.green,
             homelab::Level::Warn => p.amber,
             homelab::Level::Bad => p.red,

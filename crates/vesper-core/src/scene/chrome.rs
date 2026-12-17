@@ -318,7 +318,7 @@ fn bar_parts(cx: &mut Ctx, o: &Opts) -> BarParts {
     });
     let mut chips = Vec::new();
     if !super::offline_empty(cx.m) {
-        let st = homelab::status(cx.m.widgets);
+        let st = homelab::status(cx.m);
         if o.flag("alerts") && matches!(st.level, Level::Warn | Level::Bad) {
             chips.push(st.short.to_uppercase());
         }
@@ -439,7 +439,7 @@ pub fn top(cx: &mut Ctx) {
         return;
     }
     // The verdict: a solid colour block you can read from anywhere in the room.
-    let st = homelab::status(cx.m.widgets);
+    let st = homelab::status(cx.m);
     let mut chip_x = name_right + 24.0;
     if o.flag("alerts") && matches!(st.level, Level::Warn | Level::Bad) {
         let bg = match st.level {
@@ -580,7 +580,7 @@ pub fn bottom(cx: &mut Ctx) {
     let (bar, dw, dh) = (bar_y(cx.cv.dh), cx.cv.dw, cx.cv.dh);
     cx.block(-1000.0, bar, dw + 2000.0, dh - bar, p.black);
     let mut shown: Vec<super::Screen> = Vec::new();
-    for t in super::rotation(cx.m.widgets, cx.m.layout) {
+    for t in super::turns(cx.m) {
         if !shown.contains(&t) {
             shown.push(t);
         }
