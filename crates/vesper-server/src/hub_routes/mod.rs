@@ -117,16 +117,36 @@ pub fn parse_panel_url(v: &str) -> Result<Option<String>, String> {
     Ok(Some(v.to_owned()))
 }
 
-/// The panel's address for the claim card: `VESPER_PANEL_URL`, else the walls' own address
-/// (`VESPER_WALL_URL`), where the panel is too. Not when the session cookie is `Secure` and that
-/// address is plain HTTP: a browser would not keep the sign-in there.
-pub fn panel_url_from(panel: &str, wall: &str, secure: bool) -> Result<Option<String>, String> {
-    if let Some(p) = parse_panel_url(panel)? {
-        return Ok(Some(p));
+/// `VESPER_WALL_URL`, the hub's address as walls reach it, checked: empty is `None`. A wall speaks
+/// plain http only, so an `https://` address, or one with no scheme, would leave every wall
+/// installed with it unable to reach the hub. The error names the variable.
+pub fn parse_wall_url(v: &str) -> Result<Option<String>, String> {
+    let v = v.trim();
+    if v.is_empty() {
+        return Ok(None);
     }
-    Ok(parse_panel_url(wall)
-        .unwrap_or(None)
-        .filter(|w| !secure || w.starts_with("https://")))
+    let why = match v.strip_prefix("http://") {
+        Some(host) if host.is_empty() || host.starts_with('/') => "the address has no host",
+        Some(_) if v.chars().any(|c| c.is_whitespace() || c.is_control()) => {
+            "an address has no spaces"
+        }
+        Some(_) => return Ok(Some(v.trim_end_matches('/').to_owned())),
+        None if v.starts_with("https://") => {
+            "walls speak plain http to the hub, so give its own port on your network"
+        }
+        None => "a wall address starts with http://",
+    };
+    Err(format!(
+        "VESPER_WALL_URL {v:?}: {why}, like http://192.168.1.10:7900"
+    ))
+}
+
+/// The panel's address for the claim card: `VESPER_PANEL_URL`, else the walls' own address
+/// (`VESPER_WALL_URL`), where the panel is too. Not when the session cookie is `Secure`: that
+/// address is plain HTTP, and a browser would not keep the sign-in there.
+pub fn panel_url_from(panel: &str, wall: &str, secure: bool) -> Result<Option<String>, String> {
+    let wall = parse_wall_url(wall)?;
+    Ok(parse_panel_url(panel)?.or(wall.filter(|_| !secure)))
 }
 
 impl Hub {
@@ -501,6 +521,13 @@ async fn login(
             "sign-in is not set up: VESPER_PASSWORD_HASH is empty",
         ));
     };
+    // The right password would answer a cookie the browser drops, and an empty form again.
+    if hub.cookie_secure && auth::over_plain_http(&headers) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "This hub accepts sign-in over HTTPS only",
+        ));
+    }
     let client = ip.unwrap_or_else(|| "unknown".into());
     let now = hub.store.now();
     // Counted before the check, so a burst sent at once is held to the same limit.

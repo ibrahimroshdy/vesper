@@ -28,8 +28,10 @@ The sheet asks for a **name** (the installer's `--name` is filled in) and a **la
 poll, about ten seconds.
 
 The QR and the address come from the hub's `VESPER_PANEL_URL`, else from its `VESPER_WALL_URL`
-([environment](/docs/hub/environment/)). A hub with neither sends none: the card shows the code
-and **Open your Vesper panel and type this code**, with no QR. Type the code.
+([environment](/docs/hub/environment/)). A hub with neither sends none, and so does one with
+`VESPER_COOKIE_SECURE=1` and no `VESPER_PANEL_URL`, since nobody can sign in on the walls' plain HTTP
+address there. The card then shows the code and **Open your Vesper panel and type this code**, with
+no QR. Type the code.
 
 ## The code
 

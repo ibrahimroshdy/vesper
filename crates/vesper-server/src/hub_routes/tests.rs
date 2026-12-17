@@ -287,6 +287,63 @@ async fn the_cookie_is_secure_when_asked() {
         .ends_with("; Secure"));
 }
 
+/// A browser drops a `Secure` cookie on plain HTTP, so the right password there gave the empty
+/// form again without a word. The hub says why instead, before it looks at the password.
+#[tokio::test]
+async fn a_secure_hub_refuses_a_sign_in_over_plain_http_and_says_why() {
+    let sign_in = |secure: bool, headers: &'static [(&str, &str)], password: &'static str| async move {
+        let t = hub_with(Some(PASSWORD), secure);
+        let body = Some(json!({ "password": password }));
+        call(&t.state, Method::POST, "/api/v1/auth/login", headers, body).await
+    };
+    let plain: [&[(&str, &str)]; 3] = [
+        &[("origin", "http://192.168.1.10:7900")],
+        &[("x-forwarded-proto", "http")],
+        &[
+            ("origin", "http://vesper.example.com"),
+            ("x-forwarded-proto", "https"),
+        ],
+    ];
+    for headers in plain {
+        for password in [PASSWORD, "nope"] {
+            let r = sign_in(true, headers, password).await;
+            assert_eq!(r.status, StatusCode::FORBIDDEN, "{headers:?}");
+            assert_eq!(
+                r.json()["error"],
+                "This hub accepts sign-in over HTTPS only",
+                "{:?}",
+                r.json()
+            );
+            assert!(!r.headers.contains_key(header::SET_COOKIE));
+        }
+        let r = sign_in(false, headers, PASSWORD).await;
+        assert_eq!(
+            r.status,
+            StatusCode::NO_CONTENT,
+            "no Secure cookie: {headers:?}"
+        );
+    }
+    // HTTPS behind a proxy, named by the browser or the proxy, or by neither (a script through
+    // a proxy that adds nothing), and this machine itself, where browsers keep the cookie.
+    let fine: [&[(&str, &str)]; 8] = [
+        &[],
+        &[("origin", "https://vesper.example.com")],
+        &[
+            ("origin", "https://vesper.example.com"),
+            ("x-forwarded-proto", "http"),
+        ],
+        &[("x-forwarded-proto", "https")],
+        &[("x-forwarded-proto", "https, http")],
+        &[("origin", "null"), ("x-forwarded-proto", "https")],
+        &[("origin", "http://localhost:7900")],
+        &[("origin", "http://[::1]:7900")],
+    ];
+    for headers in fine {
+        let r = sign_in(true, headers, PASSWORD).await;
+        assert_eq!(r.status, StatusCode::NO_CONTENT, "{headers:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_burst_of_wrong_passwords_sent_at_once_is_held_to_five() {
     let t = hub();
@@ -2346,12 +2403,17 @@ fn without_a_panel_address_the_walls_own_is_the_panel() {
         Ok(None),
         "a Secure cookie over plain HTTP"
     );
-    assert_eq!(
-        panel_url_from("", "https://vesper.example.com", true),
-        some("https://vesper.example.com")
-    );
     assert_eq!(panel_url_from("", "", false), Ok(None));
-    assert_eq!(panel_url_from("", "192.168.1.10:7900", false), Ok(None));
+    // An address no wall can use is said at start, with the reason.
+    for (wall, why) in [
+        ("https://vesper.example.com", "walls speak plain http"),
+        ("192.168.1.10:7900", "starts with http://"),
+        ("http://", "no host"),
+        ("http://192.168.1.10 :7900", "no spaces"),
+    ] {
+        let e = panel_url_from(PANEL, wall, false).unwrap_err();
+        assert!(e.starts_with("VESPER_WALL_URL") && e.contains(why), "{e}");
+    }
     assert!(
         panel_url_from("vesper", WALL, false).is_err(),
         "its own mistake is still said"

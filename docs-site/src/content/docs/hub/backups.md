@@ -18,6 +18,10 @@ it a volume of its own ([Docker](/docs/hub/docker/), [Compose](/docs/hub/compose
 [Kubernetes](/docs/hub/kubernetes/)), and copy that volume off the machine the way you copy
 everything else: a backup on the same disk as the database does not survive the disk.
 
+The nightly copy is the one to take. To copy the live database yourself, take the three files
+`vesper.db`, `vesper.db-wal` and `vesper.db-shm` together: while the hub runs, its newest changes are
+in the second. Stopping the hub (`docker stop`) puts everything in `vesper.db` alone.
+
 `/metrics` says when the last nightly run wrote both files and how many failed
 ([monitoring](/docs/hub/monitoring/)).
 
@@ -46,17 +50,23 @@ helper container with both volumes mounted, while the hub is stopped.
 
 ### Docker and Compose
 
+Stop the hub and pick a day:
+
 ```sh
-docker stop vesper                     # with Compose: docker compose stop
-docker run --rm -v vesper-data:/data -v vesper-backups:/backups alpine:3.21 \
-  sh -c 'ls /backups'                  # pick a day
-docker run --rm --user 1000:1000 -v vesper-data:/data -v vesper-backups:/backups alpine:3.21 \
-  sh -c 'cp /backups/vesper-YYYY-MM-DD.db /data/vesper.db && rm -f /data/vesper.db-wal /data/vesper.db-shm'
-docker start vesper                    # with Compose: docker compose start
+docker stop vesper
+docker run --rm -v vesper-backups:/backups alpine:3.21 ls /backups
 ```
 
-With Compose the volumes are named after the project: `vesper_vesper-data` and
-`vesper_vesper-backups` (`docker volume ls`).
+Put that day's copy in place and start again:
+
+```sh
+docker run --rm --user 1000:1000 -v vesper-data:/data -v vesper-backups:/backups alpine:3.21 \
+  sh -c 'cp /backups/vesper-YYYY-MM-DD.db /data/vesper.db && rm -f /data/vesper.db-wal /data/vesper.db-shm'
+docker start vesper
+```
+
+With Compose, `docker compose stop` and `docker compose start`; the volumes are named after the
+project: `vesper_vesper-data` and `vesper_vesper-backups` (`docker volume ls`).
 
 ### Kubernetes
 
@@ -110,10 +120,10 @@ set it). Restoring onto the same volume leaves the key in place. To restore anyw
 copy of `secret.key` with your other secrets, away from the backups, and put it in the new
 `DATA_DIR`, owned by the hub's user, before the hub starts.
 
-It is there once the first calendar is added:
+It is there once the first calendar is added. Copy it out, then move it to where your secrets live:
 
 ```sh
-docker cp vesper:/data/secret.key .    # then move it to where your secrets live
+docker cp vesper:/data/secret.key .
 ```
 
 On Kubernetes, read it from the helper pod [above](#kubernetes), which has both claims.

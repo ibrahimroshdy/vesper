@@ -141,12 +141,14 @@ fn title(s: &str) -> String {
         .join(" ")
 }
 
-/// The hub, when `DATA_DIR` is set: opens (creating both) `$DATA_DIR/vesper.db`, seeds an empty
-/// database from the config (its Living room and its built-in template: `layout_from_config`), and reads `VESPER_PASSWORD_HASH` (refusing to start on one that is
+/// The hub, when `DATA_DIR` is set: reads `VESPER_PASSWORD_HASH` (refusing to start on one that is
 /// not an argon2 PHC string), `VESPER_COOKIE_SECURE=1`, `VESPER_TRUSTED_PROXIES` (refusing
-/// one that is not a list of addresses or ranges), `VESPER_PANEL_URL` (refusing one that is
-/// not an http or https address; unset, `VESPER_WALL_URL` stands in) and `VESPER_MESSAGE_TOKEN` (refusing one shorter than 32
-/// characters, without repeating it). `None` without `DATA_DIR`: the server
+/// one that is not a list of addresses or ranges), `VESPER_WALL_URL` (refusing one that is not an
+/// http address), `VESPER_PANEL_URL` (refusing one that is not an http or https address; unset,
+/// `VESPER_WALL_URL` stands in) and `VESPER_MESSAGE_TOKEN` (refusing one shorter than 32
+/// characters, without repeating it), then opens (creating both) `$DATA_DIR/vesper.db` and seeds
+/// an empty database from the config (its Living room and its built-in template:
+/// `layout_from_config`). `None` without `DATA_DIR`: the server
 /// then behaves exactly as before the hub existed.
 pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
     let Some(dir) = std::env::var_os("DATA_DIR").filter(|d| !d.is_empty()) else {
@@ -158,17 +160,8 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
         return Ok(None);
     };
     let dir = std::path::PathBuf::from(dir);
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| anyhow::anyhow!("DATA_DIR {}: cannot create it: {e}", dir.display()))?;
-    let store = store::Store::open(&dir.join("vesper.db"))
-        .map_err(|e| anyhow::anyhow!("DATA_DIR {}: {e}", dir.display()))?;
-    let first = layout_from_config(cfg);
-    if store.seed_with(&first, &first)? {
-        log::info!(
-            "hub: new database in {}, seeded from the config",
-            dir.display()
-        );
-    }
+    // Every variable is checked before the database is made, so a failed first start leaves
+    // nothing behind.
     let hash = std::env::var("VESPER_PASSWORD_HASH")
         .ok()
         .filter(|h| !h.trim().is_empty());
@@ -211,6 +204,23 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
             "VESPER_MESSAGE_TOKEN is not set; messages come from the panel only"
         }
     );
+    // The key that seals the panel's calendar links and passwords (D49): a bad VESPER_SECRET_KEY
+    // stops the start, naming the variable, never the value.
+    // (`var_os`: a value that is not even text is refused too, not taken for unset.)
+    let key = std::env::var_os("VESPER_SECRET_KEY").map(|v| v.to_string_lossy().into_owned());
+    let secrets = secret::Secrets::load(key.as_deref(), &dir).map_err(|e| anyhow::anyhow!(e))?;
+    log::info!("hub: calendar secrets: {}", secrets.describe());
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| anyhow::anyhow!("DATA_DIR {}: cannot create it: {e}", dir.display()))?;
+    let store = store::Store::open(&dir.join("vesper.db"))
+        .map_err(|e| anyhow::anyhow!("DATA_DIR {}: {e}", dir.display()))?;
+    let first = layout_from_config(cfg);
+    if store.seed_with(&first, &first)? {
+        log::info!(
+            "hub: new database in {}, seeded from the config",
+            dir.display()
+        );
+    }
     // Photos: the prepared pictures under DATA_DIR/photos; the sources are listed once the
     // refreshers start.
     let photos = match &cfg.widgets.photos {
@@ -234,12 +244,7 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
         None => None,
     };
     // Calendars: the config's feeds and the panel's, read here so a change in the panel needs
-    // no restart (W34). The key that seals the panel's links and passwords (D49): a bad
-    // VESPER_SECRET_KEY stops the start, naming the variable, never the value.
-    // (`var_os`: a value that is not even text is refused too, not taken for unset.)
-    let key = std::env::var_os("VESPER_SECRET_KEY").map(|v| v.to_string_lossy().into_owned());
-    let secrets = secret::Secrets::load(key.as_deref(), &dir).map_err(|e| anyhow::anyhow!(e))?;
-    log::info!("hub: calendar secrets: {}", secrets.describe());
+    // no restart (W34).
     let calendars = widgets::calendar::Live::new(
         hub_calendars(cfg),
         Some(widgets::calendar::Panel {

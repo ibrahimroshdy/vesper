@@ -88,7 +88,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         _ => {
-            eprintln!("usage: vesper serve | kiosk | preview OUT.png | probe | hash-password | notices | version\n(see the doc comment in crates/vesper/src/main.rs)");
+            eprintln!("usage: vesper serve | kiosk | preview OUT.png | probe | hash-password | notices | version\nEvery command is explained in the docs: https://ibrahimroshdy.com/vesper/");
             std::process::exit(2)
         }
     }

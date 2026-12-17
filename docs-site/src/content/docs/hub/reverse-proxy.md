@@ -5,13 +5,14 @@ description: The panel over TLS behind a proxy - the Secure cookie, the client's
 
 Put the panel behind TLS when it is reached from anywhere but your own desk. The hub itself speaks
 plain HTTP on one port; a reverse proxy (Caddy, nginx, Traefik, an ingress controller) adds TLS in
-front of it. Two settings tell the hub about the proxy, and walls keep a door that does not go
+front of it. Three settings tell the hub about the proxy, and walls keep a door that does not go
 through it.
 
 | Set | To | Why |
 |---|---|---|
 | `VESPER_COOKIE_SECURE` | `1` | The session cookie gets `Secure`: the browser sends it only over HTTPS |
 | `VESPER_TRUSTED_PROXIES` | The proxy's address or range | The sign-in throttle counts each client by its own address, not the proxy's |
+| `VESPER_PANEL_URL` | The panel's address, `https://vesper.example.com` | The claim card's QR opens the panel there; without it a hub with a `Secure` cookie shows the code alone |
 | `VESPER_WALL_URL` | The hub's own port, plain HTTP | What `/install` gives new walls: the door that skips the proxy |
 
 ## The host and the path
@@ -20,7 +21,7 @@ Give the hub a host name of its own and proxy the whole of it, from `/`: the pan
 (`Path=/`) and the API sit at fixed paths from the root, and the docs at `/docs`, so a sub-path of
 another site is not supported. Nothing in the panel needs WebSockets.
 
-For example, with Caddy, which adds `X-Forwarded-For` by itself:
+For example, with Caddy, which adds `X-Forwarded-For` and `X-Forwarded-Proto` by itself:
 
 ```text
 vesper.example.com {
@@ -35,6 +36,7 @@ location / {
     proxy_pass http://192.168.1.10:7900;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 
@@ -43,8 +45,10 @@ On Kubernetes the Ingress in `deploy/kubernetes` is this proxy ([Kubernetes](/do
 ## The cookie
 
 The session cookie is `vesper_session`, `HttpOnly`, `SameSite=Strict`, 30 days. With
-`VESPER_COOKIE_SECURE=1` it is also `Secure`. Set it only when every way to the panel is HTTPS: a
-browser drops a `Secure` cookie on plain HTTP, so signing in on the plain door then does not hold.
+`VESPER_COOKIE_SECURE=1` it is also `Secure`. A browser drops a `Secure` cookie on plain HTTP, so the
+hub then refuses a sign-in there and the panel says why: "This hub accepts sign-in over HTTPS only".
+It goes by the address the browser says it is on (`Origin`), else by the proxy's
+`X-Forwarded-Proto`. The machine itself, `http://localhost`, is not refused.
 
 ## The client's address
 
@@ -77,5 +81,5 @@ So walls use the hub's own port: with Docker or Compose, the published port
 `VESPER_WALL_URL`. A browser wall at `/display` works through either door; on the plain one it
 keeps working when the proxy does not.
 
-The panel can use the plain door too, from your own network; with `VESPER_COOKIE_SECURE=1` set,
-sign in through the proxy.
+The panel can use the plain door too, from your own network, unless `VESPER_COOKIE_SECURE=1` is set:
+then it signs in through the proxy only.

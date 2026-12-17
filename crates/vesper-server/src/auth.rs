@@ -23,11 +23,20 @@ pub const COOKIE: &str = "vesper_session";
 pub const COOKIE_MAX_AGE: i64 = 30 * 24 * 3600;
 
 /// Whether `hash` is an argon2 PHC string this hub can verify against. Checked at start so a
-/// bad secret stops the process, naming the variable.
+/// bad secret stops the process, naming the variable and the usual mistake: a shell, or Compose,
+/// takes the hash's `$` signs for variables of its own.
 pub fn check_hash(hash: &str) -> Result<(), String> {
-    let h = PasswordHash::new(hash).map_err(|e| {
-        format!("VESPER_PASSWORD_HASH is not an argon2 PHC string ($argon2id$...): {e}")
-    })?;
+    let bad = |why: &str| {
+        format!(
+            "VESPER_PASSWORD_HASH is not the whole line `vesper hash-password` prints \
+             ($argon2id$...): {why}. Put the hash in single quotes, so its $ signs are kept"
+        )
+    };
+    let h = PasswordHash::new(hash).map_err(|e| bad(&e.to_string()))?;
+    // Cut short it still reads as a hash, one no password matches.
+    if h.salt.is_none() || h.hash.is_none() {
+        return Err(bad("its end is missing"));
+    }
     if !h.algorithm.as_str().starts_with("argon2") {
         return Err(format!(
             "VESPER_PASSWORD_HASH uses {}, not argon2",
@@ -60,6 +69,30 @@ pub fn hash_password(password: &str) -> Result<String, String> {
         .hash_password(password.as_bytes(), &salt)
         .map(|h| h.to_string())
         .map_err(|e| e.to_string())
+}
+
+/// Whether a request surely came over plain HTTP, where a browser drops a `Secure` cookie. The
+/// browser's own `Origin` says it best, then the proxy's `X-Forwarded-Proto`; that one is read from
+/// any peer, since who lies about it only loses their own sign-in. With neither there is nothing
+/// to go by. This machine itself is no plain HTTP: browsers keep `Secure` cookies there.
+pub fn over_plain_http(headers: &HeaderMap) -> bool {
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    if let Some((scheme, host)) = text("origin").and_then(|o| o.split_once("://")) {
+        let host = host.strip_prefix("[::1]").map_or_else(
+            || host.rsplit_once(':').map_or(host, |(h, _)| h),
+            |_| "localhost",
+        );
+        return scheme.eq_ignore_ascii_case("http")
+            && host != "localhost"
+            && !host.ends_with(".localhost")
+            && !host
+                .parse::<std::net::Ipv4Addr>()
+                .is_ok_and(|a| a.is_loopback());
+    }
+    // A chain of proxies adds to the list; the first is the one the browser spoke to.
+    text("x-forwarded-proto")
+        .and_then(|v| v.split(',').next())
+        .is_some_and(|p| p.trim().eq_ignore_ascii_case("http"))
 }
 
 /// `Set-Cookie` for a new session.
