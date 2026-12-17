@@ -2,7 +2,7 @@
 //!
 //! - a country's public holidays from Nager.Date (`GET /api/v4/Holidays/{CC}/{year}`, docs at
 //!   nagerholidays.com/api and its OpenAPI `openapi/community-v4.json`, read 2026-11-12): only
-//!   national ones of type `Public`; a country it does not cover answers 204 with no body;
+//!   ones of type `Public` the whole country has; a country it does not cover answers 204 with no body;
 //! - the five Islamic days from Aladhan's Hijri calendar (`GET /v1/hToG/{DD-MM-YYYY}`, OpenAPI
 //!   `v1/documentation/openapi/islamic-calendar/yaml`), "expected" because the moon can move them;
 //! - the Christian days, worked out by `vesper_core::holidays`;
@@ -16,7 +16,7 @@ use crate::http::Http;
 use chrono::{DateTime, Datelike, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use vesper_core::holidays as core;
 use vesper_types::{date_of, day_number, Holiday, HolidayKind, HolidaysPayload, WidgetData};
 
@@ -39,23 +39,67 @@ struct NagerDay {
     name: String,
     #[serde(default)]
     national_holiday: bool,
+    /// The parts of the country that have the day, when not all of it: `GB-SCT`.
+    #[serde(default)]
+    subdivision_codes: Option<Vec<String>>,
     #[serde(default)]
     holiday_types: Vec<String>,
 }
 
+impl NagerDay {
+    fn is_public(&self) -> bool {
+        self.holiday_types.iter().any(|t| t == "Public")
+    }
+
+    fn parts(&self) -> &[String] {
+        self.subdivision_codes.as_deref().unwrap_or_default()
+    }
+}
+
+/// The days that are the country's though each entry is a part's own: the United Kingdom's New
+/// Year's Day is listed as its four nations'. A date counts when its entries together name every
+/// part the whole list does (two at least: one part alone says nothing of the rest), under the
+/// name most of them use.
+fn shared_days(days: &[NagerDay]) -> Vec<(&str, &str)> {
+    let every: BTreeSet<&String> = days.iter().flat_map(NagerDay::parts).collect();
+    let mut dates: BTreeMap<&str, Vec<&NagerDay>> = BTreeMap::new();
+    for d in days.iter().filter(|d| d.is_public()) {
+        dates.entry(&d.date).or_default().push(d);
+    }
+    dates.retain(|_, on| {
+        let parts: BTreeSet<&String> = on.iter().flat_map(|d| d.parts()).collect();
+        every.len() > 1 && parts == every && !on.iter().any(|d| d.national_holiday)
+    });
+    dates
+        .into_iter()
+        .filter_map(|(date, on)| {
+            // The first of the largest: `max_by_key` alone takes the last.
+            let most = on.iter().rev().max_by_key(|d| d.parts().len())?;
+            Some((date, most.name.as_str()))
+        })
+        .collect()
+}
+
 /// A Nager.Date year as public holidays of `country`: national ones of type `Public` only (a
-/// state's own day, an observance or a bank holiday is not the country's public holiday).
+/// state's own day, an observance or a bank holiday is not the country's public holiday), the
+/// days every part of it shares included.
 pub fn parse_nager(body: &str, country: &str) -> Result<Vec<Holiday>, String> {
     let days: Vec<NagerDay> = serde_json::from_str(body)
         .map_err(|e| format!("Nager.Date response failed validation: {e}"))?;
-    Ok(days
+    let mut named: Vec<(&str, &str)> = days
+        .iter()
+        .filter(|d| d.national_holiday && d.is_public())
+        .map(|d| (d.date.as_str(), d.name.as_str()))
+        .chain(shared_days(&days))
+        .collect();
+    named.sort_by_key(|(date, _)| *date);
+    Ok(named
         .into_iter()
-        .filter(|d| d.national_holiday && d.holiday_types.iter().any(|t| t == "Public"))
-        .filter(|d| day_number(&d.date).is_some())
-        .map(|d| Holiday {
-            date: d.date,
+        .filter(|(date, _)| day_number(date).is_some())
+        .map(|(date, name)| Holiday {
+            date: date.to_owned(),
             days: 1,
-            name: d.name,
+            name: name.to_owned(),
             kind: HolidayKind::Public,
             countries: vec![country.to_owned()],
             exchange: None,
@@ -395,6 +439,65 @@ mod tests {
         assert!(names.contains(&"Thanksgiving Day") && names.contains(&"Christmas Day"));
         assert!(!names.contains(&"Good Friday") && !names.contains(&"Lincoln's Birthday"));
         assert!(!names.contains(&"Columbus Day"));
+    }
+
+    /// Nager.Date lists a day the four nations of the United Kingdom share as each nation's own.
+    #[test]
+    fn a_day_every_part_of_the_country_has_is_the_countrys() {
+        let day = |date: &str, name: &str, parts: &[&str]| {
+            serde_json::json!({
+                "date": date, "name": name, "countryCode": "GB",
+                "nationalHoliday": parts.is_empty(),
+                "subdivisionCodes": (!parts.is_empty()).then_some(parts),
+                "holidayTypes": ["Public"],
+            })
+        };
+        let gb = |days: &[Value]| -> Vec<(String, String)> {
+            parse_nager(&serde_json::to_string(days).unwrap(), "GB")
+                .unwrap()
+                .into_iter()
+                .map(|h| (h.date, h.name))
+                .collect()
+        };
+        let own = |v: &[(&str, &str)]| -> Vec<(String, String)> {
+            v.iter()
+                .map(|(d, n)| (d.to_string(), n.to_string()))
+                .collect()
+        };
+        let all = ["GB-ENG", "GB-NIR", "GB-SCT", "GB-WLS"];
+        let list = [
+            day("2027-01-01", "New Year's Day", &all),
+            day("2027-01-02", "2 January", &["GB-SCT"]),
+            day("2027-03-17", "Saint Patrick's Day", &["GB-NIR"]),
+            day("2027-03-26", "Good Friday", &[]),
+            day(
+                "2027-03-29",
+                "Easter Monday",
+                &["GB-ENG", "GB-NIR", "GB-WLS"],
+            ),
+            day("2027-12-25", "Christmas Day", &[]),
+            // Two names for one day: the one most of the country has.
+            day("2027-12-26", "St. Stephen's Day", &["GB-NIR"]),
+            day("2027-12-26", "Boxing Day", &["GB-ENG", "GB-SCT", "GB-WLS"]),
+        ];
+        assert_eq!(
+            gb(&list),
+            own(&[
+                ("2027-01-01", "New Year's Day"),
+                ("2027-03-26", "Good Friday"),
+                ("2027-12-25", "Christmas Day"),
+                ("2027-12-26", "Boxing Day"),
+            ])
+        );
+        // The whole country's own entry wins over its parts', and is said once.
+        let both = [
+            day("2027-12-26", "St. Stephen's Day", &all),
+            day("2027-12-26", "Boxing Day", &[]),
+        ];
+        assert_eq!(gb(&both), own(&[("2027-12-26", "Boxing Day")]));
+        // One part alone in the list is no country.
+        let one = [day("2027-01-02", "2 January", &["GB-SCT"])];
+        assert!(gb(&one).is_empty());
     }
 
     #[test]
