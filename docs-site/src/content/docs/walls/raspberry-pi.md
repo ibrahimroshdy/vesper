@@ -22,7 +22,7 @@ description: A Pi as a wall - the card, the one command, how it draws, how it up
 
 | | |
 |---|---|
-| Display | DRM/KMS, a dumb buffer on `/dev/dri/card0`; `/dev/fb0` when there is no DRM. No browser, no X, no Wayland |
+| Display | DRM/KMS, a dumb buffer on the first `/dev/dri/card*` with a connected screen; `/dev/fb0` when there is none. No browser, no X, no Wayland |
 | Console | Takes `tty1` from the login prompt, switches it to graphics. SSH still works |
 | Size | The panel's own resolution, the 1280 by 800 design scaled to fit, the bars running past the design box on screens that are not 16:10 |
 | Every second | Only the clock's seconds and the changed areas are redrawn |

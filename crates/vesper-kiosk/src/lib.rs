@@ -2,6 +2,7 @@
 //! render with `vesper-core`, push pixels to the display. No browser, no X, no async runtime — two threads and a
 //! framebuffer.
 
+pub mod cards;
 pub mod display;
 pub mod http;
 pub mod hub;

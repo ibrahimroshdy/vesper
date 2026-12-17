@@ -131,9 +131,14 @@ impl DrmDisplay {
 
         let (db, fb) = buffers(&card, &first)?;
         card.set_crtc(crtc, Some(fb), (0, 0), &[conn.handle()], Some(first))
-            .map_err(other(
-                "set_crtc (needs DRM master: run from a VT, not under X)",
-            ))?;
+            .map_err(|e| match e.kind() {
+                // The kernel's answer when another program is DRM master on this card.
+                io::ErrorKind::PermissionDenied => io::Error::new(
+                    io::ErrorKind::ResourceBusy,
+                    "set_crtc: another program holds this screen (a desktop, or another DRM master)",
+                ),
+                _ => other("set_crtc")(e),
+            })?;
         let pitch = db.pitch() as usize;
         let (w, h) = first.size();
         let mut d = Self {

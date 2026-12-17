@@ -6,10 +6,13 @@ description: What a wall says when it cannot start or reach the hub, and what to
 | What you see | What it means | What to do |
 |---|---|---|
 | `no display was found` | No `/dev/dri/card*` and no `/dev/fb0` | Connect the screen before boot and reboot. A VM: add a graphics device. Or use the [browser wall](/docs/walls/browser/) |
+| `a desktop is running on this device` | A desktop (GNOME, KDE) holds the screen, so a wall cannot draw there | Open `HUB/display` in its browser. Or `sudo systemctl set-default multi-user.target`, reboot, run the command again |
+| `starts with https://` | A wall speaks plain http to the hub | Use the hub's wall address, `http://` and a port ([why](/docs/hub/reverse-proxy/#why-walls-skip-the-proxy)) |
 | `the hub ... did not answer` | The device cannot reach the hub | `curl HUB/api/v1/health` from the device. Check the address, the Wi-Fi, that the hub is up |
 | `does not match the hub's checksum` | A damaged download | Run the command again |
 | `does not run on this device` | No build for this processor | `uname -m` must be `aarch64` or `x86_64`; the hub on the latest release |
-| Black screen, the log says `set_crtc` or `DRM master` | The display refused a non-root program | The installer already retries once as root. Else: `User=root` in `/etc/systemd/system/vesper-wall.service`, `sudo systemctl daemon-reload && sudo systemctl restart vesper-wall` |
+| Black screen, the log says `another program holds this screen` | A desktop or another display program started after the wall was installed | Stop it; the wall tries again every few seconds and comes up by itself |
+| Black screen, the log says `set_crtc` and nothing about another program | The display refused a non-root program | The installer already retries once as root. Else: `User=root` in `/etc/systemd/system/vesper-wall.service`, `sudo systemctl daemon-reload && sudo systemctl restart vesper-wall` |
 | The login prompt keeps coming back | `getty@tty1` was started again | `sudo systemctl disable --now getty@tty1`, then `sudo systemctl restart vesper-wall` |
 | The code never appears, the screen says OFFLINE | The wall cannot reach the hub | As "did not answer". It keeps its last layout and recovers by itself |
 | A claimed wall shows a claim code again | The hub forgot it (Forget wall, or a database from before it was claimed) | Claim it again |
@@ -22,8 +25,11 @@ systemctl is-active vesper-wall
 journalctl -u vesper-wall -n 30 --no-pager
 vesper version
 systemctl list-timers vesper-wall-update.timer
-vesper probe                     # what the display stack looks like
+vesper probe
 ```
+
+`journalctl` shows what the wall itself said, its errors included; `vesper probe` what the display
+stack looks like.
 
 ## On the hub
 

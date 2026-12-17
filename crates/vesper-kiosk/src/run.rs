@@ -21,7 +21,7 @@ use vesper_types::{Depth, Layout, Profile};
 
 #[derive(Debug, Clone)]
 pub enum DisplayChoice {
-    /// DRM first, then the framebuffer.
+    /// The first card with a connected screen, then the framebuffer.
     Auto,
     Drm(PathBuf),
     Fb(PathBuf),
@@ -76,20 +76,24 @@ impl Default for Options {
 
 #[cfg(target_os = "linux")]
 fn open_display(choice: &DisplayChoice, size: (u32, u32)) -> Result<Box<dyn Display>> {
+    use crate::{cards, drm_out::DrmDisplay, fbdev::FbDisplay};
     use std::path::Path;
+    let fb = |p: &Path| FbDisplay::open(p).with_context(|| format!("open {}", p.display()));
     match choice {
         DisplayChoice::Png(dir) => Ok(Box::new(PngDir::new(dir.clone(), size)?)),
-        DisplayChoice::Drm(p) => Ok(Box::new(crate::drm_out::DrmDisplay::open(p, None)?)),
-        DisplayChoice::Fb(p) => Ok(Box::new(crate::fbdev::FbDisplay::open(p)?)),
+        DisplayChoice::Drm(p) => Ok(Box::new(DrmDisplay::open(p, None)?)),
+        DisplayChoice::Fb(p) => Ok(Box::new(fb(p)?)),
         DisplayChoice::Auto => {
-            let drm = crate::drm_out::DrmDisplay::open(Path::new("/dev/dri/card0"), None);
-            match drm {
+            let found = cards::cards(Path::new("/dev/dri"));
+            match cards::first_open(&found, |p| DrmDisplay::open(p, None)) {
                 Ok(d) => Ok(Box::new(d)),
+                // `/dev/fb0` would take the picture and nobody would see it. Stop instead: the
+                // service tries again every few seconds, and the log says why.
+                Err(e) if e.held => Err(anyhow!("{e}")),
                 Err(e) => {
                     eprintln!("vesper-kiosk: DRM unavailable ({e}); trying /dev/fb0");
                     Ok(Box::new(
-                        crate::fbdev::FbDisplay::open(Path::new("/dev/fb0"))
-                            .context("no DRM and no /dev/fb0")?,
+                        fb(Path::new("/dev/fb0")).context("no DRM and no /dev/fb0")?,
                     ))
                 }
             }
