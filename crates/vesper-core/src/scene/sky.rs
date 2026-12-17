@@ -23,7 +23,9 @@ fn five(p: &PrayerPayload) -> [(&'static str, &'static str, &String); 5] {
     ]
 }
 
-/// The next prayer after `now`: (name, HH:MM, seconds away). After Isha it is tomorrow's Fajr.
+/// The next prayer after `now`: (name, HH:MM, seconds away). After Isha it is tomorrow's Fajr, a
+/// day after today's: the sun's time, so it is an hour more or less when the clocks change that
+/// night.
 pub(crate) fn next_prayer_in(p: &PrayerPayload, now: f64) -> Option<(String, String, f64)> {
     let tz = timez::zone(&p.timezone);
     for (_, n, s) in five(p) {
@@ -33,8 +35,8 @@ pub(crate) fn next_prayer_in(p: &PrayerPayload, now: f64) -> Option<(String, Str
             }
         }
     }
-    let t = timez::at_hhmm_tomorrow(now, tz, &p.prayers.fajr)?;
-    Some(("Fajr".to_string(), p.prayers.fajr.clone(), t - now))
+    let t = timez::at_hhmm(now, tz, &p.prayers.fajr)? + 86_400.0;
+    Some(("Fajr".to_string(), timez::local(t, tz).hhmm(), t - now))
 }
 
 /// The prayer times a widget draws: the layout's place's (one set per wall).
@@ -408,4 +410,66 @@ fn sun_list(cx: &mut Ctx, r: &Region, o: &Opts) {
         );
     }
     table(cx, r, &rows);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vesper_types::{Hijri, PrayerMethod, Prayers};
+
+    fn cairo(fajr: &str) -> PrayerPayload {
+        PrayerPayload {
+            date: "23-04-2026".into(),
+            weekday: "Thursday".into(),
+            hijri: Hijri {
+                date: "06-11-1447".into(),
+                month: "Dhu al-Qadah".into(),
+                year: "1447".into(),
+            },
+            prayers: Prayers {
+                fajr: fajr.into(),
+                dhuhr: "11:53".into(),
+                asr: "15:29".into(),
+                maghrib: "18:25".into(),
+                isha: "19:45".into(),
+            },
+            method: PrayerMethod {
+                id: 5,
+                name: "Egyptian General Authority of Survey".into(),
+            },
+            timezone: "Africa/Cairo".into(),
+        }
+    }
+
+    /// The times follow the sun, not the clock: the Fajr after a change of the clocks is a day
+    /// after today's, at an hour more or less on the clock.
+    #[test]
+    fn tomorrows_fajr_is_a_day_after_todays_when_the_clocks_change_in_between() {
+        let at = |s: &str| chrono::DateTime::parse_from_rfc3339(s).unwrap().timestamp() as f64;
+        // Cairo goes forward at the end of Thursday 23 April 2026, and back on 29 October.
+        for (now, today, next, when) in [
+            (
+                "2026-04-23T20:00:00Z",
+                "03:52",
+                "04:52",
+                "2026-04-24T01:52:00Z",
+            ),
+            (
+                "2026-10-29T20:00:00Z",
+                "05:40",
+                "04:40",
+                "2026-10-30T02:40:00Z",
+            ),
+            (
+                "2026-12-17T20:00:00Z",
+                "05:14",
+                "05:14",
+                "2026-12-18T03:14:00Z",
+            ),
+        ] {
+            let (name, clock, secs) = next_prayer_in(&cairo(today), at(now)).unwrap();
+            assert_eq!((name.as_str(), clock.as_str()), ("Fajr", next), "{now}");
+            assert_eq!(secs, at(when) - at(now), "{now}");
+        }
+    }
 }

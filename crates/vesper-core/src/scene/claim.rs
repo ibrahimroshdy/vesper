@@ -1,5 +1,5 @@
-//! The cards a wall shows instead of its screens while it talks to the hub: the six-letter code
-//! to claim it, its own name when the panel asks "which one is this", and a calm note while it
+//! The cards a wall shows instead of its screens while it talks to the hub: the six-character
+//! code to claim it, its own name when the panel asks "which one is this", and a calm note while it
 //! looks for a hub it has never reached. Same frame as the screens (the black top bar, the clock
 //! ticking), one flat colour field below it, huge type, nothing under 22 design units.
 //!

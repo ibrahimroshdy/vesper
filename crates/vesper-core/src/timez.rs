@@ -68,17 +68,6 @@ pub fn at_hhmm(unix: f64, tz: Tz, hhmm: &str) -> Option<f64> {
     on_date(NaiveDate::from_ymd_opt(l.year, l.month, l.day)?, tz, hhmm)
 }
 
-/// [`at_hhmm`] on the calendar day after the one that contains `unix` (tomorrow's Fajr, say),
-/// which is 23 or 25 hours away on the night the clocks change, not always 24.
-pub fn at_hhmm_tomorrow(unix: f64, tz: Tz, hhmm: &str) -> Option<f64> {
-    let l = local(unix, tz);
-    on_date(
-        NaiveDate::from_ymd_opt(l.year, l.month, l.day)?.succ_opt()?,
-        tz,
-        hhmm,
-    )
-}
-
 fn on_date(date: NaiveDate, tz: Tz, hhmm: &str) -> Option<f64> {
     let (h, m) = hhmm.split_once(':')?;
     let (h, m) = (h.trim().parse::<u32>().ok()?, m.trim().parse::<u32>().ok()?);
@@ -227,24 +216,6 @@ mod tests {
         let tz = zone("Europe/London");
         let t = at_hhmm(utc("2026-03-29T07:00:00Z"), tz, "01:30").unwrap();
         assert_eq!(t, utc("2026-03-29T01:30:00Z"));
-    }
-
-    #[test]
-    fn the_next_day_is_the_next_calendar_day_across_a_change() {
-        // Cairo goes back an hour at the end of Thursday 29 October 2026. From that evening,
-        // 04:50 tomorrow is 04:50 winter time, 02:50 UTC.
-        let tz = zone("Africa/Cairo");
-        let evening = utc("2026-10-29T17:00:00Z");
-        assert_eq!(
-            at_hhmm_tomorrow(evening, tz, "04:50"),
-            Some(utc("2026-10-30T02:50:00Z"))
-        );
-        // Cairo goes forward at the start of Friday 24 April 2026: 03:40 that day is 00:40 UTC.
-        let evening = utc("2026-04-23T17:00:00Z");
-        assert_eq!(
-            at_hhmm_tomorrow(evening, tz, "03:40"),
-            Some(utc("2026-04-24T00:40:00Z"))
-        );
     }
 
     #[test]

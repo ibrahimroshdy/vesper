@@ -1,8 +1,8 @@
 //! A wall that belongs to a hub (`vesper kiosk --hub URL`).
 //!
 //! On first start it makes a key (32 random bytes, base64url, file `key`, mode 0600, in the state
-//! directory) and enrols with it, sending its display profile; the hub answers with a six-letter
-//! code the wall shows until the owner claims it in the panel. Then, every poll: its layout
+//! directory) and enrols with it, sending its display profile; the hub answers with a
+//! six-character code the wall shows until the owner claims it in the panel. Then, every poll: its layout
 //! (`GET /api/v1/wall`), the shared data (`GET /api/v1/widgets`), and every 30 seconds a heartbeat.
 //! A key the hub has forgotten (401) is thrown away and the wall enrols again with a fresh one.
 //!
