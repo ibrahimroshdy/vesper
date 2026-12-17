@@ -27,7 +27,7 @@ name: Prune old container images
 
 on:
   schedule:
-    - cron: "17 3 * * 0"      # Sundays 03:17 UTC — off-peak, off the hour
+    - cron: "17 3 * * 0"      # Sundays 03:17 UTC, off-peak, off the hour
   workflow_dispatch:
     inputs:
       dry-run:
@@ -88,7 +88,7 @@ jobs:
               return out
 
           def children(pkg, tag):
-              """Digests a tag's index points at — empty for a single-arch image.
+              """Digests a tag's index points at, empty for a single-arch image.
                  Deleting one of these leaves the tag present but unpullable."""
               r = subprocess.run(["docker", "buildx", "imagetools", "inspect",
                                   f"ghcr.io/{OWNER}/{pkg}:{tag}", "--raw"],

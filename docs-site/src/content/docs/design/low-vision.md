@@ -17,7 +17,7 @@ close. Every rule follows from that.
 | **Dimmer at night, never dark** | A bright wall at night glares; a dark one is unreadable | Night and deep palettes, tested |
 | **Tabular digits** | Clocks and prices do not jitter as they change | Inter's tabular figures |
 | **A slow rotation** | Time to read; 14 s a screen by default, 0.9 s wipe, 1.2 s settle | The layout's dwell, 8 to 60 s |
-| **What is wrong comes back** | A service down is seen | HOMELAB after every other screen while something is wrong; the verdict in the top bar on every screen |
+| **What is wrong comes back** | A service down is seen | HOMELAB after every other screen while something is down or needs a look; the verdict in the top bar on every screen |
 | **Every number has its source and time** | Trust, and knowing when it is old | The data type itself; stale values are marked |
 | **Nothing made up** | A blank or a guess is worse than "no reading" | Empty sources collapse or say so |
 | **Nothing cut short** | An ellipsis hides the one word needed | No "..." on the wall or in the panel; names wrap |

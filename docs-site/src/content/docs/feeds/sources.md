@@ -12,9 +12,9 @@ No source needs a key.
 
 | Source | Gives | Read every | Widgets | Switched on by |
 |---|---|---|---|---|
-| [Open-Meteo](https://open-meteo.com/), forecast | The weather now, the next 24 hours, today's high and low | 10 minutes, per place and units in use | Weather, Tiles, 24 hours | `widgets.weather` in the config ([config](/docs/hub/config/)) |
+| [Open-Meteo](https://open-meteo.com/), forecast | The weather now, the next 24 hours, today's high and low | 10 minutes, per place and units in use | Weather, Tiles, 24 hours | Always, unless `sources.weather: false` ([config](/docs/hub/config/)) |
 | Open-Meteo, geocoding | Places by name, for the panel's place picker | On a search, two letters at least; each answer kept a day | The [place picker](/docs/panel/pickers/#places) | Always |
-| [Aladhan](https://aladhan.com/prayer-times-api), timings | The day's prayer times and the Hijri date | Hourly, per place and prayer settings in use | Next prayer, Prayers, Sun path, the Hijri line under the date | `widgets.prayer` in the config |
+| [Aladhan](https://aladhan.com/prayer-times-api), timings | The day's prayer times and the Hijri date | Hourly, per place and prayer settings in use | Next prayer, Prayers, Sun path, the Hijri line under the date | Always, unless `sources.prayer: false` |
 | Aladhan, Hijri to Gregorian | The Islamic days of this Hijri year and the next | Daily | The holidays: AHEAD, NOW's line, Countdown | A layout that shows Islamic days ([your calendar](/docs/panel/your-calendar/)) |
 | [Nager.Date](https://nagerholidays.com/api) | Each country's public holidays | Daily, per country | The holidays | A layout that shows public holidays |
 | Yahoo Finance, chart endpoint | A market's last price, its move, the time it was struck | Every minute, per symbol in use | Board, Ticker | Always ([markets](/docs/feeds/markets/)) |
@@ -55,7 +55,7 @@ sources: some days past it, AHEAD says the list is due for a review.
 | A source fails | Its last good value, marked stale, with the time it was read. Weather over an hour old says when it is from ("From 14:05", "From Mon 14:05") on NOW and WEATHER, and another day's high, low and passed hours are not shown. It is tried again after half a minute, then after twice as long each time, until its usual schedule is sooner |
 | A source never answered | The widget says so, or gives its space to the others; a screen with nothing to show leaves the rotation |
 | One market fails | That tile says "no reading"; the rest of the board stands |
-| Weather or prayer times not in the config | No weather or prayer data on this hub, whatever the layout's place |
+| `sources.weather` or `sources.prayer` set to `false` | No weather or prayer data on this hub, whatever the layout's place |
 | No Gatus | HOMELAB has no service checks |
 | No Prometheus | Machines shows the machine the hub runs on |
 | Neither Gatus nor Prometheus | HOMELAB leaves the rotation until one is connected ([homelab](/docs/feeds/homelab/)) |

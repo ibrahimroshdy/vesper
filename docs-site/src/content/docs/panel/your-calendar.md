@@ -15,7 +15,7 @@ What NOW's card and SKY measure the day by.
 |---|---|---|
 | **Prayer times** | The next prayer, its time, how long until it | The five prayers as ticks on the sun's path and as a list, the next one lit |
 | **Sun times** | The next of sunrise, golden hour and sunset, then the daylight left while the sun is up | Dawn, sunrise, golden hour, sunset and dusk as ticks and as a list |
-| **Off** | What you pick instead (Weather by default; Moon, Countdown, Date or Sun) | What you pick instead in the next prayer's card (Moon by default), and what is ahead, holidays included, in the list |
+| **Off** | What you pick instead (Countdown by default; Weather, Moon, Date, Sun or Agenda) | What you pick instead in the next prayer's card (Countdown by default), and what is ahead, holidays included, in the list |
 
 A new hub's layouts start on **Sun times**. A layout saved before 2026-12-06 keeps what it had:
 **Prayer times** unless it picked another.

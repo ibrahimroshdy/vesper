@@ -326,14 +326,14 @@ ${body}
 // ---------------------------------------------------------------- screens
 
 const SCREEN_WORDS = {
-  now: 'The date, the clock with seconds, the day as a bar from sunrise to sunset, the weather, the next prayer, the moon.',
-  homelab: 'A status banner, CPU, memory and disk for every machine, a tile for every service check, failing first. Its colour is its status: green, amber, red.',
+  now: 'The date, the clock with seconds, the day as a bar from sunrise to sunset, the weather, the next prayer or the sun\'s next moment, the moon.',
+  homelab: 'A status banner, CPU, memory and disk for every machine, a tile for every service check, failing first. Its colour is its status: green, amber, red. It joins the rotation once a Prometheus or a Gatus is connected.',
   world: 'The real day and night line on a map, a card per city with its time.',
-  sky: "The sun's path today, the five prayers, the next one, the moon.",
-  weather: 'Now, the tiles (humidity, wind, rain, high and low), the next 24 hours as one curve.',
-  markets: 'A board: S&P 500, Dow, Nasdaq, Russell 2000, VIX, the 10-year yield, the dollar index. Yahoo Finance, checked every minute.',
-  money: 'A board: EGX30, USD/EGP, gold, silver, Brent, WTI.',
-  ahead: 'The next prayers and events, counting down.',
+  sky: "The sun's path today, its times or the five prayers, the next of them, the moon.",
+  weather: 'Now, the tiles (humidity, wind, rain, high and low), the next 24 hours as a row of bars.',
+  markets: 'A board: S&P 500, Dow, Nasdaq, Russell 2000, VIX, the 10-year yield, the dollar index. Yahoo Finance, checked every minute. Off until you drag it out of Off.',
+  money: 'A board: EGX30, USD/EGP, gold, silver, Brent, WTI. Off until you drag it out of Off.',
+  ahead: 'What is coming: your calendar, the holidays and, when you pick them, the economic releases.',
 };
 
 function screens() {
@@ -369,7 +369,7 @@ ${regions}
 
 The wall's eight screens as Vesper ships them, in their default order, each 14 seconds. Drawn by
 \`vesper-core\` from payloads recorded off a running hub, with a demo homelab in place of a real one
-(\`fixtures/demo\`): by day (12:30 at the default place, Cairo) and by night (21:30, the night
+(\`fixtures/demo\`): by day (12:30 in Cairo, with prayer times on) and by night (21:30, the night
 palette). Other shapes and text sizes: [shapes and sizes](/docs/see/shapes/). Every screen is a [template](/docs/templates/) with a
 [widget](/docs/widgets/) in each region; the panel changes any of them, and adds screens of its own.
 

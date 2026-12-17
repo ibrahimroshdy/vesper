@@ -23,9 +23,9 @@ the icon: name the one on the wall's device something else if both live on one p
 ## The panel
 
 From the browser's menu, **Add to Home Screen** (iOS) or **Install** (Chrome, Edge). It opens from
-the home screen in its own window, with its shell cached; the data is always live from the hub. A
-new release shows **A new version is ready**, with Reload
-([phone and browser](/docs/panel/phone-and-browser/)).
+the home screen in its own window; the data is always live from the hub. Over HTTPS it also keeps
+itself on the device, so it opens at once, and a new release shows **A new version is ready**, with
+Reload ([phone and browser](/docs/panel/phone-and-browser/#install-it-as-an-app)).
 
 ## The wall app
 

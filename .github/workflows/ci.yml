@@ -12,7 +12,7 @@ name: ci
 # merge job creates the git tag BEFORE it names the image, so a run that fails after
 # that point never hands its number to the next run.
 #
-# Multi-arch since 2026-10-19 (ADR-0022): each leg builds natively on its own runner,
+# Multi-arch: each leg builds natively on its own runner,
 # push-by-digest, and the image is named only once both digests exist. Both legs run
 # the same build: the panel and the docs (node stages), the hub for the leg's own
 # arch, and the wall binary for the other arch cross-built with zig, so every image

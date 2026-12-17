@@ -37,7 +37,7 @@ DATA_DIR=/tmp/vesper-data VESPER_PASSWORD_HASH='$argon2id$...' VESPER_WALL_URL=h
 | `vesper-core` | Sun and moon maths, the sun-coloured palette, the screens, widgets and templates. Pure: same inputs, same pixels |
 | `vesper-server` | The API, widgets with stale-on-error caching, and the hub: SQLite, sign-in, owner and wall routes, pictures, backups, the installer |
 | `vesper-kiosk` | The wall: poller and hub client, DRM, fbdev and PNG displays |
-| `vesper` | The binary: `serve`, `kiosk`, `preview`, `probe`, `hash-password`, `version`. Embeds the panel and these docs |
+| `vesper` | The binary: `serve`, `kiosk`, `preview`, `probe`, `hash-password`, `notices`, `version`. Embeds the panel and these docs |
 
 The renderer keeps one invariant above all: a per-second partial update equals a full redraw.
 Golden frame hashes are per platform (`crates/vesper-core/tests/golden/`); a platform with no file

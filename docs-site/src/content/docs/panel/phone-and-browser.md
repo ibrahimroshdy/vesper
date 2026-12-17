@@ -27,8 +27,12 @@ with an ellipsis; names wrap.
 ## Install it as an app
 
 From the browser's menu, **Add to Home Screen** (iOS) or **Install** (Chrome, Edge). It opens
-from the home screen with the shell cached; the data is always live from the hub, never an old
-picture. A new release shows **A new version is ready**, with Reload.
+from the home screen in its own window; the data is always live from the hub, never an old picture.
+
+| The hub's address | What you get |
+|---|---|
+| `https://` ([reverse proxy](/docs/hub/reverse-proxy/)) | The app opens at once from what it keeps, and a new release shows **A new version is ready**, with Reload |
+| Plain `http://` | The same panel, loaded from the hub each time: browsers let a page keep itself only over HTTPS. Chrome and Edge may offer a shortcut instead of **Install** |
 
 ## Colours
 

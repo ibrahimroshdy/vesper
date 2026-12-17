@@ -4,7 +4,7 @@ description: Any screen with a browser is a wall at HUB/display - an iPad, a TV'
 ---
 
 Open `HUB/display` on any device with a screen and a browser: an iPad, a TV's own browser, an
-old laptop, a phone. Scan the QR it shows, done. No install, no sign-in.
+old laptop, a phone. Scan the QR it shows, or type the code in the panel. No install, no sign-in.
 
 | | |
 |---|---|
@@ -35,8 +35,8 @@ a little smaller, so the band never covers the claim card's code or QR.
 
 | Browser | How the screen stays on |
 |---|---|
-| With the Screen Wake Lock API (current Chrome, Edge, Safari and Firefox) | A wake lock, asked for again whenever the page comes back into view |
-| Without it, or when the lock is refused | A tiny muted video (black, 64 by 64 pixels, two seconds, a few kilobytes) kept looping in a corner: a playing video keeps a browser from letting the screen sleep. The hub serves it at `/display/keep-awake.mp4` and `/display/keep-awake.webm` |
+| With the Screen Wake Lock API (current Chrome, Edge, Safari and Firefox), at an `https://` address | A wake lock, asked for again whenever the page comes back into view |
+| Without it, at a plain `http://` address (browsers offer the wake lock on HTTPS only), or when the lock is refused | A tiny muted video (black, 64 by 64 pixels, two seconds, a few kilobytes) kept looping in a corner: a playing video keeps a browser from letting the screen sleep. The hub serves it at `/display/keep-awake.mp4` and `/display/keep-awake.webm` |
 
 Some browsers start either only after a tap: the first tap does both. The page tries again every
 15 seconds, and the panel says which way holds the screen on, or that nothing does.
