@@ -141,7 +141,10 @@ fn undrawable(key: &str, s: &str, what: &str) -> Result<()> {
     };
     Err(StoreError::invalid(
         key,
-        format!("the wall cannot draw {list} in {what}; use letters, digits and punctuation"),
+        format!(
+            "the wall's font cannot draw {list} in {what}: it has Western European letters, digits \
+             and punctuation"
+        ),
     ))
 }
 

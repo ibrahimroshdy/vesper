@@ -12,7 +12,7 @@ use crate::store::{
     self, LayoutFrom, Status, Store, StoreError, TemplateFrom, Throttle, VersionFilter, WallFilter,
 };
 use axum::body::Bytes;
-use axum::extract::{FromRequest, FromRequestParts, Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Path, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 use sha2::Digest;
 use std::sync::Arc;
 use vesper_core::panel::Fit;
-use vesper_core::scene::Screen;
+use vesper_core::scene::{self, Model, Screen};
 use vesper_types::{
     DataKey, Depth, DisplaySettings, Enrol, EnrolReply, Heartbeat, Layout, LayoutError, WidgetSet,
 };
@@ -435,6 +435,7 @@ pub fn routes() -> Router<AppState> {
                 .patch(rename_layout)
                 .delete(delete_layout),
         )
+        .route("/api/v1/layouts/{slug}/turns", get(layout_turns))
         .route("/api/v1/layouts/{slug}/preview.png", post(preview_draft))
         // History.
         .route("/api/v1/versions", get(versions))
@@ -462,7 +463,10 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/search/symbol", get(search_symbol))
         .route("/api/v1/search/country", get(search_country))
         .route("/api/v1/export", get(export))
-        .route("/api/v1/import", post(import))
+        .route(
+            "/api/v1/import",
+            post(import).layer(DefaultBodyLimit::max(IMPORT_MAX)),
+        )
         // Walls, wall side.
         .route("/api/v1/enrol", post(enrol))
         .route("/api/v1/wall", get(wall_state))
@@ -858,6 +862,21 @@ async fn layout(
     Ok(Json(info).into_response())
 }
 
+/// `{ turns }`: the screens that come round on a wall with this layout now, in order, with the
+/// data there is: one with nothing to show is not among them, and while the homelab has a problem
+/// HOMELAB comes after every other. The panel counts down by it.
+async fn layout_turns(
+    State(s): State<AppState>,
+    _: Owner,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let info = blocking(&hub(&s)?.store, move |st| st.layout(&slug)).await?;
+    let widgets = data_for(&s, &info.layout).await;
+    let m = Model::new(unix_now(), &info.layout, &widgets);
+    let turns: Vec<_> = scene::turns(&m).into_iter().map(Screen::id).collect();
+    Ok(Json(json!({ "turns": turns })))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SaveLayout {
@@ -1103,6 +1122,10 @@ async fn export(State(s): State<AppState>, _: Owner) -> ApiResult<Response> {
     )
         .into_response())
 }
+
+/// The largest export taken in. It holds every layout and snapshot whole, so it outgrows the two
+/// megabytes a body may have elsewhere.
+const IMPORT_MAX: usize = 32 << 20;
 
 async fn import(State(s): State<AppState>, _: Owner, body: String) -> ApiResult<Response> {
     let rep = blocking(&hub(&s)?.store, move |st| st.import_yaml(&body)).await?;

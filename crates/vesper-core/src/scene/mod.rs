@@ -270,7 +270,7 @@ pub fn rotation(w: &WidgetSet, layout: &Layout) -> Vec<Screen> {
 }
 
 /// `rotation` at `m.now`: a problem last heard of too long ago no longer brings HOMELAB round.
-fn turns(m: &Model) -> Vec<Screen> {
+pub fn turns(m: &Model) -> Vec<Screen> {
     let (w, layout) = (m.widgets, m.layout);
     let enabled: Vec<Screen> = layout
         .rotation

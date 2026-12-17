@@ -749,6 +749,9 @@
         render();
         later(frameLoop, RETRY_MS);
       } else {
+        // A wall whose hub does not send its picture (it is restarting behind a proxy, or failing)
+        // shows an old one, and says so. Before it is claimed the code is drawn here instead.
+        if (claimed) offline = true;
         frameFailed = true;
         render();
         later(frameLoop, RETRY_MS);

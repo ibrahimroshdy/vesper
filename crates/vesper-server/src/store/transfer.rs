@@ -141,8 +141,19 @@ impl Store {
 
     /// Merge an export file in (see the module docs).
     pub fn import_yaml(&self, text: &str) -> Result<ImportReport> {
-        let file: ExportFile = serde_yaml::from_str(text)
-            .map_err(|e| StoreError::invalid("file", format!("not a Vesper export: {e}")))?;
+        let file: ExportFile = serde_yaml::from_str(text).map_err(|e| {
+            // One of ours with a slip of the hand in it is told where; anything else is not ours.
+            let ours = serde_yaml::from_str::<serde_yaml::Value>(text)
+                .is_ok_and(|v| v.get("vesper").is_some());
+            StoreError::invalid(
+                "file",
+                if ours {
+                    format!("this export does not read: {e}")
+                } else {
+                    "that file is not a Vesper export. Pick one saved with Export.".to_owned()
+                },
+            )
+        })?;
         if file.vesper != 1 {
             return Err(StoreError::invalid(
                 "vesper",
@@ -423,9 +434,28 @@ mod tests {
             )
         );
         assert_eq!(s.layouts(None, None).unwrap().1, 1, "nothing written");
-        assert!(matches!(
-            s.import_yaml("not: [yaml"),
-            Err(StoreError::Invalid { .. })
-        ));
+        // Another file altogether, and an export with a slip of the hand in it.
+        for (text, says) in [
+            (
+                "not: [yaml",
+                "that file is not a Vesper export. Pick one saved with Export.",
+            ),
+            (
+                "shopping:\n- milk\n",
+                "that file is not a Vesper export. Pick one saved with Export.",
+            ),
+            (
+                "vesper: 1\nlayouts:\n- nme: Hall\n",
+                "this export does not read: layouts[0]: ",
+            ),
+        ] {
+            match s.import_yaml(text) {
+                Err(StoreError::Invalid { key, message }) => {
+                    assert_eq!(key, "file");
+                    assert!(message.starts_with(says), "{message}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
     }
 }

@@ -525,6 +525,7 @@ fn owner_routes() -> Vec<(Method, &'static str)> {
         (Method::PATCH, "/api/v1/templates/vesper-default"),
         (Method::DELETE, "/api/v1/templates/vesper-default"),
         (Method::POST, "/api/v1/templates/vesper-default/apply"),
+        (Method::GET, "/api/v1/layouts/living-room/turns"),
         (Method::GET, "/api/v1/catalog"),
         (Method::GET, "/api/v1/search/place?q=London"),
         (Method::GET, "/api/v1/search/symbol?q=gold"),
@@ -1627,6 +1628,68 @@ async fn export_is_yaml_and_import_merges_it_back() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// An export holds every layout and snapshot, so the hub takes back one of any size it writes.
+#[tokio::test]
+async fn an_export_of_many_snapshots_can_be_imported() {
+    let t = hub();
+    let cookie = login(&t.state).await;
+    let mut file: Value = serde_yaml::from_str(
+        &crate::auth::hub_of(&t.state)
+            .unwrap()
+            .store
+            .export_yaml()
+            .unwrap(),
+    )
+    .unwrap();
+    // A comment is the cheapest way past two megabytes; the parser reads all of it.
+    file["exportedAt"] = json!("2027-01-15T08:00:00Z");
+    let yaml = format!(
+        "# {}\n{}",
+        "x".repeat(3 << 20),
+        serde_yaml::to_string(&file).unwrap()
+    );
+    let send = |body: String| {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/import")
+            .header("cookie", &cookie)
+            .body(Body::from(body))
+            .unwrap();
+        crate::router(t.state.clone()).oneshot(req)
+    };
+    assert_eq!(send(yaml).await.unwrap().status(), StatusCode::OK);
+    let huge = send("#".repeat(33 << 20)).await.unwrap();
+    assert_eq!(huge.status(), StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+/// The panel counts down the screens a wall really shows, so the hub says which those are: one
+/// with nothing to show yet is not among them.
+#[tokio::test]
+async fn a_layouts_turns_are_the_screens_that_come_round_now() {
+    let t = hub();
+    let cookie = login(&t.state).await;
+    let c = [("cookie", cookie.as_str())];
+    let on: Vec<String> = Layout::default()
+        .rotation
+        .iter()
+        .filter(|s| s.enabled)
+        .map(|s| s.screen.clone())
+        .collect();
+    assert!(on.contains(&"homelab".to_owned()), "{on:?}");
+    let get = |slug: &str| {
+        let uri = format!("/api/v1/layouts/{slug}/turns");
+        let (state, c) = (t.state.clone(), c);
+        async move { call(&state, Method::GET, &uri, &c, None).await }
+    };
+    let r = get("living-room").await;
+    assert_eq!(r.status, StatusCode::OK);
+    let turns: Vec<String> = serde_json::from_value(r.json()["turns"].clone()).unwrap();
+    assert!(!turns.contains(&"homelab".to_owned()), "{turns:?}");
+    assert!(turns.contains(&"now".to_owned()), "{turns:?}");
+    assert!(turns.iter().all(|s| on.contains(s)), "{turns:?}");
+    assert_eq!(get("nowhere").await.status, StatusCode::NOT_FOUND);
 }
 
 // ── pictures ────────────────────────────────────────────────────────────────

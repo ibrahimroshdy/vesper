@@ -74,6 +74,7 @@ hub. A `url` and a `server` are at most 2048 characters, a username 254, a passw
 | PUT | `/api/v1/layouts/{slug}` | `{ layout, baseRev, summary? }` | `{ rev, versionId, appliedTo }`: a new version, live. 409 when `baseRev` is old |
 | PATCH | `/api/v1/layouts/{slug}` | `{ name }` | Renamed; the slug stays |
 | DELETE | `/api/v1/layouts/{slug}` | | Deleted; 409 while a wall uses it |
+| GET | `/api/v1/layouts/{slug}/turns` | | `{ turns }`: the screens its walls go round now, in order. One with nothing to show yet is not among them |
 | POST | `/api/v1/layouts/{slug}/preview.png` | a layout; `screen`, `before`, `wall` | A draft drawn without saving, its changed areas in `X-Vesper-Changed`. With `wall`, drawn at that wall's shape, edges and text size |
 
 ## History
