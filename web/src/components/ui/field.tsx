@@ -90,7 +90,6 @@ export function SearchField({
   value,
   onChange,
   label,
-  placeholder,
   className,
   autoFocus,
 }: {
@@ -98,7 +97,6 @@ export function SearchField({
   onChange: (v: string) => void;
   /** Says what is searched: "Search walls". */
   label: string;
-  placeholder?: string;
   className?: string;
   autoFocus?: boolean;
 }) {
@@ -108,7 +106,7 @@ export function SearchField({
       <input
         type="search"
         aria-label={label}
-        placeholder={placeholder ?? label}
+        placeholder={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={cn(inputClass, "pl-10 pr-11")}

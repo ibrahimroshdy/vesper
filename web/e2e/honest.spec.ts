@@ -166,3 +166,30 @@ test("the panel's words: a count of one, inches, and what a message cannot hold"
   await page.getByRole("link", { name: "Go to Walls" }).click();
   await expect(page).toHaveURL(/\/walls$/);
 });
+
+test("a prayer widget says what it shows on a layout with sun times", async ({ page }) => {
+  await reset(page, "demo");
+  await signIn(page, "/layouts/living-room");
+  await page.getByRole("button", { name: "Sun times", exact: true }).click();
+  await expect(page.getByText(/^Daily rhythm: sun times/)).toBeVisible();
+  await page.goto("/layouts/living-room/screens/now");
+  await expect(page.getByRole("button", { name: /^Part \d, Next prayer: Shows the next sun time\. Change$/ })).toBeVisible();
+  await openRegion(page, "card2");
+  await expect(editor(page, /^Next prayer/).getByText("Shows the next sun time: this layout's daily rhythm is not prayer times.")).toBeVisible();
+  await shot(page, "sun-part");
+});
+
+test("a search box's hint fits in it on every screen", async ({ page }) => {
+  await reset(page);
+  await signIn(page, "/layouts/living-room/screens/markets");
+  await openRegion(page, "board");
+  await editor(page, /^Board/).getByRole("button", { name: "Add a market" }).click();
+  const search = page.getByRole("dialog", { name: "MARKETS board" }).getByRole("searchbox");
+  const over = await search.evaluate((el: HTMLInputElement) => {
+    const css = getComputedStyle(el);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = css.font;
+    return pen.measureText(el.placeholder).width - (el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight));
+  });
+  expect(over).toBeLessThanOrEqual(0);
+});

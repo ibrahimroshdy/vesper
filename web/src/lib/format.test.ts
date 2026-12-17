@@ -38,7 +38,8 @@ describe("formats", () => {
     expect(dayLabel("2026-11-04", now)).toBe("Wednesday 4 Nov");
   });
   it("a wall in one line of words", () => {
-    expect(wallLine(wall({}), now)).toBe("Online, on MARKETS, v0.5.2");
+    // The screen it last said is up to a minute old; the countdown on its picture says the one now.
+    expect(wallLine(wall({}), now)).toBe("Online, v0.5.2");
     expect(wallLine(wall({ online: false, lastSeenAt: "2026-11-11T12:02:00Z" }), now)).toBe(
       "Offline since 14:02",
     );

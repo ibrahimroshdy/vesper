@@ -164,14 +164,14 @@ test("the markets board: groups, add, full, and the layout's own list", async ({
   await signIn(page, "/layouts/living-room/screens/markets");
   await openRegion(page, "board");
   const ed = editor(page, /^Board/);
-  await expect(ed.getByText("7 of 8 places used. Hold a chip to move it.")).toBeVisible();
+  await expect(ed.getByText("7 of 8 markets. Hold one to move it.")).toBeVisible();
   await ed.getByRole("button", { name: "Add a market" }).click();
   const picker = page.getByRole("dialog", { name: "MARKETS board" });
   await picker.getByRole("button", { name: "Metals", exact: true }).click();
   await expect(picker.getByRole("button", { name: "Add Silver" })).toBeVisible();
   await expect(picker.getByRole("button", { name: "Add Nasdaq" })).toHaveCount(0);
   await picker.getByRole("button", { name: "Add Gold" }).click();
-  await expect(picker.getByText("8 of 8 places used. Hold a chip to move it")).toBeVisible();
+  await expect(picker.getByText("8 of 8 markets. Hold one to move it.")).toBeVisible();
   await picker.getByRole("button", { name: "Add Silver" }).click();
   await expect(picker.getByText("Board is full")).toBeVisible();
   await shot(page, "symbol-picker");

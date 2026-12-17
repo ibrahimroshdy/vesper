@@ -476,7 +476,7 @@ function SymbolsControl({ o, value, set, setError, ctx }: Inner) {
           <Plus className="h-4 w-4" /> Add a market
         </ChipButton>
         <span className="text-small text-mute">
-          {board.length} of {max} places used. Hold a chip to move it.
+          {board.length} of {max} markets. Hold one to move it.
         </span>
       </div>
       <SymbolPicker

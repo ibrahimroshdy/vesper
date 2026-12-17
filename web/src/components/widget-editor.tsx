@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, SIGNED_OUT } from "../api";
 import type { Catalog, Layout, LayoutDetail } from "../api/types";
+import { standsFor } from "../lib/calendar";
 import { summary } from "../lib/diff";
 import { usePosterColour } from "../lib/poster-colour";
 import { rebase, same } from "../lib/rebase";
@@ -159,6 +160,7 @@ function EditorBody({
       </Sheet>
     );
   const def = r.def;
+  const other = standsFor(draft, catalog, screen, r.spec.kind);
   const activeOpt = def?.options.find((o) => o.key === active);
   const lit = activeOpt ? (activeOpt.affects === "self" ? [region] : activeOpt.affects) : [];
 
@@ -214,6 +216,7 @@ function EditorBody({
         </section>
       ) : (
         <>
+          {other && <p className="text-body">{other}: this layout's daily rhythm is not prayer times.</p>}
           {def ? (
             def.options.map((o) => (
               <OptionControl

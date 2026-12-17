@@ -3,7 +3,7 @@
  * dates `11 Nov`, the year only when it is not this year. Calendar days come from the
  * viewer's own zone, never from `toISOString()`. No middle dots: commas.
  */
-import { type Depth, type Profile, screenName, type WallSummary } from "../api/types";
+import { type Depth, type Profile, type WallSummary } from "../api/types";
 
 const parts = (ms: number) => {
   const p = new Intl.DateTimeFormat("en-GB", {
@@ -54,13 +54,10 @@ export function dayLabel(key: string, now = Date.now()): string {
   }).format(noon);
 }
 
-/** One line in words about a wall: `Online, on MARKETS, v0.5.2` or `Offline since 14:02`. */
+/** One line in words about a wall: `Online, v0.5.2` or `Offline since 14:02`. */
 export function wallLine(w: WallSummary, now = Date.now()): string {
   if (w.online) {
-    const bits = ["Online"];
-    if (w.screen) bits.push(`on ${screenName(w.screen)}`);
-    if (w.version) bits.push(w.version);
-    return bits.join(", ");
+    return w.version ? `Online, ${w.version}` : "Online";
   }
   if (!w.lastSeenAt) return "Not seen yet";
   return `Offline since ${when(w.lastSeenAt, now)}`;

@@ -85,6 +85,19 @@ export function closuresMissing(cal: CalendarCatalog, year: number): string[] {
 /** A widget kind's name from the catalog ("weather-now" to "Weather"). */
 export const widgetName = (cat: Catalog, kind: string) => cat.widgets.find((w) => w.kind === kind)?.name ?? kind;
 
+/**
+ * What a prayer widget shows when the layout's daily rhythm is not prayer times, as the wall draws
+ * it (W8); null when it shows what its name says.
+ */
+export function standsFor(l: Layout, cat: Catalog, screen: string, kind: string): string | null {
+  const { rhythm, instead } = calendarOf(l);
+  if (rhythm === "prayer") return null;
+  if (kind === "next-prayer")
+    return rhythm === "sun" ? "Shows the next sun time" : `Shows ${widgetName(cat, screen === "sky" ? instead.sky : instead.now)} instead`;
+  if (kind === "prayer-list") return rhythm === "sun" ? "Shows the day's sun times" : "Shows what is ahead";
+  return null;
+}
+
 /** What the calendar changed, one line each, as the hub says it (store/summary.rs). */
 export function calendarChanges(a: Layout, b: Layout, cat?: Catalog): string[] {
   const named = (kind: string) => (cat ? widgetName(cat, kind) : kind);

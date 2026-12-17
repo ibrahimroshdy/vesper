@@ -20,6 +20,9 @@ What NOW's card and SKY measure the day by.
 A new hub's layouts start on **Sun times**. A layout saved before 2026-12-06 keeps what it had:
 **Prayer times** unless it picked another.
 
+On a screen's page these parts keep their names, **Next prayer** and **Prayers**. Without prayer
+times each says what it shows there, such as "Shows the next sun time".
+
 Sun times are worked out on the wall from the place's position: nothing is fetched. Dawn and
 dusk are when the sun is 6 degrees below the horizon; golden hour starts when it sinks under
 6 degrees above it. Far north and far south, a day the sun never sets says "Sun up all day" and

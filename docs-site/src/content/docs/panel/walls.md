@@ -17,7 +17,7 @@ hub's live picture of it.
 | Part | What it says or does |
 |---|---|
 | **Waiting** | Each wall showing a claim code: the code, its screen and colours, since when. **Claim** opens the [claim sheet](/docs/walls/claim/) |
-| A wall's card | The mirror (what it draws now, redrawn every second while on screen), its name, one line in words ("Online, on WORLD, vX.Y.Z" or "Offline since 14:02") and its layout. The screen on now and its seconds left as a ring |
+| A wall's card | The mirror (what it draws now, redrawn every second while on screen), its name, one line in words ("Online, vX.Y.Z" or "Offline since 14:02") and its layout. The screen on now and its seconds left as a ring |
 | Search, status, groups | Search by name; All, Online, Offline; no groups or by layout. In the URL |
 | **Messages** | How many messages are up, and the way to **Messages**: write a few words, every wall or some, for 1, 5 or 15 minutes or an hour; the ones up with their time left, **End** each, **End all** ([messages](/docs/hub/messages/)) |
 | **Claim a wall** | Type a code |

@@ -32,7 +32,7 @@ test("sign in, then the walls", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/walls$/);
   await expect(page.getByRole("main").getByText("Living room", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/^Online, on [A-Z]+/)).toBeVisible();
+  await expect(page.getByText(/^Online, v/)).toBeVisible();
   await expect(page.getByRole("img", { name: "What Living room shows now" })).toBeVisible();
   await shot(page, "walls");
 });

@@ -88,7 +88,7 @@ export function SymbolPicker({
           {!single && (
             <>
               <p className="text-small font-bold text-mute">
-                {board.length} of {max} places used{board.length > 1 ? ". Hold a chip to move it" : ""}
+                {board.length} of {max} markets{board.length > 1 ? ". Hold one to move it." : ""}
               </p>
               {board.length > 0 && (
                 <SortableChips
@@ -101,7 +101,7 @@ export function SymbolPicker({
               {why && <p className="text-small font-bold text-hot">{why}</p>}
             </>
           )}
-          <SearchField label="Search markets" placeholder="Search a market, a currency, a metal" value={q} onChange={setQ} />
+          <SearchField label="Search markets" value={q} onChange={setQ} />
           <div role="group" aria-label="Groups" className="flex flex-wrap gap-1.5">
             <ChipButton current={group === null} onClick={() => setGroup(null)}>
               All

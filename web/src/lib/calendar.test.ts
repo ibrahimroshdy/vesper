@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { CalendarCatalog, Layout, Place } from "../api/types";
+import type { CalendarCatalog, Catalog, Layout, Place } from "../api/types";
 import { DEFAULT_CALENDAR } from "../api/types";
 import { defaultLayout } from "../mock/seed";
 import { validate } from "../mock/validate";
@@ -18,10 +18,12 @@ import {
   hijriOn,
   holidayCountries,
   placeCountry,
+  standsFor,
   withCalendar,
 } from "./calendar";
 
-const cal = JSON.parse(readFileSync(new URL("../../../fixtures/hub/catalog.json", import.meta.url), "utf8")).calendar as CalendarCatalog;
+const cat = JSON.parse(readFileSync(new URL("../../../fixtures/hub/catalog.json", import.meta.url), "utf8")) as Catalog;
+const cal = cat.calendar as CalendarCatalog;
 const base = (): Layout => ({ ...defaultLayout(), screens: {}, custom: [] });
 const london: Place = { name: "London", country: "United Kingdom", admin: "England", lat: 51.5, lon: -0.12, zone: "Europe/London" };
 
@@ -37,6 +39,18 @@ describe("your calendar", () => {
     expect(hijriOn(DEFAULT_CALENDAR)).toBe(true);
     expect(hijriOn({ ...DEFAULT_CALENDAR, rhythm: "sun" })).toBe(false);
     expect(hijriOn({ ...DEFAULT_CALENDAR, rhythm: "sun", hijri: true })).toBe(true);
+  });
+
+  it("a prayer widget says what it shows when the rhythm is not prayer times", () => {
+    const l = base();
+    const on = (rhythm: "prayer" | "sun" | "off") => withCalendar(l, (c) => ({ ...c, rhythm, instead: { now: "moon", sky: "countdown" } }));
+    expect(standsFor(on("prayer"), cat, "now", "next-prayer")).toBeNull();
+    expect(standsFor(on("sun"), cat, "now", "next-prayer")).toBe("Shows the next sun time");
+    expect(standsFor(on("sun"), cat, "sky", "prayer-list")).toBe("Shows the day's sun times");
+    expect(standsFor(on("off"), cat, "now", "next-prayer")).toBe("Shows Moon instead");
+    expect(standsFor(on("off"), cat, "sky", "next-prayer")).toBe("Shows Countdown instead");
+    expect(standsFor(on("off"), cat, "sky", "prayer-list")).toBe("Shows what is ahead");
+    expect(standsFor(on("sun"), cat, "now", "moon")).toBeNull();
   });
 
   it("the place's country is its code, else its zone's", () => {

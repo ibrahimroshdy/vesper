@@ -36,6 +36,7 @@ import { useToast } from "../components/ui/toast";
 import { ToggleTrack } from "../components/ui/toggle";
 import { TextField } from "../components/ui/field";
 import { Button } from "../components/ui/button";
+import { standsFor } from "../lib/calendar";
 import { editorKey, isTyping, nextRegion } from "../lib/editor-keys";
 import { patchSlot } from "../lib/layout-edit";
 import { usePosterColour } from "../lib/poster-colour";
@@ -386,7 +387,8 @@ function RegionRows({
       )}
       {s.regions.map((r) => {
         const on = selected === r.region.id;
-        const chips = r.def ? valueChips(r.def, r.spec, ctx) : [];
+        const other = standsFor(ctx.layout, ctx.catalog, s.id, r.spec.kind);
+        const chips = other ? [other] : r.def ? valueChips(r.def, r.spec, ctx) : [];
         return (
           <li key={r.region.id} className={cn("border-b-2 border-ink", on && "bg-yellow")}>
             <PlainButton
