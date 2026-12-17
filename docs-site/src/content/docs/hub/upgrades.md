@@ -23,7 +23,7 @@ What follows:
 | The database | The hub runs any new migrations once, at start | As it starts |
 | Every drawing wall | The wall's own timer, `vesper-wall-update` | Within ten minutes of the hub |
 | Browser walls | The page sees the new version and loads itself again | Within ten minutes |
-| The panel | An installed panel says **A new version is ready**, Reload | On its next open |
+| The panel | Opened over HTTPS it says **A new version is ready**, Reload. On plain HTTP nothing is kept, so it is the new one at once | On its next open |
 | These docs | Embedded in the hub: `/docs` is the new release's | With the hub |
 
 Before an upgrade you might want to undo, keep that day's nightly copy aside: going back past a

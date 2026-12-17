@@ -13,13 +13,22 @@ description: Build and test Vesper from a checkout - the crates, the panel, thes
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
-(cd web && npm ci && npm run build && npm run check)           # the panel, embedded at build time
-(cd docs-site && npm ci && npm run build && npm test)          # these docs, embedded at build time
+
+# The panel and these docs, both embedded at build time.
+(cd web && npm ci && npm run build && npm run check)
+(cd docs-site && npm ci && npm run build && npm test)
+
 CONFIG_PATH=config/dashboard.example.yaml PORT=7900 cargo run --release -p vesper -- serve
-cargo run --release -p vesper-core --example preview -- out.png --screen homelab   # one frame from the recorded payloads
+
+# One frame from the recorded payloads.
+cargo run --release -p vesper-core --example preview -- out.png --screen homelab
 cargo run --release -p vesper -- kiosk --hub http://localhost:7900 --state /tmp/vesper-wall --display png:/tmp/wall
-(cd web && VITE_MOCK=1 npm run dev)                            # the panel against its mock hub, no Rust
-tools/docs-shots.sh                                            # every picture in these docs
+
+# The panel against its mock hub, no Rust.
+(cd web && VITE_MOCK=1 npm run dev)
+
+# Every picture in these docs.
+tools/docs-shots.sh
 ```
 
 A hub from a checkout needs `DATA_DIR` (and `VESPER_PASSWORD_HASH` to sign in):

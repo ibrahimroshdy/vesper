@@ -63,7 +63,7 @@ Under the rotation, for the whole layout:
 | Setting | Choices |
 |---|---|
 | Theme | Follow the sun, Day, Night, Deep |
-| Place | One city for the weather, the prayers, the home clock and the sun ("Cairo, 14:03 there now"). Its zone comes with it. A layout without one says **Set this layout's place**: until then its sun and weather are worked out for its home zone's city, and for Cairo when the wall does not know that city |
+| Place | One city for the weather, the prayers, the home clock and the sun ("Cairo, 14:03 there now"). Its zone comes with it. A layout without one says **Set this layout's place**: until then its sun and weather are its home zone's city's, and a zone with no city, such as `UTC`, shows "No place set" |
 | Date and time | Dates and times picked by cards showing today, the weekday, the year, the leading zero: [Date and time](/docs/panel/date-and-time/) |
 | Temperature, wind, rain | °C or °F, km/h or mph, mm or in |
 | Your calendar | The daily rhythm (prayer times, sun times or off), the prayer method and Asr school, the holidays: [Your calendar](/docs/panel/your-calendar/) |

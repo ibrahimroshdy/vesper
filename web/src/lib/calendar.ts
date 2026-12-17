@@ -28,8 +28,8 @@ export function withCalendar(l: Layout, f: (c: Calendar) => Calendar): Layout {
 export const hijriOn = (c: Calendar) => c.hijri ?? c.rhythm === "prayer";
 
 /**
- * The country of the layout's place: its code, else its zone's country, else the home zone's
- * (Cairo's when the hub has no city for it, as vesper-core's `place_country`).
+ * The country of the layout's place: its code, else its zone's country, else the home zone's; none
+ * for a zone that is no country's (UTC), as vesper-core's `place_country`.
  */
 export function placeCountry(l: Layout, cal: CalendarCatalog | undefined): string | null {
   if (!cal) return l.home?.countryCode ?? null;
