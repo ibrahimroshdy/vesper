@@ -140,8 +140,8 @@ if want pages; then
 fi
 
 # ---- metadata ------------------------------------------------------------------------------------
-description="Wall dashboards for the home, read from across a room. One hub, many walls, edited from a phone."
-topics=(wall-dashboard kiosk raspberry-pi rust homelab low-vision self-hosted)
+description="Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone."
+topics=(dashboard self-hosted homelab raspberry-pi rust calendar weather)
 if want metadata; then
   section "metadata"
   c=$(jq -r '.description // "(none)"' <<<"$repo_json")

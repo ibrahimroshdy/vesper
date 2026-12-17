@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  Wall dashboards for the home, read from across a room.<br>
-  One hub, many walls, edited from a phone.
+  Self-hosted wall dashboard, built in Rust.<br>
+  Clock, weather, calendars and homelab status on any screen, changed from your phone.
 </p>
 
 <!--

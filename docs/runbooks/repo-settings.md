@@ -25,8 +25,8 @@ Needs `gh` (an account with admin on the repository; the script stops and says s
 |---|---|---|---|
 | `pages` | Source | GitHub Actions | `docs-pages.yml` builds and deploys the docs site, by hand |
 | | The `github-pages` environment | deploys from tags `v*` too | The site describes a release, so it is deployed from its tag. GitHub makes the environment on the first deploy and allows only `main` |
-| `metadata` | Description | "Wall dashboards for the home, read from across a room. One hub, many walls, edited from a phone." | Says what it is |
-| | Topics | `wall-dashboard`, `kiosk`, `raspberry-pi`, `rust`, `homelab`, `low-vision`, `self-hosted` | How people find it. The script replaces the whole set: edit the list in the script, not in the web UI |
+| `metadata` | Description | "Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone." | Says what it is |
+| | Topics | `dashboard`, `self-hosted`, `homelab`, `raspberry-pi`, `rust`, `calendar`, `weather` | How people find it. The script replaces the whole set: edit the list in the script, not in the web UI |
 | | Homepage | the docs site's address, read from the Pages API | |
 | `features` | Issues | on | The bug and idea templates in `.github/ISSUE_TEMPLATE/` |
 | | Wiki | off | The docs are `docs-site/` |

@@ -57,7 +57,7 @@ export default defineConfig({
     baseLinks(base),
     starlight({
       title: 'Vesper',
-      description: 'Wall dashboards for the home: one hub, many walls, edited from a phone.',
+      description: 'Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone.',
       favicon: '/favicon.svg',
       components: {
         SiteTitle: './src/components/SiteTitle.astro',

@@ -1,10 +1,10 @@
 ---
 title: Vesper
-description: Wall dashboards for the home, read from across a room. One hub, many walls, edited from a phone.
+description: Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone.
 template: splash
 hero:
   title: VESPER
-  tagline: Wall dashboards for the home, read from across a room.
+  tagline: Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone.
 tableOfContents: false
 prev: false
 next: false
