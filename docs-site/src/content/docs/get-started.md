@@ -1,6 +1,6 @@
 ---
 title: Get started
-description: From nothing to a claimed wall, step by step - run the hub, set the password, make any screen a wall, claim it, edit a screen.
+description: Set up a self-hosted wall dashboard, step by step - make the password, run the hub in Docker, make any screen a wall, claim it, edit a screen.
 ---
 
 From nothing to a wall showing your layout. A browser wall takes minutes; a Raspberry Pi about
@@ -12,42 +12,41 @@ twenty, most of it the SD card. Just looking? [Try it in five minutes](/docs/try
 | A screen | Any browser (a tablet, a TV's own browser, an old laptop), or a Raspberry Pi, a VM or a laptop with Linux ([choose a wall](/docs/walls/choose/)) |
 | A phone or laptop | For the panel |
 
-## 1. Run the hub
+## 1. Make the password
 
-The hub is one container. It serves the panel, these docs, the walls' API, the installer and the
-wall program. This says which release is the newest; put it in place of `vX.Y.Z` on this page
-([releases](/docs/project/releases/)):
+The hub is one container. This finds the newest release and keeps it in `V`, which the next commands
+use. Run them in the same terminal (bash or zsh):
 
 ```sh
-docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+V=$(docker run --rm --pull always \
+  ghcr.io/ibrahimroshdy/vesper:latest version | cut -d' ' -f2)
+echo "$V"
 ```
 
-Then start the hub:
+The hub keeps no password, only its argon2id hash. This asks for the password twice, twelve
+characters at least, and prints the hash:
+
+```sh
+docker run --rm -it "ghcr.io/ibrahimroshdy/vesper:$V" hash-password
+```
+
+## 2. Run the hub
+
+Put the hash in, in single quotes (it is full of `$`), and the machine's own LAN address in
+`VESPER_WALL_URL`: it is how walls reach the hub, plain HTTP.
 
 ```sh
 docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
   -v vesper-data:/data -v vesper-backups:/backups \
+  -e VESPER_PASSWORD_HASH='$argon2id$...' \
   -e VESPER_WALL_URL=http://192.168.1.10:7900 \
-  ghcr.io/ibrahimroshdy/vesper:vX.Y.Z
+  "ghcr.io/ibrahimroshdy/vesper:$V"
 ```
 
-Use the machine's own LAN address in `VESPER_WALL_URL`: it is how walls reach the hub, plain
-HTTP. Check it: `curl http://192.168.1.10:7900/api/v1/health` answers `{"ok":true,...}`.
-The same with [Docker Compose](/docs/hub/compose/) or on [Kubernetes](/docs/hub/kubernetes/).
-
-## 2. Set the password
-
-The hub keeps no password, only its argon2id hash. Make one with the binary itself, twelve
-characters at least:
-
-```sh
-docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password
-```
-
-Give the hash to the hub as `VESPER_PASSWORD_HASH`: with Docker,
-`-e VESPER_PASSWORD_HASH='$argon2id$...'` (single quotes: the hash is full of `$`), so remove the
-container and run it again with that line added. Until it is set, sign-in answers 503 and walls
-still work ([sign-in](/docs/hub/sign-in/)).
+It runs on that release until you change it ([releases](/docs/project/releases/)). Check it:
+`curl http://192.168.1.10:7900/api/v1/health` answers `{"ok":true,...}`. If sign-in answers 503, the
+hash did not reach the hub ([sign-in](/docs/hub/sign-in/)). The same with
+[Docker Compose](/docs/hub/compose/) or on [Kubernetes](/docs/hub/kubernetes/).
 
 Open the hub's address in a browser and sign in.
 
@@ -90,7 +89,7 @@ Nothing reboots. A Pi from a blank card: [Raspberry Pi](/docs/walls/raspberry-pi
 ## 4. Claim it
 
 The screen shows **Claim this wall**, a six-character code and a QR code. The QR needs the hub's
-address, the `VESPER_WALL_URL` of step 1.
+address, the `VESPER_WALL_URL` of step 2.
 
 ![The claim card on a wall: CLAIM THIS WALL, the code KQ7DXM in huge letters, a QR code, and the panel's address](../../assets/wall/claim.webp)
 

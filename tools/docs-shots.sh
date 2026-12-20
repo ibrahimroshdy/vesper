@@ -10,9 +10,9 @@
 #   tools/docs-shots.sh cards      # only what a hub draws for a frame wall made here with curl:
 #                                  # the identify and calibration cards, a message, an Agenda screen
 #   tools/docs-shots.sh panel      # only the panel
-#   tools/docs-shots.sh hero       # only the README's hero, from the pictures already there
 #
-# Writes WebP files to docs-site/src/assets/{wall,panel}/ and the README's hero to docs/assets/.
+# Writes WebP files to docs-site/src/assets/{wall,panel}/. The README's own pictures (docs/assets/) and
+# the docs' share picture (docs-site/public/social.jpg) are not made here.
 # The hub is a throwaway: DATA_DIR in a temporary folder, bound to 127.0.0.1 only, a random
 # password made here, hashed with the binary's own `hash-password`, passed to the browser
 # script through the environment and never written down. Two walls are this machine's kiosk
@@ -23,7 +23,7 @@
 # from this machine: made-up events, nobody's own.
 #
 # Needs: the panel built (web/dist) and its node_modules (Playwright and its Chromium), cargo,
-# cwebp and dwebp, ImageMagick (`magick`, for the hero), curl, jq, openssl, python3.
+# cwebp, curl, jq, openssl, python3.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +31,6 @@ cd "$ROOT"
 WHAT="${1:-all}"
 WALL_OUT="$ROOT/docs-site/src/assets/wall"
 PANEL_OUT="$ROOT/docs-site/src/assets/panel"
-README_OUT="$ROOT/docs/assets"
 PORT="${VESPER_SHOTS_PORT:-7931}"
 HUB="http://127.0.0.1:$PORT"
 # The pictures show the newest release's version, not a development build's.
@@ -41,7 +40,7 @@ DEMO="$ROOT/fixtures/demo/widgets.json"
 # The layout the pictures are drawn with: the recorded weather, prayer and market data are for
 # Cairo, so it stays home; the strip of other cities is a neutral spread, nobody's own.
 DEMO_LAYOUT="$ROOT/fixtures/demo/layout.json"
-for t in cwebp dwebp magick curl jq openssl python3; do command -v "$t" >/dev/null || { echo "docs-shots: $t is needed" >&2; exit 2; }; done
+for t in cwebp curl jq openssl python3; do command -v "$t" >/dev/null || { echo "docs-shots: $t is needed" >&2; exit 2; }; done
 
 WORK="$(mktemp -d)"
 PIDS=()
@@ -246,7 +245,7 @@ fi
 if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
   [ -f web/dist/index.html ] || { echo "docs-shots: build the panel first (cd web && npm ci && npm run build)" >&2; exit 2; }
   [ -d web/node_modules/@playwright/test ] || { echo "docs-shots: npm ci in web/ first" >&2; exit 2; }
-  mkdir -p "$PANEL_OUT" "$README_OUT"
+  mkdir -p "$PANEL_OUT"
   cargo build -q --release -p vesper
   BIN="$ROOT/target/release/vesper"
   VESPER_SHOTS_PASSWORD="$(openssl rand -base64 24)"
@@ -292,21 +291,4 @@ if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
   echo "panel: $(ls "$PANEL_OUT" | wc -l | tr -d ' ') files in docs-site/src/assets/panel"
 fi
 
-# ---------------------------------------------------------------- the README's hero
-if [ -f "$WALL_OUT/day-now.webp" ] && [ -f "$PANEL_OUT/walls-390.webp" ]; then
-  mkdir -p "$README_OUT"
-  # The wall (NOW, by day) with the phone's Walls page standing in front of its right edge.
-  dwebp -quiet "$WALL_OUT/day-now.webp" -o "$WORK/hero-wall.png"
-  dwebp -quiet "$PANEL_OUT/walls-390.webp" -o "$WORK/hero-phone.png"
-  magick "$WORK/hero-phone.png" -resize x640 -bordercolor '#0B0B0C' -border 10 "$WORK/hero-phone-framed.png"
-  pw="$(magick identify -format '%w' "$WORK/hero-phone-framed.png")"
-  ph="$(magick identify -format '%h' "$WORK/hero-phone-framed.png")"
-  magick -size 1520x800 xc:'#F3F0E8' \
-    \( "$WORK/hero-wall.png" -resize 1240x775 \) -geometry +0+12 -composite \
-    "$WORK/hero-phone-framed.png" -geometry "+$((1520 - pw - 12))+$((800 - ph - 12))" -composite \
-    "$WORK/hero.png"
-  webp "$WORK/hero.png" "$README_OUT/hero.webp" 82
-  echo "readme: docs/assets/hero.webp"
-fi
-
-du -ch "$WALL_OUT" "$PANEL_OUT" "$README_OUT" 2>/dev/null | tail -1
+du -ch "$WALL_OUT" "$PANEL_OUT" 2>/dev/null | tail -1

@@ -1,10 +1,10 @@
 ---
 title: Try it in five minutes
-description: Vesper on a laptop with Docker, a browser tab as the wall, no hardware.
+description: Try a self-hosted wall dashboard on your laptop - Vesper in Docker, a browser tab as the wall, no hardware, and one step to remove it all.
 ---
 
 A hub in Docker on the laptop you are reading this on, and a browser tab as the wall. Nothing to
-install on a screen, and three commands at the end remove all of it.
+install on a screen, and one step at the end removes all of it.
 
 | You need | |
 |---|---|
@@ -12,10 +12,13 @@ install on a screen, and three commands at the end remove all of it.
 | A browser | Two tabs: one is the wall, one is the panel |
 | The network | The hub reads the weather, prayer times, holidays and markets from the internet |
 
-This says which release is the newest; put it in place of `vX.Y.Z` on this page:
+This finds the newest release and keeps it in `V`, which the commands here use. Run them all in the
+same terminal (bash or zsh):
 
 ```sh
-docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
+V=$(docker run --rm --pull always \
+  ghcr.io/ibrahimroshdy/vesper:latest version | cut -d' ' -f2)
+echo "$V"
 ```
 
 <div class="vd-steps">
@@ -24,7 +27,7 @@ docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
    only the hash:
 
    ```sh
-   docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password
+   docker run --rm -it "ghcr.io/ibrahimroshdy/vesper:$V" hash-password
    ```
 
 2. Start the hub with that hash, in single quotes (it is full of `$`):
@@ -32,7 +35,7 @@ docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
    ```sh
    docker run -d --name vesper-try -p 7900:8080 -v vesper-try:/data \
      -e VESPER_PASSWORD_HASH='$argon2id$...' \
-     ghcr.io/ibrahimroshdy/vesper:vX.Y.Z
+     "ghcr.io/ibrahimroshdy/vesper:$V"
    ```
 
    If it does not start, `docker logs vesper-try` says why.
@@ -62,7 +65,7 @@ config ([config](/docs/hub/config/)).
 ```sh
 docker rm -f vesper-try
 docker volume rm vesper-try
-docker rmi ghcr.io/ibrahimroshdy/vesper:vX.Y.Z ghcr.io/ibrahimroshdy/vesper:latest
+docker rmi "ghcr.io/ibrahimroshdy/vesper:$V" ghcr.io/ibrahimroshdy/vesper:latest
 ```
 
 ## Next
