@@ -7,7 +7,7 @@ description: Build and test Vesper from a checkout - the crates, the panel, thes
 |---|---|
 | Rust | 1.84 exactly: the workspace's `rust-version` pins dependency resolution, so a crate that needs a newer compiler is pinned back, never the toolchain bumped. Never `cargo update` blindly |
 | Node | 22 or newer, for the panel (`web/`) and these docs (`docs-site/`) |
-| For the pictures | `cwebp`, `dwebp`, ImageMagick, `curl`, `jq`, `openssl`; Playwright's Chromium for the panel's |
+| For the pictures | `cwebp`, `curl`, `jq`, `openssl`; Playwright's Chromium for the panel's |
 
 ```bash
 cargo test --workspace
@@ -67,7 +67,7 @@ both copies:
 | Variable | Default | What it does |
 |---|---|---|
 | `VESPER_DOCS_BASE` | `/docs` | The path the docs are served under. `/docs` for the copy each hub embeds; `/vesper` for a project site |
-| `VESPER_DOCS_SITE` | unset | The site's origin, `https://<owner>.github.io`, for a published copy. Set, the docs also name the release they describe |
+| `VESPER_DOCS_SITE` | unset | The origin a published copy is read at: the custom domain where there is one, else `https://<owner>.github.io`. The canonical addresses, the sitemap and the share picture use it. Set, the docs also name the release they describe |
 | `APP_VERSION` | unset | That release, `vX.Y.Z`, shown on a published copy |
 
 These are read when the docs are built, never by the `vesper` binary. Run `npm test` with the

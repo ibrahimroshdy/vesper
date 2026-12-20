@@ -1,6 +1,6 @@
 ---
 title: Docker
-description: The hub with one docker run - volumes, config, password, the wall address, and checking it.
+description: Run Vesper, the self-hosted wall dashboard, with one docker run - volumes, config, password, the wall address, and checking it.
 ---
 
 ## Find the release

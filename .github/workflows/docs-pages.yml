@@ -4,7 +4,9 @@ name: docs-pages
 # is private: the guard below skips both jobs. Every hub keeps serving the docs for its own
 # release at /docs; this copy names the release it was built from.
 #
-# The site is GitHub's project site for this repository: https://<owner>.github.io/<repo>/.
+# The site is GitHub's project site for this repository, /<repo>/ at the address Pages gives it: the
+# account's custom domain where there is one, else <owner>.github.io. The pages name that address as
+# their own (canonical, sitemap), so it is read from Pages, never assumed.
 # Pages must be set to "GitHub Actions" as its source in the repository's settings first.
 # Run it from a release tag ("Use workflow from") to publish exactly that release's docs; from
 # main, the label is the last tag plus the commits since (git describe).
@@ -22,6 +24,10 @@ jobs:
   build:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # To read the site's address.
+      pages: read
     env:
       # The docs read no zone of their own; pinned as in ci.yml so a generated date never differs.
       TZ: Africa/Cairo
@@ -42,19 +48,23 @@ jobs:
       - name: Release label
         id: version
         run: echo "version=$(git describe --tags --match 'v[0-9]*' --always)" >> "$GITHUB_OUTPUT"
-      # The base is the repository's name, the site its owner's Pages address (lib/base.mjs).
+      - name: The site's address
+        id: pages
+        uses: actions/configure-pages@v6
+      # The base is the repository's name, the site the address Pages gave (lib/base.mjs).
       # Every internal link and heading anchor is checked at that base.
       - name: Build
         working-directory: docs-site
         env:
           VESPER_DOCS_BASE: /${{ github.event.repository.name }}
-          VESPER_DOCS_SITE: https://${{ github.repository_owner }}.github.io
+          VESPER_DOCS_SITE: https://${{ steps.pages.outputs.host }}
           APP_VERSION: ${{ steps.version.outputs.version }}
         run: npm run build
       - name: Test
         working-directory: docs-site
         env:
           VESPER_DOCS_BASE: /${{ github.event.repository.name }}
+          VESPER_DOCS_SITE: https://${{ steps.pages.outputs.host }}
         run: npm test
       - uses: actions/upload-pages-artifact@v5
         with:

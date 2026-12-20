@@ -1,6 +1,6 @@
 ---
 title: Raspberry Pi
-description: A Pi as a wall - the card, the one command, how it draws, how it updates, how to remove it.
+description: Turn a Raspberry Pi into a wall dashboard with one command - no browser, no desktop. The card, how it draws, how it updates, how to remove it.
 ---
 
 ## Set it up

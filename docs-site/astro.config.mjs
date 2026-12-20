@@ -4,7 +4,7 @@
 //   the hub's copy   no variables: base /docs, no site. Embedded in the vesper binary
 //                    (crates/vesper/build.rs) and served at /docs on every hub, with or without
 //                    DATA_DIR, so every hub carries the docs for its own release.
-//   a public copy    VESPER_DOCS_BASE=/<repo>, VESPER_DOCS_SITE=https://<owner>.github.io and
+//   a public copy    VESPER_DOCS_BASE=/<repo>, VESPER_DOCS_SITE=<the site's own origin> and
 //                    APP_VERSION=vX.Y.Z: GitHub Pages, from .github/workflows/docs-pages.yml (run
 //                    by hand, and only once the repository is public). It names the release it
 //                    describes.
@@ -59,6 +59,8 @@ export default defineConfig({
       title: 'Vesper',
       description: 'Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone.',
       favicon: '/favicon.svg',
+      // Every page's title and share picture (lib/head.mjs).
+      routeMiddleware: './src/route-data.ts',
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
         Hero: './src/components/Hero.astro',
@@ -92,6 +94,7 @@ export default defineConfig({
             { label: 'Try it in five minutes', slug: 'try-it' },
             { label: 'Get started', slug: 'get-started' },
             { label: 'How it works', slug: 'how-it-works' },
+            { label: 'MagicMirror and DAKboard', slug: 'compare' },
           ],
         },
         {

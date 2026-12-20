@@ -1,6 +1,6 @@
 ---
 title: Kubernetes
-description: The hub on Kubernetes with the generic manifests in deploy/kubernetes - one Deployment, two volumes, two Services, an Ingress.
+description: Run Vesper, the self-hosted wall dashboard, on Kubernetes or K3s - plain manifests, with one Deployment, two volumes, two Services, an Ingress.
 ---
 
 `deploy/kubernetes/` in the repository: plain manifests and a Kustomize file. Edit four things,

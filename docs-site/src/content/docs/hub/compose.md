@@ -1,6 +1,6 @@
 ---
 title: Docker Compose
-description: The hub with Docker Compose - deploy/compose.yaml, its .env, the config beside it, and what each line does.
+description: Run Vesper, the self-hosted wall dashboard, with Docker Compose - the compose file, its .env, the config beside it, and what each line does.
 ---
 
 Three files from the repository's `deploy/` folder, side by side on the machine. This gets them:
