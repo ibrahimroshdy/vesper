@@ -1,10 +1,10 @@
 ---
 title: Vesper
-description: Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone.
+description: "Self-hosted dashboard for any screen: a TV, a tablet, a picture frame or a Raspberry Pi. Clock, weather, calendars, photos and homelab status. Built in Rust."
 template: splash
 hero:
   title: VESPER
-  tagline: Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone.
+  tagline: Self-hosted dashboard for any screen, built in Rust. A TV, a tablet, a picture frame, a Raspberry Pi.
 tableOfContents: false
 prev: false
 next: false
@@ -25,12 +25,12 @@ The date, the clock with its seconds, the day from sunrise to sunset, the weathe
 <div>
 <div class="vd-day">
 
-![A screen on NOW: the date, the clock with seconds, the day as a bar, the weather, the next prayer and the moon, by day](../../assets/screen/day-now.webp)
+![A screen showing NOW: the date, the clock with seconds, the day as a bar, the weather, the next prayer and the moon, by day](../../assets/screen/day-now.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on NOW: the date, the clock with seconds, the day as a bar, the weather, the next prayer and the moon, by night](../../assets/screen/night-now.webp)
+![A screen showing NOW: the date, the clock with seconds, the day as a bar, the weather, the next prayer and the moon, by night](../../assets/screen/night-now.webp)
 
 </div>
 </div>
@@ -73,12 +73,12 @@ The real line between day and night on a map, and a card per city with its time.
 <div>
 <div class="vd-day">
 
-![A screen on WORLD: the map with the night side shaded and a card per city, by day](../../assets/screen/day-world.webp)
+![A screen showing WORLD: the map with the night side shaded and a card per city, by day](../../assets/screen/day-world.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on WORLD: the map with the night side shaded and a card per city, by night](../../assets/screen/night-world.webp)
+![A screen showing WORLD: the map with the night side shaded and a card per city, by night](../../assets/screen/night-world.webp)
 
 </div>
 </div>
@@ -97,12 +97,12 @@ The sun's path today, the five prayers on it or the sun's own times, and the moo
 <div>
 <div class="vd-day">
 
-![A screen on SKY: the sun's arc, the prayer list and the moon, by day](../../assets/screen/day-sky.webp)
+![A screen showing SKY: the sun's arc, the prayer list and the moon, by day](../../assets/screen/day-sky.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on SKY: the sun's arc, the prayer list and the moon, by night](../../assets/screen/night-sky.webp)
+![A screen showing SKY: the sun's arc, the prayer list and the moon, by night](../../assets/screen/night-sky.webp)
 
 </div>
 </div>
@@ -121,12 +121,12 @@ Now, the tiles that matter, and the next 24 hours as one line of bars.
 <div>
 <div class="vd-day">
 
-![A screen on WEATHER: the temperature now, humidity, wind, rain, high and low, and the next 24 hours, by day](../../assets/screen/day-weather.webp)
+![A screen showing WEATHER: the temperature now, humidity, wind, rain, high and low, and the next 24 hours, by day](../../assets/screen/day-weather.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on WEATHER: the temperature now, humidity, wind, rain, high and low, and the next 24 hours, by night](../../assets/screen/night-weather.webp)
+![A screen showing WEATHER: the temperature now, humidity, wind, rain, high and low, and the next 24 hours, by night](../../assets/screen/night-weather.webp)
 
 </div>
 </div>
@@ -145,12 +145,12 @@ A board of markets, each with its move and the time it was struck.
 <div>
 <div class="vd-day">
 
-![A screen on MARKETS: seven markets with their prices and moves, by day](../../assets/screen/day-markets.webp)
+![A screen showing MARKETS: seven markets with their prices and moves, by day](../../assets/screen/day-markets.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on MARKETS: seven markets with their prices and moves, by night](../../assets/screen/night-markets.webp)
+![A screen showing MARKETS: seven markets with their prices and moves, by night](../../assets/screen/night-markets.webp)
 
 </div>
 </div>
@@ -169,12 +169,12 @@ A second board for currencies, metals and energy, or any markets you pick.
 <div>
 <div class="vd-day">
 
-![A screen on MONEY: an index, a currency, gold, silver and oil, by day](../../assets/screen/day-money.webp)
+![A screen showing MONEY: an index, a currency, gold, silver and oil, by day](../../assets/screen/day-money.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on MONEY: an index, a currency, gold, silver and oil, by night](../../assets/screen/night-money.webp)
+![A screen showing MONEY: an index, a currency, gold, silver and oil, by night](../../assets/screen/night-money.webp)
 
 </div>
 </div>
@@ -193,12 +193,12 @@ What is coming, counting down: releases, your calendar, the holidays.
 <div>
 <div class="vd-day">
 
-![A screen on AHEAD: dated events with how long until each, by day](../../assets/screen/day-ahead.webp)
+![A screen showing AHEAD: dated events with how long until each, by day](../../assets/screen/day-ahead.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen on AHEAD: dated events with how long until each, by night](../../assets/screen/night-ahead.webp)
+![A screen showing AHEAD: dated events with how long until each, by night](../../assets/screen/night-ahead.webp)
 
 </div>
 </div>
@@ -218,9 +218,22 @@ Runs on
 
 </div>
 
-Designed for low vision and for reading across a room: flat signage in solid colours, huge type,
-a palette that follows the sun, one page at a time on a slow rotation. Every number carries its
-source and the time it was read, and nothing is ever made up to fill a gap.
+Designed for low vision and for reading across a room: solid colours, huge type, colours that follow
+the sun, one page at a time. Every number carries its source and the time it was read, and nothing is
+ever made up to fill a gap.
+
+## Change it from your phone, or ask an agent
+
+The control panel is a web app: tap a part of the picture, change it, and every screen follows within
+ten seconds. The [live demo](https://ibrahimroshdy.com/vesper/demo/) is that panel with example data.
+
+Vesper also has an [MCP server and a command line](/docs/agents/) built in:
+
+```sh
+docker exec vesper vesper message "Dinner is ready" --minutes 10
+```
+
+Keys only look, or also change. Every change has its agent's name in the history, and an undo.
 
 ## Your own things on it
 
@@ -235,7 +248,7 @@ source and the time it was read, and nothing is ever made up to fill a gap.
 
 ![An Agenda page: today and tomorrow, each event with its time and its calendar's colour](../../assets/screen/agenda.webp)
 
-![A message over a screen's display: Dinner is ready in huge letters on amber, the clock still in the top bar](../../assets/screen/message.webp)
+![A message on a screen: Dinner is ready in huge letters on amber, the clock still in the top bar](../../assets/screen/message.webp)
 
 </div>
 
@@ -243,19 +256,18 @@ source and the time it was read, and nothing is ever made up to fill a gap.
 
 | Part | What it is | Where |
 |---|---|---|
-| **Hub** | `vesper serve` with a data folder: reads every source, keeps the screens and their layouts, draws pictures for screens that cannot draw, serves the panel and these docs | One per home: Docker, Compose or Kubernetes |
-| **Screen** | Any screen that shows Vesper: a Raspberry Pi, a VM, an old laptop, or a browser at `/display` on a tablet or a TV | As many as you like, on your network |
+| **Hub** | One container: reads every source, keeps the screens and their layouts, draws pictures for browsers, serves the panel | One per home: Docker, Compose or Kubernetes |
+| **Screen** | Anything that shows Vesper: a browser on a tablet, a TV or a picture frame, a Raspberry Pi, a VM, an old laptop | As many as you like, on your network |
 | **Panel** | The phone and browser app that changes what each screen shows: screens, layouts, pages, history | The hub's `/`, signed in |
 
 ## Add a screen in three steps
 
 <div class="vd-steps">
 
-1. On a Linux device with a screen: `curl -fsSL HUB/install | sudo sh`, with `HUB` the hub's
-   screen address. Or open `HUB/display` in any browser.
-2. The page shows **Claim this screen**, a six-character code and, when the hub knows its own
-   address, a QR.
-3. Open the panel, **Screens**, **Claim**, and type the code, or scan the QR.
+1. Open `HUB/display` in any browser, with `HUB` the hub's address, such as
+   `http://192.168.1.10:7900`. Or on a Linux device with a display: `curl -fsSL HUB/install | sudo sh`.
+2. The screen shows **Claim this screen** and a six-character code.
+3. Open the panel, **Screens**, **Claim**, and type the code.
 
 </div>
 
@@ -265,6 +277,8 @@ The screen shows its layout within one poll, about ten seconds.
 
 | | |
 |---|---|
-| [Try it in five minutes](/docs/try-it/) | Docker on a laptop and a browser tab as the screen, no hardware |
+| [Live demo](https://ibrahimroshdy.com/vesper/demo/) | The panel with example data, in your browser |
+| [Try it in five minutes](/docs/try-it/) | One Docker command, and a browser tab as the screen |
 | [Get started](/docs/get-started/) | From nothing to a claimed screen, step by step |
-| [How it works](/docs/how-it-works/) | The hub, screens and panel; how a change reaches a screen; what happens when something is down |
+| [Agents](/docs/agents/) | MCP, the command line, and what a key may do |
+| [How it works](/docs/how-it-works/) | The hub, the screens and the panel; how a change reaches a screen; what happens when something is down |

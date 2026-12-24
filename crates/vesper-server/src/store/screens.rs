@@ -13,7 +13,7 @@ use vesper_types::{
 
 /// A heartbeat within this long means online.
 pub const ONLINE_SECS: i64 = 90;
-/// A screen still drawing an older revision this long after the change is behind: a installed screen
+/// A screen still drawing an older revision this long after the change is behind: an installed screen
 /// takes a poll to fetch the change and sends a heartbeat as soon as it has it.
 pub const CATCH_UP_SECS: i64 = 60;
 /// A waiting screen that has not asked for this long is dropped.
@@ -898,7 +898,7 @@ pub(crate) mod tests {
         assert_eq!(s.screens(&f).unwrap().1, 0);
     }
 
-    /// A installed screen says which revision it draws; it is behind only when it still says an
+    /// An installed screen says which revision it draws; it is behind only when it still says an
     /// older one `CATCH_UP_SECS` after the change (a screen takes a poll to catch up). A browser screen
     /// is drawn by the hub from the live layout, so it is never behind.
     #[test]

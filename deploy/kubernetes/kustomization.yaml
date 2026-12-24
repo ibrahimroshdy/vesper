@@ -6,8 +6,8 @@
 #   3. ingress.yaml: your host, ingress class and certificate.
 #   4. dashboard.yaml: your place and your sources (the docs' Config file page).
 #
-# Then the password, once the namespace is there, as a Secret the Deployment reads (never committed
-# in plain text):
+# Then open the panel and choose a password. Or give its hash as a Secret the Deployment reads
+# (never committed in plain text), once the namespace is there:
 #
 #   kubectl -n vesper create secret generic vesper \
 #     --from-literal=VESPER_PASSWORD_HASH='$argon2id$...'

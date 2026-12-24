@@ -4,7 +4,7 @@
   "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "type": "module",
-  "description": "Vesper's documentation (Starlight), built to dist/ and embedded in the binary: the hub serves it at /docs.",
+  "description": "Vesper's documentation (Starlight), built to dist/ and published to GitHub Pages.",
   "engines": {
     "node": ">=22.12"
   },

@@ -5,18 +5,20 @@
 # photographed by Playwright against a real hub on this machine.
 #
 #   tools/docs-shots.sh            # screen renders, cards and panel screenshots
-#   tools/docs-shots.sh screen       # only the screen renders: the pages, the shapes and text sizes,
+#   tools/docs-shots.sh screen     # only the screen renders: the pages, the shapes and text sizes,
 #                                  # the claim and offline cards
 #   tools/docs-shots.sh cards      # only what a hub draws for a picture frame made here with curl:
 #                                  # the identify and calibration cards, a message, an Agenda page
 #   tools/docs-shots.sh panel      # only the panel
+#   tools/docs-shots.sh share      # only the README's first picture (docs/assets/hero.webp) and the one a
+#                                  # shared link shows (docs-site/public/social.jpg), from the live demo
 #
-# Writes WebP files to docs-site/src/assets/{screen,panel}/. The README's own pictures (docs/assets/) and
-# the docs' share picture (docs-site/public/social.jpg) are not made here.
+# Writes WebP files to docs-site/src/assets/{screen,panel}/. The README's other pictures (docs/assets/)
+# are not made here.
 # The hub is a throwaway: DATA_DIR in a temporary folder, bound to 127.0.0.1 only, a random
 # password made here, hashed with the binary's own `hash-password`, passed to the browser
 # script through the environment and never written down. Two screens are this machine's kiosk
-# drawing to PNG files (no page, no device): one claimed as "Living room", one left waiting.
+# drawing to PNG files (no display, no device): one claimed as "Living room", one left waiting.
 # The hub reads its widgets' upstreams (Open-Meteo, Aladhan, Yahoo) as it always does. Its place is
 # a city where it is the middle of the day now (daytime_city), so the panel's pictures of the screen
 # are in the day colours at whatever hour this runs. The two calendars are made here and served
@@ -161,7 +163,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = screen ]; then
     webp "$WORK/day-$s.png" "$SCREEN_OUT/day-$s.webp"
     webp "$WORK/night-$s.png" "$SCREEN_OUT/night-$s.webp"
   done
-  # Shapes: NOW at 16:9, 4:3 and 21:9 (16:10 is day-now above), the canvas following the page.
+  # Shapes: NOW at 16:9, 4:3 and 21:9 (16:10 is day-now above), the canvas following the display.
   # Text sizes: NOW and WEATHER at 115 and 130 percent on 16:10.
   for shape in 16x9:1280x720 4x3:1024x768 21x9:1680x720; do
     "$PREVIEW" "$WORK/shape-${shape%%:*}.png" --page now --size "${shape#*:}" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
@@ -184,7 +186,7 @@ fi
 # Identify and calibration are drawn by the hub only (a screen shows them when the panel asks), so a
 # throwaway hub draws them here for a picture frame enrolled with curl: claimed as "Kitchen", asked to
 # identify, then to show the calibration card, then sent a message. Last, an Agenda page made
-# from the Hero template, over the two calendars. Nothing runs on a page.
+# from the Hero template, over the two calendars. Nothing runs on a display.
 if [ "$WHAT" = all ] || [ "$WHAT" = cards ]; then
   mkdir -p "$SCREEN_OUT"
   cargo build -q --release -p vesper
@@ -289,6 +291,15 @@ if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
     webp "$f" "$PANEL_OUT/$(basename "${f%.png}").webp" 80
   done
   echo "panel: $(ls "$PANEL_OUT" | wc -l | tr -d ' ') files in docs-site/src/assets/panel"
+fi
+
+# ---------------------------------------------------------------- the share pictures
+if [ "$WHAT" = all ] || [ "$WHAT" = share ]; then
+  tools/demo.sh
+  OUT="$WORK/share" node "$ROOT/tools/share-shots.mjs"
+  webp "$WORK/share/hero.png" "$ROOT/docs/assets/hero.webp" 86
+  cp "$WORK/share/social.jpg" "$ROOT/docs-site/public/social.jpg"
+  echo "share: docs/assets/hero.webp and docs-site/public/social.jpg"
 fi
 
 du -ch "$SCREEN_OUT" "$PANEL_OUT" 2>/dev/null | tail -1

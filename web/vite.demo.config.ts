@@ -16,7 +16,8 @@ const base = `${docs}/demo/`;
 const out = here("./dist-demo");
 
 const TITLE = "Vesper live demo: a self-hosted dashboard for any screen";
-const WORDS = "Try Vesper in your browser: change the pages, colours and widgets of a self-hosted screen dashboard and watch the screen follow. Example data, nothing to install.";
+const WORDS =
+  "Try Vesper in your browser: change a self-hosted dashboard's pages, colours and widgets and see the screen follow. Example data, nothing to install.";
 
 /** The panel's pages a visitor can reload: a static site needs a file for each. */
 const PAGES = ["now", "homelab", "world", "sky", "weather", "markets", "money", "ahead"];

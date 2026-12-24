@@ -1,7 +1,7 @@
 //! A screen's display as the screen reads it (spec "display fit"): which output it drives, the mode on
 //! now, every mode the output offers and, when the kernel knows it, the panel's physical size.
 //!
-//! A installed screen (`vesper kiosk`) reports it in its enrolment and every heartbeat; a browser screen
+//! An installed screen (`vesper kiosk`) reports it in its enrolment and every heartbeat; a browser screen
 //! (`/display`) reports its window. The hub keeps the last report per screen and the panel reads it
 //! to say what was detected and to offer only modes the screen can show.
 
@@ -732,7 +732,7 @@ mod browser_tests {
         assert_eq!(ok, before);
     }
 
-    /// Anyone on the network can enrol a screen, so a installed screen's words are no safer than a
+    /// Anyone on the network can enrol a screen, so an installed screen's words are no safer than a
     /// browser's.
     #[test]
     fn what_a_drawing_screen_says_is_kept_short_too() {

@@ -17,7 +17,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web ./
-RUN npm run build
+# The bundle only: CI checks the types, of the demo and the tests too, whose data is not in here.
+RUN ./node_modules/.bin/vite build
 
 # ---- build -------------------------------------------------------------------
 FROM rust:1.84-alpine AS build
@@ -71,7 +72,10 @@ FROM scratch
 ARG GIT_SHA=dev
 ARG APP_VERSION=dev
 # Vesper is AGPL-3.0-only; the source address is the repository the README links.
-LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
+LABEL org.opencontainers.image.title="Vesper" \
+      org.opencontainers.image.description="Self-hosted dashboard for any screen: a TV, a tablet, a picture frame or a Raspberry Pi" \
+      org.opencontainers.image.documentation="https://ibrahimroshdy.com/vesper/" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/ibrahimroshdy/vesper"
 # DATA_DIR turns the hub on (screens, layouts, the panel at /); set it to an empty
 # string to run the plain widget API with the live screen at /, as before.

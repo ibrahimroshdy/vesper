@@ -135,7 +135,7 @@ impl DrmDisplay {
                 // The kernel's answer when another program is DRM master on this card.
                 io::ErrorKind::PermissionDenied => io::Error::new(
                     io::ErrorKind::ResourceBusy,
-                    "set_crtc: another program holds this screen (a desktop, or another DRM master)",
+                    "set_crtc: another program holds this display (a desktop, or another DRM master)",
                 ),
                 _ => other("set_crtc")(e),
             })?;

@@ -1,7 +1,7 @@
 # Vesper's hub on Kubernetes: one Deployment, two volumes, two Services.
 #
-#   vesper        ClusterIP, behind the Ingress (ingress.yaml): the panel and the docs, over TLS
-#   vesper-screens  NodePort: the screens' door, plain HTTP on every node's address. A installed screen
+#   vesper        ClusterIP, behind the Ingress (ingress.yaml): the panel, over TLS
+#   vesper-screens  NodePort: the screens' door, plain HTTP on every node's address. An installed screen
 #                 speaks only plain HTTP (no TLS client, on purpose), and needs no DNS or
 #                 certificate to keep drawing. VESPER_HUB_URL names this door.
 #
@@ -106,8 +106,8 @@ spec:
             # pod range. Without it every sign-in is counted against the proxy's own address.
             # - name: VESPER_TRUSTED_PROXIES
             #   value: 10.42.0.0/16
-            # The owner's password, as its argon2id hash (Secret `vesper`, see kustomization.yaml).
-            # Optional: until it exists, sign-in answers 503 and screens still work.
+            # The password, as its argon2id hash (Secret `vesper`, see kustomization.yaml). Optional:
+            # without it, the password is the one chosen in the panel on the first visit.
             - name: VESPER_PASSWORD_HASH
               valueFrom:
                 secretKeyRef:

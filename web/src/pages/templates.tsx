@@ -92,7 +92,7 @@ export default function TemplatesPage() {
                   key={t.id}
                   leading={<TemplatePicture id={t.id} name={t.name} />}
                   title={t.name}
-                  subtitle={t.builtin ? "Today's screen, as Vesper ships it" : `Saved ${when(t.createdAt)}`}
+                  subtitle={t.builtin ? "The usual pages, as Vesper ships them" : `Saved ${when(t.createdAt)}`}
                   trailing={
                     <Menu
                       label={`${t.name} actions`}

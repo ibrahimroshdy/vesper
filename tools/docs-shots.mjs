@@ -125,6 +125,11 @@ for (const [device, tag] of [
     await sheet.getByRole('button', { name: 'Sign in' }).click();
     await sheet.getByLabel('Apple ID').fill('someone@example.com');
   });
+  await step('agent-add', async () => {
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Add agent' }).click();
+    await page.getByRole('dialog').getByLabel('Name').fill('Desk agent');
+  });
   await step('messages', async () => {
     await page.goto('/messages');
     await page.getByRole('textbox', { name: 'Message' }).fill('Dinner is ready');

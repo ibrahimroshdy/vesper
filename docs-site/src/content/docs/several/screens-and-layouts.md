@@ -1,23 +1,23 @@
 ---
-title: Screens and layouts
-description: Several screens on one hub - one layout for all or one each, duplicating a layout, telling screens apart, and which settings belong to the screen and which to its layout.
+title: Several screens and their layouts
+description: Run several dashboard screens from one Vesper hub. One layout for all or one per room, and which settings belong to a screen or a layout.
 ---
 
-One hub drives every screen in the home. Each screen shows one **layout**; a layout can be shown by
-any number of screens.
+One hub serves every screen in the home. Each screen shows one **layout**, and any number of screens
+can show the same layout.
 
 ## A screen per room
 
-Name each screen after where it hangs: the installer's `--name "Kitchen"`, or the name on the claim
-sheet, changed later from the screen's menu. There is no separate room to set up: the screen's name is
-it. On the [Screens page](/docs/panel/screens/) every screen has its card and its live picture; **By
-layout** groups them by the layout they show.
+Name each screen after the room it is in: with the installer's `--name "Kitchen"`, or on the claim
+sheet. You can change it later from the screen's menu. There are no rooms to set up; the screen's name
+is enough. On the [Screens page](/docs/panel/screens/) every screen has a card with its live picture,
+and **By layout** groups them by the layout they show.
 
 ## One layout for all, or one each
 
 | | Shared layout | One layout per screen |
 |---|---|---|
-| Change a page | Every screen on it changes, within one poll | Only that screen |
+| Change a page | Every screen on it changes, within ten seconds | Only that screen changes |
 | The Apply button says | **Apply to 3 screens** | **Apply to 1 screen** |
 | Good for | Screens that should match: the same pages in the hall and the kitchen | A bedroom screen with fewer pages and night all day, a desk screen with markets |
 
@@ -26,28 +26,28 @@ Change which layout a screen shows from its menu, **Change layout**. Make a new 
 
 ## Duplicate a layout
 
-On a screen that shares its layout, the screen's menu has **Duplicate its layout**: the hub copies the
-layout, names the copy after the screen, and points the screen at it. The toast says so ("Kitchen has
-its own layout now"). From then on the two change apart. Nothing is lost: the copy starts as the
-layout was, and the original stays with the other screens.
+When a screen shares its layout, its menu has **Duplicate its layout**. The hub copies the layout,
+names the copy after the screen, and has the screen show it. The panel says so ("Kitchen has its own
+layout now"). The copy starts as the layout was, the other screens keep the original, and from then on
+the two change separately.
 
 ## Which one is which
 
-**Identify** on a screen's page: that screen shows its name full screen for ten seconds
-([the cards](/docs/see/cards/#identify)). Useful after claiming several at once, or when two screens
-show the same layout.
+Press **Identify** on a screen's page in the panel, and that screen shows its name full screen for ten
+seconds ([the cards](/docs/see/cards/#identify)). This helps after claiming several at once, or when
+two screens show the same layout.
 
 ## The screen's or the layout's
 
-Some settings belong to the screen itself, the rest to the layout it shows, and so to every screen on
-that layout.
+Some settings belong to the screen itself. The rest belong to the layout it shows, and so to every
+screen on that layout.
 
 | Belongs to the screen | |
 |---|---|
-| Name | Its tab in the panel, and the top bar when the layout shows the screen's name |
+| Name | In the panel, and in the top bar when the layout shows the screen's name there |
 | Layout | Which layout it shows |
 | Mode, or picture size for a browser screen | How its display is driven ([Displays and TVs](/docs/screens/displays-and-tvs/)) |
-| Upside down | For a screen hung the other way up |
+| Upside down | For a display hung the other way up |
 | Text size | 100%, 115% or 130% |
 | Edges | Fit edges, for a TV's overscan |
 | Identify, Fit edges, Forget | Actions on that screen alone |
@@ -55,31 +55,31 @@ that layout.
 | Belongs to the layout | |
 |---|---|
 | The rotation | Which pages, in what order, on or off, how long each stays |
-| The pages | Each region's widget and its options, each page's colour, pages made on the phone |
+| The pages | Each region's widget and its options, each page's colour, and the pages you made |
 | Theme | Follow the sun, or day, night or deep. The **Sun** button on a screen's page changes its layout's theme, and says how many screens that changes |
-| Place | The weather, prayer or sun times, the home clock, the holidays' country |
-| Date and time | Every date and time format, the top bar's options ([date and time](/docs/panel/date-and-time/)) |
+| Place | It sets the weather, the prayer or sun times, the home clock and the holidays' country |
+| Date and time | How dates and times are written, and the top bar's options ([date and time](/docs/panel/date-and-time/)) |
 | Units | Temperature, wind, rain |
 | Your calendar | The daily rhythm, the prayer settings, the holidays ([your calendar](/docs/panel/your-calendar/)) |
-| The boards | The markets on MARKETS and MONEY |
+| Markets | The ones on MARKETS and MONEY |
 
-A screen at 130% text and one at 100% can share a layout: each draws the same pages at its own
-size and shape. The hub's pictures of a screen (its mirror, its previews) use the screen's own shape and
-settings, so the panel shows what that room sees.
+A screen at 130% text and one at 100% can share a layout: each draws the same pages at its own size
+and shape. The panel's pictures of a screen use that screen's own shape and settings, so you see what
+the room sees.
 
 ## Starting from a template
 
-A template is a whole layout to start from. **Vesper default**, the screen as Vesper ships it, is
-always there; save any layout, version or snapshot as your own. **New layout from this** makes a
-copy, never a link: changing the template later does not change the layouts made from it
-([templates](/docs/panel/templates/)).
+A template is a whole layout to start from. **Vesper default**, the layout Vesper comes with, is
+always there. You can save any layout, version or snapshot as a template of your own. **New layout from
+this** makes a copy, never a link: changing the template later does not change the layouts made from
+it ([templates](/docs/panel/templates/)).
 
-A household with a hall screen, a kitchen screen and a bedroom screen might keep:
+A home with a screen in the hall, one in the kitchen and one in the bedroom might keep:
 
 | Layout | Screens | From |
 |---|---|---|
 | Living room | Hall, Kitchen | Vesper default |
 | Bedroom | Bedroom | A copy of Living room, with Night pinned and MARKETS and MONEY off |
 
-Two installable apps help here too: the panel on your phone, and the screen app on a tablet that is a
-screen ([two apps](/docs/several/apps/)).
+You can also install two web apps: the panel on your phone, and the screen app on a tablet that serves
+as a screen ([two apps](/docs/several/apps/)).

@@ -5,8 +5,8 @@
  * buttons, the panel's act colour. Only the landing page has a hero.
  *
  * The buttons' links are made here from the base (import.meta.env.BASE_URL), so they follow the
- * build: /docs/ on a hub, /<repo>/ on a published copy. A published copy also says which release
- * it describes and that every hub serves its own (lib/base.mjs, astro.config.mjs).
+ * build. The live demo is built beside a published copy only (tools/demo.sh), which also says the
+ * release it describes (lib/base.mjs, astro.config.mjs).
  */
 // Starlight's page title id (its PAGE_TITLE_ID, not exported): the skip link and #_top point at it.
 const PAGE_TITLE_ID = '_top';
@@ -24,15 +24,10 @@ const published = import.meta.env.VESPER_DOCS_PUBLISHED;
     {tagline && <p class="vd-hero-line">{tagline}</p>}
     <div class="vd-hero-actions">
       <a class="vd-button" href={`${root}get-started/`}>Get started</a>
-      <a class="vd-button" href={`${root}pages/`}>See the pages</a>
+      {published ? <a class="vd-button" href={`${root}demo/`}>Live demo</a> : <a class="vd-button" href={`${root}pages/`}>See the pages</a>}
     </div>
     {
-      published && (
-        <p class="vd-hero-note">
-          {version ? <>These pages describe Vesper {version}. </> : null}
-          Every hub serves the docs for its own release at <code>/docs</code>.
-        </p>
-      )
+      published && version && <p class="vd-hero-note">These pages describe Vesper {version}.</p>
     }
   </div>
 </section>
@@ -89,10 +84,5 @@ const published = import.meta.env.VESPER_DOCS_PUBLISHED;
     margin: 1.75rem 0 0;
     font-size: 0.9375rem;
     color: rgb(var(--white));
-  }
-  .vd-hero-note code {
-    color: rgb(var(--white));
-    background: transparent;
-    font-weight: 700;
   }
 </style>

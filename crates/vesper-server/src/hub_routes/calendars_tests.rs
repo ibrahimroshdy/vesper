@@ -444,7 +444,7 @@ async fn a_new_feed_reaches_the_screens_without_a_restart_and_none_means_no_widg
     // The pictures the hub draws itself (frame and browser screens, mirrors, previews) have none.
     let set = data_for(&t.state, &Layout::default()).await;
     assert!(set.calendar.is_none());
-    // A installed screen is told so, and reads it the same way: no calendar.
+    // An installed screen is told so, and reads it the same way: no calendar.
     let told = live.screen_widget().unwrap();
     assert!(told.ok && !told.stale);
     let mut screen = vesper_types::WidgetSet::from_json(&serde_json::to_value(w).unwrap());

@@ -33,7 +33,7 @@ export default function MessagesPage() {
   return (
     <Page>
       <p className="text-body">
-        A few words over every screen's display, or some screens', for as long as you choose. The screen goes back to where it was when
+        A few words over what the screens show, on all of them or some, for as long as you choose. Each goes back to where it was when
         the message ends.
       </p>
       <Write />

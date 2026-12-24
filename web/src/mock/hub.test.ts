@@ -152,7 +152,7 @@ describe("screens: enrol, claim, heartbeat, forget", () => {
     expect((await c.patchScreen("hall", { display: { renderSize: "half" } })).displaySettings.renderSize).toBe("half");
     expect((await c.patchScreen("hall", { display: { renderSize: "match" } })).displaySettings).not.toHaveProperty("renderSize");
     expect((await err(c.patchScreen("hall", { display: { renderSize: "4k" as never } })))?.key).toBe("display.renderSize");
-    // A installed screen draws its own pictures: "match" is all it takes.
+    // An installed screen draws its own pictures: "match" is all it takes.
     const tv = codeOf(await c.enrol("k", { key: "k", profile, version: "0.5.0", display: { ...MOCK_TV } }));
     await c.claim({ code: tv, name: "Kitchen", layout: "living-room" });
     expect((await err(c.patchScreen("kitchen", { display: { renderSize: "half" } })))?.key).toBe("display.renderSize");

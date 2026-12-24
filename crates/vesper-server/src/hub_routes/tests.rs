@@ -3725,7 +3725,7 @@ async fn the_owner_picks_a_browser_screens_picture_size() {
             json!("display.renderSize")
         )
     );
-    // A installed screen draws its own pictures: it has no picture size to pick.
+    // An installed screen draws its own pictures: it has no picture size to pick.
     let c = claimed_with(&t.state, KEY_A, tv_display((1920, 1080, 60))).await;
     let r = call(
         &t.state,

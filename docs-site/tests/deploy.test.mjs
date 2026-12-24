@@ -53,7 +53,7 @@ test('the deploy files use the image, port, volumes and user the Dockerfile sets
   assert.match(read('deploy/kubernetes/kustomization.yaml'), /name: ghcr\.io\/ibrahimroshdy\/vesper\n/);
 });
 
-test('no deploy file names a real address or a real host', () => {
+test('no deploy file names a real address, or a real host but the documentation', () => {
   const files = [
     'deploy/compose.yaml',
     'deploy/.env.example',
@@ -68,7 +68,7 @@ test('no deploy file names a real address or a real host', () => {
       assert.ok(['192.168.1.10', '127.0.0.1', '10.42.0.0', '172.16.0.0'].includes(m[0]), `${f}: ${m[0]} is not an example address`);
     }
     for (const m of t.matchAll(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|dev|net|org|io|lan)\b/g)) {
-      const ok = /(^|\.)example\.(com|lan)$/.test(m[0]) || ['ghcr.io', 'networking.k8s.io', 'cert-manager.io', 'kustomize.config.k8s.io'].includes(m[0]);
+      const ok = /(^|\.)example\.(com|lan)$/.test(m[0]) || ['ghcr.io', 'networking.k8s.io', 'cert-manager.io', 'kustomize.config.k8s.io', 'ibrahimroshdy.com'].includes(m[0]);
       assert.ok(ok, `${f}: ${m[0]} is not an example host`);
     }
   }

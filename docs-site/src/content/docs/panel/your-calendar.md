@@ -1,43 +1,44 @@
 ---
-title: Your calendar
-description: What the day is measured by (prayer times, the sun or nothing), how prayer times are worked out where you live, and which holidays the screen shows.
+title: Prayer times, sun times and holidays
+description: Show prayer times, sunrise and sunset, the Hijri date and public holidays on your dashboard, for your own country and calculation method.
 ---
 
-A layout's calendar has three parts: the **daily rhythm**, the **prayer settings** and the
-**holidays**. They sit under the rotation on the [layout page](/docs/panel/layouts/), in
-**Your calendar**. Every change applies at once, with **Undo** for ten seconds.
+Every layout has a section called **Your calendar**, under the rotation on the [layout
+page](/docs/panel/layouts/). It has three parts: the **daily rhythm**, the **prayer settings** and the
+**holidays**. Every change applies at once, with **Undo** for ten seconds. For your own appointments,
+see [calendar feeds](/docs/feeds/calendar/).
 
 ## Daily rhythm
 
-What NOW's card and SKY measure the day by.
+This decides what the card on NOW, and the SKY page, show of the day.
 
-| Choice | NOW's card | SKY |
+| Choice | The card on NOW | SKY |
 |---|---|---|
 | **Prayer times** | The next prayer, its time, how long until it | The five prayers as ticks on the sun's path and as a list, the next one lit |
 | **Sun times** | The next of sunrise, golden hour and sunset, then the daylight left while the sun is up | Dawn, sunrise, golden hour, sunset and dusk as ticks and as a list |
-| **Off** | What you pick instead (Countdown by default; Weather, Moon, Date, Sun or Agenda) | What you pick instead in the next prayer's card (Countdown by default), and what is ahead, holidays included, in the list |
+| **Off** | What you pick instead: Countdown by default, or Weather, Moon, Date, Sun or Agenda | In the card, what you pick instead (Countdown by default). In the list, what is ahead, holidays included |
 
 A new hub's layouts start on **Sun times**. A layout saved before 2026-12-06 keeps what it had:
 **Prayer times** unless it picked another.
 
-On a page's page these parts keep their names, **Next prayer** and **Prayers**. Without prayer
-times each says what it shows there, such as "Shows the next sun time".
+In the page editor these parts keep their names, **Next prayer** and **Prayers**. Without prayer times
+each says there what it shows instead, such as "Shows the next sun time".
 
-Sun times are worked out on the screen from the place's position: nothing is fetched. Dawn and
-dusk are when the sun is 6 degrees below the horizon; golden hour starts when it sinks under
-6 degrees above it. Far north and far south, a day the sun never sets says "Sun up all day" and
-one it never rises says "No sun today".
+Sun times are worked out from the place's position; nothing is fetched. Dawn and dusk are when the sun
+is 6 degrees below the horizon. Golden hour starts when it sinks under 6 degrees above it. In the far
+north and south, a day when the sun never sets says "Sun up all day", and one when it never rises says
+"No sun today".
 
-Prayer times are the day's. Just after midnight yesterday's stand in until the hub has read the
-new ones; older than that, the screen says it has none.
+Prayer times are for one day. Just after midnight, yesterday's are shown until the hub has read the new
+ones. When they are older than that, the screen says it has none.
 
 ## Prayer settings
 
-Shown when the rhythm is prayer times.
+These show when the daily rhythm is prayer times.
 
 | Setting | Choices |
 |---|---|
-| Method | **Auto** first, which says what it picks and why ("Auto: Egyptian General Authority of Survey for Egypt"); then every method Aladhan has |
+| Method | **Auto** first, which says what it picks and why ("Auto: Egyptian General Authority of Survey for Egypt"). Then every method Aladhan has |
 | Asr | Standard (Shafi, Maliki, Hanbali) or Hanafi |
 | High latitude | Auto (from 48 degrees north or south), Middle of the night, One seventh of the night, Angle based |
 
@@ -49,36 +50,36 @@ Muslim World League with the high-latitude rule on, which is what to choose in E
 The high-latitude rule matters where the summer twilight never ends, so Fajr and Isha have no
 time of their own. Nearer the equator it changes nothing.
 
-**Hijri date** puts the Hijri date under the date on NOW. It is on with prayer times and off
-otherwise until you set it; a date widget can still set its own. It is only ever today's: just
-after midnight it is gone until the hub has read the new day's.
+**Hijri date** puts the Hijri date under the date on NOW. Until you set it, it is on with prayer times
+and off without them. A date widget can have its own setting. The Hijri date is never yesterday's: just
+after midnight it is gone until the hub has read the new one.
 
 ## Holidays
 
 | Part | What it is |
 |---|---|
-| Countries | Your place's country first; **Add a country** searches by name, six at most. A country with no public holiday list says so ("No public holiday list for Saudi Arabia"); its Islamic and Christian days still show |
+| Countries | Your place's country is there first. **Add a country** searches by name, for six at most. A country with no public holiday list says so ("No public holiday list for Saudi Arabia"); Islamic and Christian days still show |
 | Public holidays | Each country's national public holidays, from Nager.Date |
-| Islamic days | The first of Ramadan, Eid al-Fitr, Eid al-Adha, the Islamic new year and the Mawlid, from the Hijri calendar. Marked expected: the moon can move them a day |
+| Islamic days | The first of Ramadan, Eid al-Fitr, Eid al-Adha, the Islamic new year and the Mawlid, from the Hijri calendar. They are marked as expected, because the moon can move them a day |
 | Christian days | Christmas (25 December), Coptic Christmas (7 January), Easter and Orthodox Easter, worked out on the hub |
-| Market closures | The days NYSE and EGX are shut for a holiday, for the exchanges on the layout's boards |
+| Market closures | The days NYSE and EGX are shut for a holiday, when the layout's boards show markets from them |
 
-The same holiday from two places is one line: Christmas in the United Kingdom and the USA,
-Egypt's Orthodox Christmas and Coptic Christmas. A holiday of several days is one line with its
+The same holiday from two lists is one line, such as Christmas in the United Kingdom and in the USA, or
+Egypt's Orthodox Christmas and Coptic Christmas. A holiday of several days is one line, with its
 length.
 
 Where they show:
 
 | On the screen | |
 |---|---|
-| AHEAD | Each holiday with its countdown, where it is a public holiday under its name |
+| AHEAD | Each holiday with its countdown. Under its name, the countries where it is a public holiday |
 | NOW | "Today: Coptic Christmas" at the end of the place line, on the day |
-| Countdown | The next holiday, when nothing else comes first |
-| MARKETS, MONEY | "Closed today" and the holiday on a tile whose exchange is shut, the last close under it |
+| Countdown | The next holiday, when nothing else comes sooner |
+| MARKETS, MONEY | "Closed today" and the holiday, on a tile whose exchange is shut, with the last close under it |
 
-Market closures are kept by hand from each exchange's own page: NYSE for 2026 and 2027, EGX for
-2026. EGX had not published 2027 on 12 November 2026, so its 2027 closures are not on the screen
-until it does; the panel says so beside the switch.
+Market closures are copied by hand from each exchange's own page: NYSE for 2026 and 2027, EGX for
+2026. On 12 November 2026 EGX had not yet published 2027, so its 2027 closures are missing until it
+does. The panel says so beside the switch.
 
 ## Where the dates come from
 
@@ -87,4 +88,4 @@ until it does; the panel says so beside the switch.
 | [Nager.Date](https://nagerholidays.com/api) | Public holidays, read once a day per country |
 | [Aladhan](https://aladhan.com/prayer-times-api) | Prayer times by method, Asr school and high-latitude rule; the Islamic days by their Hijri date |
 | The hub itself | Sun times, Easter both ways, Christmas |
-| nyse.com and egx.com.eg | Market closures, curated in the hub |
+| nyse.com and egx.com.eg | Market closures, copied by hand into the hub |

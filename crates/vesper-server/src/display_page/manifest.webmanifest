@@ -1,7 +1,7 @@
 {
   "name": "Vesper screen",
   "short_name": "Vesper",
-  "description": "This screen as a Vesper screen",
+  "description": "This device as a Vesper screen",
   "start_url": "/display",
   "scope": "/display",
   "display": "fullscreen",

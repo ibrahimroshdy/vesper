@@ -25,8 +25,8 @@ Needs `gh` (an account with admin on the repository; the script stops and says s
 |---|---|---|---|
 | `pages` | Source | GitHub Actions | `docs-pages.yml` builds and deploys the docs site, by hand |
 | | The `github-pages` environment | deploys from tags `v*` too | The site describes a release, so it is deployed from its tag. GitHub makes the environment on the first deploy and allows only `main` |
-| `metadata` | Description | "Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone." | Says what it is |
-| | Topics | `dashboard`, `self-hosted`, `homelab`, `raspberry-pi`, `rust`, `calendar`, `weather` | How people find it. The script replaces the whole set: edit the list in the script, not in the web UI |
+| `metadata` | Description | "Self-hosted dashboard for any screen: a TV, a tablet, a picture frame or a Raspberry Pi. Clock, weather, calendars, photos and homelab status. Docker image, MCP server and CLI. Built in Rust." | Says what it is |
+| | Topics | `self-hosted`, `dashboard`, `homelab`, `docker`, `raspberry-pi`, `rust`, `mcp`, `mcp-server`, `kiosk`, `digital-signage`, `smart-display`, `calendar`, `weather`, `photo-frame` | How people find it. The script replaces the whole set: edit the list in the script, not in the web UI |
 | | Homepage | the docs site's address, read from the Pages API | |
 | `features` | Issues | on | The bug and idea templates in `.github/ISSUE_TEMPLATE/` |
 | | Wiki | off | The docs are `docs-site/` |

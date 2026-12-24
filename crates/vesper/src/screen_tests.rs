@@ -1,4 +1,4 @@
-//! The hub and a installed screen together: the real router on a port of this machine and the
+//! The hub and an installed screen together: the real router on a port of this machine and the
 //! kiosk's own client, so what the screen holds, keeps on disk and draws follows the hub's
 //! calendars, through the screen's own merge.
 

@@ -5,7 +5,6 @@ dist/
 src/styles/tokens.gen.css
 src/content/docs/widgets/
 src/content/docs/templates/
-src/content/docs/design/decisions.md
 src/content/docs/design/palette.md
 src/content/docs/pages.md
 public/favicon.svg

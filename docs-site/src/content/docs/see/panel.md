@@ -1,16 +1,16 @@
 ---
-title: The panel
-description: A tour of the panel on a phone and a desktop - screens, a screen, layouts, the page editor, history, calendars.
+title: A tour of the panel
+description: Screenshots of Vesper's control panel on a phone and a desktop. Screens, layouts, the page editor, history, calendars and the night palette.
 ---
 
-The panel is the hub's own web app at `/`, signed in: what each screen shows, changed from a phone or
-a desktop, live. It can be installed as an app ([two apps](/docs/several/apps/)). The pictures are
-a real panel against a throwaway hub.
+The panel is the hub's own web app, at `/`. You sign in and change what each screen shows, from a phone
+or a computer, and see it live. You can install it as an app ([the two apps](/docs/several/apps/)). The
+pictures are of the real panel, with a test hub.
 
 ## Screens
 
-Every screen, live: the ones waiting to be claimed first, then each screen with the hub's picture of
-what it shows now.
+Every screen, live. The ones waiting to be claimed come first, then each screen with a picture of what
+it shows now.
 
 <div class="vd-pair">
 
@@ -20,12 +20,12 @@ what it shows now.
 
 </div>
 
-More: [screens](/docs/panel/screens/), [a screen](/docs/panel/screen/).
+More: [the Screens page](/docs/panel/screens/), [one screen's page](/docs/panel/screen/).
 
 ## A layout and its rotation
 
-Every page as the hub draws it, in order, with how long each stays. Hold one to move it, drop it
-in **Off** to switch it off, tap it to edit it.
+Every page as the hub draws it, in order, with how long it stays. Hold one to move it, drop it in
+**Off** to switch it off, or tap it to edit it.
 
 <div class="vd-pair">
 
@@ -39,8 +39,8 @@ More: [layouts and rotation](/docs/panel/layouts/).
 
 ## The page editor
 
-The picture is the editor: every part is numbered and opens its widget's options. On a desktop,
-three panes.
+The picture is the editor: every part is numbered, and opens its widget's options. On a desktop there
+are three panes.
 
 <div class="vd-pair">
 
@@ -55,7 +55,7 @@ More: [page editor](/docs/panel/page-editor/), [widget sheet](/docs/panel/widget
 
 ## History
 
-Every change as a before and after picture; restore any of them, or keep one as a snapshot.
+Every change is there as a before and after picture. Restore any of them, or keep one as a snapshot.
 
 <div class="vd-pair">
 
@@ -69,8 +69,8 @@ More: [history](/docs/panel/history/).
 
 ## Calendars
 
-Settings lists every calendar the hub reads. **Add calendar** pastes a link, or signs in to iCloud or
-another CalDAV server and lists what the account has. The screens show a new one at their next update.
+Settings lists every calendar the hub reads. **Add calendar** takes a link, or signs in to iCloud or
+another CalDAV server and lists the account's calendars. Screens show a new one at their next update.
 
 <div class="vd-pair">
 
@@ -84,8 +84,8 @@ More: [calendar](/docs/feeds/calendar/).
 
 ## By night
 
-The panel follows the device's light or dark setting: light is the screen's day palette, dark its
-night palette.
+The panel follows the device's light or dark setting. Light is the day palette of the screens, and dark
+their night palette.
 
 ![A screen's page on a desktop in the night palette](../../../assets/panel/screen-1440-night.webp)
 

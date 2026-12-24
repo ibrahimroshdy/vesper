@@ -257,7 +257,9 @@ jobs:
           IMAGE=ghcr.io/${{ github.repository }}
           AMD=$(cat digests/digest-amd64/digest.txt)
           ARM=$(cat digests/digest-arm64/digest.txt)
+          # What the package's page on GitHub says; read from the index, not from the image's labels.
           docker buildx imagetools create \
+            --annotation "index:org.opencontainers.image.description=Self-hosted dashboard for any screen: a TV, a tablet, a picture frame or a Raspberry Pi. MCP server and CLI. Built in Rust." \
             -t "$IMAGE:$VERSION" \
             -t "$IMAGE:latest" \
             "$IMAGE@$AMD" "$IMAGE@$ARM"

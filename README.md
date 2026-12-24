@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  Self-hosted screen dashboard, built in Rust.<br>
-  Clock, weather, calendars and homelab status on any page, changed from your phone.
+  Self-hosted dashboard for any screen, built in Rust.<br>
+  A TV, a tablet, a picture frame, a Raspberry Pi: anything with a web browser.
 </p>
 
 <!--
@@ -24,33 +24,32 @@
 </p>
 
 <p align="center">
-  <a href="https://ibrahimroshdy.com/vesper/try-it/"><b>Try it in five minutes</b></a> |
+  <a href="https://ibrahimroshdy.com/vesper/demo/"><b>Live demo</b></a> |
   <a href="#quick-start"><b>Quick start</b></a> |
-  <a href="https://ibrahimroshdy.com/vesper/pages/"><b>The pages</b></a> |
+  <a href="#agents"><b>Agents</b></a> |
   <a href="https://ibrahimroshdy.com/vesper/"><b>Docs</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/hero.webp" alt="A screen on the NOW page by day: the date, the clock with seconds, the sun's day as a bar, the weather, golden hour and the moon; in front of it, the panel on a phone, editing the WEATHER page" width="860">
+  <img src="docs/assets/hero.webp" alt="A screen showing the NOW page by day: the date, the clock with seconds, the sun's day as a bar, the weather, golden hour and the moon; in front of it, the control panel on a phone, editing the WEATHER page" width="860">
 </p>
 
-Most dashboards are made for a laptop. Vesper is made for the screen: huge type, solid colours, one
-page at a time, read from across the room. Designed for low vision first.
+One page at a time, in huge type and solid colours, read from across the room. Designed for low
+vision first.
 
-- **Any page:** a tablet, a TV or an old laptop opens a page. A Raspberry Pi takes one command, and
-  needs no browser and no desktop.
-- **Changed from your phone:** tap a part of the picture and change it. The screens follow within ten
-  seconds, and every change can be undone.
-- **Calendars:** paste a link, or sign in to iCloud or another CalDAV server. Up to eight, each in
-  its own colour.
-- **Homelab:** service checks from Gatus; machines, pods and alerts from Prometheus. The whole screen
-  is green, amber or red.
-- **Photos:** Immich albums or a folder.
-- **Messages:** "Dinner is ready" over every screen, from the panel, a script, n8n or Home Assistant.
-- **Day and night:** bright by day, warm amber after sunset, following the sun where you live.
-- **Keeps going:** a Raspberry Pi screen draws from its own copy when the hub or the network is down.
-- **Yours:** no cloud account, no API keys to start. [Every address the hub
-  reaches](https://ibrahimroshdy.com/vesper/hub/requirements/#the-network) is written down.
+| | |
+|---|---|
+| **Pages** | Clock, weather, calendars, photos, homelab status, markets, world clock, sun and moon |
+| **Screens** | Any web browser. A Raspberry Pi, a VM or an old laptop runs Vesper itself: one command, no browser, no desktop |
+| **Changed from your phone** | Tap a part of the picture and change it. Every screen follows within ten seconds, and every change can be undone |
+| **Calendars** | A link, iCloud or any CalDAV server. Up to eight, each in its own colour |
+| **Homelab** | Service checks from Gatus; machines, pods and alerts from Prometheus. The whole screen is green, amber or red |
+| **Photos** | Immich albums or a folder |
+| **Messages** | "Dinner is ready" on every screen, from the panel, a script, n8n or Home Assistant |
+| **Agents** | An MCP server and a command line, built in |
+| **Day and night** | Bright by day, warm amber after sunset, following the sun where you live |
+| **Offline** | A Raspberry Pi keeps drawing when the hub or the network is down |
+| **Private** | No account, no cloud, no API keys to start. [Every address it reaches](https://ibrahimroshdy.com/vesper/hub/requirements/#the-network) is written down |
 
 <p align="center">
   <img src="docs/assets/tour.webp" alt="A screen going through its pages by day: the homelab in green, the world map with its night side, the sun's path, the weather, the markets, what is ahead and the agenda; then a message over the screen, sunset, and the same pages in warm night colours" width="840">
@@ -58,47 +57,50 @@ page at a time, read from across the room. Designed for low vision first.
 
 ## Quick start
 
-You need Docker, and any screen with a browser. On Linux or a Mac, in bash or zsh:
-
-**1. The password.** This finds the newest release, asks for a password twice (12 characters at
-least), and prints its hash:
-
-```bash
-V=$(docker run --rm --pull always \
-  ghcr.io/ibrahimroshdy/vesper:latest version | cut -d' ' -f2)
-docker run --rm -it "ghcr.io/ibrahimroshdy/vesper:$V" hash-password
-```
-
-**2. The hub.** Put in the hash, in single quotes, and this machine's LAN address in place of
-`192.168.1.10`:
+**1. Start it with Docker.**
 
 ```bash
 docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
   -v vesper-data:/data -v vesper-backups:/backups \
-  -e VESPER_PASSWORD_HASH='$argon2id$...' \
-  -e VESPER_HUB_URL=http://192.168.1.10:7900 \
-  "ghcr.io/ibrahimroshdy/vesper:$V"
+  ghcr.io/ibrahimroshdy/vesper:latest
 ```
 
-**3. A screen.** On any page, open `http://192.168.1.10:7900/display`. On a Raspberry Pi with
-Raspberry Pi OS Lite (64-bit), or any Linux machine with a screen:
+**2. Choose a password.** Open `http://192.168.1.10:7900`, with this machine's address in place of
+`192.168.1.10`. That is the control panel.
+
+**3. Add a screen.** On the TV, tablet or laptop, open `http://192.168.1.10:7900/display`. On a
+Raspberry Pi or another Linux machine with a display:
 
 ```bash
-curl -fsSL http://192.168.1.10:7900/install | sudo sh -s -- --name "Kitchen"
+curl -fsSL http://192.168.1.10:7900/install | sudo sh
 ```
 
-**4. Claim it.** The page shows a code and a QR. Sign in at `http://192.168.1.10:7900/` on your
-phone, **Screens**, **Claim**, and type the code, or scan the QR.
+The screen shows a code. In the panel: **Screens**, **Claim**, type the code.
 
-Keep the hub on your own network, or behind a VPN or a reverse proxy with TLS: nothing here needs to
-be reachable from the internet. Docker Compose and Kubernetes: [`deploy/`](deploy/). Every step with
-pictures: [Get started](https://ibrahimroshdy.com/vesper/get-started/).
+Keep it on your own network, or behind a VPN or a reverse proxy with TLS. Docker Compose and
+Kubernetes: [`deploy/`](deploy/). Every step with pictures: [Get
+started](https://ibrahimroshdy.com/vesper/get-started/).
+
+## Agents
+
+Vesper has its own MCP server at `/mcp`, and the same tools as a command line. "Put the school run on
+the kitchen screen for ten minutes." "12-hour clock, and the weather page stays longer."
+
+| | |
+|---|---|
+| **MCP** | Make a key in the panel: **Settings**, **Agents**. For Claude Code: `claude mcp add --transport http vesper http://192.168.1.10:7900/mcp --header "Authorization: Bearer vsp_..."` |
+| **Command line** | `docker exec vesper vesper message "Dinner is ready"`; `vesper help` lists the rest |
+| **Keys** | Only look, or look and change. An agent never deletes, and never sees a password or a calendar's link |
+| **Undo** | Every change is in History with the agent's name, one tap from being undone |
+
+What it can do, tool by tool: [Agents](https://ibrahimroshdy.com/vesper/agents/).
 
 ## What it runs on
 
 | | |
 |---|---|
 | Hub | Docker, Docker Compose or Kubernetes, amd64 and arm64 |
+| Image | 6 MB to download |
 | Hub, memory | 6 MiB idle, under 50 MiB after drawing pictures |
 | Screen | Any browser; or a Raspberry Pi, a VM or a laptop with 64-bit Linux |
 | Screen on a Raspberry Pi 3, memory | 37 MB |
@@ -121,8 +123,7 @@ The Pi 3 is the only Pi measured so far. Tried another Pi, a TV or a tablet? Say
 | MARKETS, MONEY | Boards you pick |
 | AHEAD | What is coming, counting down |
 
-Each is a template of widgets: the panel changes any of them and makes new ones. Every number
-carries its source and the time it was read.
+Change any part of them, or make your own. Every number carries its source and the time it was read.
 
 <p align="center">
   <img src="docs/assets/world.webp" alt="The WORLD page by day: the map with the real night side shaded and a card per city" width="420">
@@ -130,28 +131,20 @@ carries its source and the time it was read.
 </p>
 <p align="center">
   <img src="docs-site/src/assets/screen/agenda.webp" alt="An Agenda page: today and tomorrow, each event with its time and its calendar's colour" width="420">
-  <img src="docs-site/src/assets/screen/message.webp" alt="A message over a screen's display: Dinner is ready in huge letters on amber, the clock still in the top bar" width="420">
+  <img src="docs-site/src/assets/screen/message.webp" alt="A message on a screen: Dinner is ready in huge letters on amber, the clock still in the top bar" width="420">
 </p>
 
 ## How it works
 
-One Rust binary is the hub, the screen and the installer.
-
 | Part | What | Where |
 |---|---|---|
-| **Hub** | Reads every source, keeps screens, layouts and their history in SQLite, serves the panel and the docs, makes a nightly backup | One per home |
+| **Hub** | One Rust binary. Reads every source, keeps screens, layouts and their history in SQLite, serves the panel, makes a nightly backup | One per home |
 | **Screen** | A browser that shows the hub's pictures, or the screen program drawing straight to its display | On your network, as many as you like |
 | **Panel** | The phone and browser app: screens, layouts, the page editor, history, templates | The hub's own address, signed in |
 
 [How it works](https://ibrahimroshdy.com/vesper/how-it-works/) has the diagram, and what happens when
 something is down. Next to MagicMirror and DAKboard: [side by
 side](https://ibrahimroshdy.com/vesper/compare/).
-
-## Docs
-
-[ibrahimroshdy.com/vesper](https://ibrahimroshdy.com/vesper/): running the hub, adding screens, every
-panel page, widget and template, the feeds, the API. Every hub also serves the docs for its own
-release at **`/docs`**.
 
 ## Develop
 

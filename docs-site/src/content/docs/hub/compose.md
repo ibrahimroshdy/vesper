@@ -1,41 +1,30 @@
 ---
 title: Docker Compose
-description: Run Vesper, the self-hosted screen dashboard, with Docker Compose - the compose file, its .env, the config beside it, and what each line does.
+description: Run Vesper, a self-hosted dashboard, with Docker Compose. One compose file to download and start, then your own values, config and upgrades.
 ---
 
-Three files from the repository's `deploy/` folder, side by side on the machine. This gets them:
+One file, one command:
 
 ```sh
-git clone https://github.com/ibrahimroshdy/vesper
-cd vesper/deploy
-cp .env.example .env
+curl -fsSLO https://raw.githubusercontent.com/ibrahimroshdy/vesper/main/deploy/compose.yaml
+docker compose up -d
 ```
+
+Open `http://192.168.1.10:7900/`, with this machine's address, right away and choose a password, 12
+characters or more: whoever opens the panel first chooses it ([sign-in](/docs/hub/sign-in/)).
+
+## Your own values
+
+All optional. They go in two files beside `compose.yaml`; examples of both are in the repository's
+[`deploy/`](https://github.com/ibrahimroshdy/vesper/tree/main/deploy) folder.
 
 | File | What |
 |---|---|
-| `compose.yaml` | The hub: the image, the port, the two volumes, the config, the environment |
-| `.env` | Your values, copied from `.env.example`: the release, the screen address, the password hash. Never committed |
-| `dashboard.yaml` | Your config: a neutral example to edit ([config](/docs/hub/config/)) |
+| `.env` | [The release, addresses and keys](#env). Never commit it |
+| `dashboard.yaml` | Your place and your sources ([config](/docs/hub/config/)). Uncomment its line in `compose.yaml` first: Docker makes a folder of a file that is not there |
 
-Put the newest release in `.env` as `VESPER_VERSION`. This says which it is:
-
-```sh
-docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version
-```
-
-Make the password's hash, and put it in `.env` in single quotes:
-
-```sh
-docker run --rm -it ghcr.io/ibrahimroshdy/vesper:vX.Y.Z hash-password
-```
-
-Set `VESPER_HUB_URL` there too, and your place in `dashboard.yaml`. The hub reads that place on its
-first start only, to make the first layout; after that, change it on the layout's page in the panel
-([layouts](/docs/panel/layouts/)). Then:
-
-```sh
-docker compose up -d
-```
+The hub reads the place in `dashboard.yaml` on its first start only, to make the first layout; after
+that, change it on the layout's page in the panel ([layouts](/docs/panel/layouts/)).
 
 ## compose.yaml
 
@@ -44,16 +33,16 @@ name: vesper
 
 services:
   vesper:
-    # Pin a release, vX.Y.Z.
-    image: ghcr.io/ibrahimroshdy/vesper:${VESPER_VERSION:?set VESPER_VERSION in .env, a release such as v1.2.3}
+    # The newest release, or the one VESPER_VERSION names.
+    image: ghcr.io/ibrahimroshdy/vesper:${VESPER_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "7900:8080"
     environment:
-      # How screens reach the hub: this machine's LAN address and the port above.
-      VESPER_HUB_URL: ${VESPER_HUB_URL:?set VESPER_HUB_URL in .env, such as http://192.168.1.10:7900}
-      # From `docker run --rm -it ghcr.io/ibrahimroshdy/vesper:<version> hash-password`. Empty:
-      # sign-in answers 503 and screens still work.
+      # This machine's LAN address and the port above, for the QR code on a new screen.
+      VESPER_HUB_URL: ${VESPER_HUB_URL:-}
+      # The password as a hash, from `docker run --rm -it ghcr.io/ibrahimroshdy/vesper hash-password`.
+      # Empty: the one chosen in the panel on the first visit.
       VESPER_PASSWORD_HASH: ${VESPER_PASSWORD_HASH:-}
       # The token that may send messages to the screens, from `openssl rand -hex 32`. Empty: only
       # the panel sends them (the docs' Messages page).
@@ -66,7 +55,8 @@ services:
     volumes:
       - vesper-data:/data
       - vesper-backups:/backups
-      - ./dashboard.yaml:/config/dashboard.yaml:ro
+      # Your own config: where home is, your homelab's addresses.
+      # - ./dashboard.yaml:/config/dashboard.yaml:ro
       # Photos from a folder, read-only: the config's widgets.photos.folder.
       # - ./photos:/photos:ro
     # The hub writes only to /data and /backups.
@@ -89,24 +79,25 @@ volumes:
 ```sh
 VESPER_VERSION=vX.Y.Z
 VESPER_HUB_URL=http://192.168.1.10:7900
-VESPER_PASSWORD_HASH='$argon2id$v=19$m=19456,t=2,p=1$...'
+VESPER_PASSWORD_HASH=
 VESPER_MESSAGE_TOKEN=
 IMMICH_API_KEY=
 ```
 
-The hash goes in single quotes: Compose then takes its `$` signs as they are.
-`VESPER_MESSAGE_TOKEN` is optional: `openssl rand -hex 32` to send [messages](/docs/hub/messages/)
-from scripts, n8n or Home Assistant; empty, only the panel sends them. `IMMICH_API_KEY` is
-optional too: an Immich key for [photos](/docs/feeds/photos/), with its line in `compose.yaml`
-uncommented. Checked with
-`docker compose config` (Docker Compose 2.24), which shows the hash whole.
+| Value | |
+|---|---|
+| `VESPER_VERSION` | The release to run. Empty: the newest one at each `docker compose pull`. This prints the newest: `docker run --rm --pull always ghcr.io/ibrahimroshdy/vesper:latest version` |
+| `VESPER_HUB_URL` | This machine's LAN address and the port. A new screen's QR code opens the panel there |
+| `VESPER_PASSWORD_HASH` | The password as a hash, if you want it kept in this file and not chosen in the panel ([how to make it](/docs/hub/sign-in/#set-it-as-a-hash-instead)). Put it in single quotes, so Compose takes its `$` signs as they are. `docker compose config` shows the hash as Compose read it (checked with Docker Compose 2.24) |
+| `VESPER_MESSAGE_TOKEN` | Lets scripts, n8n or Home Assistant send [messages](/docs/hub/messages/). Make one with `openssl rand -hex 32`. Empty: only the panel sends them |
+| `IMMICH_API_KEY` | An Immich key for [photos](/docs/feeds/photos/). Uncomment its line in `compose.yaml` too |
 
 ## What each part does
 
 | Part | Why |
 |---|---|
-| `${VESPER_VERSION:?...}`, `${VESPER_HUB_URL:?...}` | Compose refuses to start without them, and says which |
-| `7900:8080` | The image listens on 8080. The panel, the docs and the screens share the port |
+| `${VESPER_VERSION:-latest}` and its like | The value from `.env`, or what comes after `:-` |
+| `7900:8080` | The image listens on 8080. The panel and the screens share the port |
 | The named volumes | The database and the nightly copies; they take the image's owner, uid 1000. With Compose their names get the project's in front: `vesper_vesper-data`, `vesper_vesper-backups` |
 | `read_only`, `tmpfs`, `cap_drop`, `no-new-privileges` | The hub needs no more: it writes only to its two volumes |
 | `mem_limit` | A ceiling for a leak, far above what it uses ([requirements](/docs/hub/requirements/)) |
@@ -124,7 +115,8 @@ curl -s http://192.168.1.10:7900/api/v1/health
 | `dashboard.yaml` | `docker compose restart vesper` |
 | `.env` or `compose.yaml` | `docker compose up -d` |
 
-Upgrade: change `VESPER_VERSION` in `.env`, `docker compose up -d`
-([upgrades](/docs/hub/upgrades/)). Restore a backup: [backups](/docs/hub/backups/#docker-and-compose).
-Behind TLS: uncomment the two lines and see [reverse proxy](/docs/hub/reverse-proxy/).
-Photos: uncomment the key, the folder or both, and see [photos](/docs/feeds/photos/).
+A new password: `docker compose exec vesper vesper password`
+([sign-in](/docs/hub/sign-in/#a-new-password)). Upgrade: change `VESPER_VERSION` in `.env`,
+`docker compose up -d`; without one, `docker compose pull` first ([upgrades](/docs/hub/upgrades/)). Restore a backup: [backups](/docs/hub/backups/#docker-and-compose).
+Behind TLS: uncomment the three lines about it and see [reverse proxy](/docs/hub/reverse-proxy/).
+Photos: uncomment the key's line, the folder's or both, and see [photos](/docs/feeds/photos/).

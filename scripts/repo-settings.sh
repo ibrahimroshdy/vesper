@@ -140,8 +140,8 @@ if want pages; then
 fi
 
 # ---- metadata ------------------------------------------------------------------------------------
-description="Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone."
-topics=(dashboard self-hosted homelab raspberry-pi rust calendar weather)
+description="Self-hosted dashboard for any screen: a TV, a tablet, a picture frame or a Raspberry Pi. Clock, weather, calendars, photos and homelab status. Docker image, MCP server and CLI. Built in Rust."
+topics=(self-hosted dashboard homelab docker raspberry-pi rust mcp mcp-server kiosk digital-signage smart-display calendar weather photo-frame)
 if want metadata; then
   section "metadata"
   c=$(jq -r '.description // "(none)"' <<<"$repo_json")

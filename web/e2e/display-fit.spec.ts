@@ -77,7 +77,7 @@ test("a screen that offered no modes says so, and Back ends the fitting", async 
   await signIn(page, "/screens/kitchen");
   const sec = page.getByRole("region", { name: "Display" });
   await expect(sec.getByText("Detected size")).toBeVisible();
-  await expect(sec.getByText("This screen sets its own mode")).toBeVisible();
+  await expect(sec.getByText("This display sets its own mode")).toBeVisible();
   await sec.getByRole("button", { name: "Fit edges" }).click();
   await expect(page.getByRole("dialog", { name: "Fit edges" })).toBeVisible();
   const kitchen = async () => (await (await page.request.get("/api/v1/screens/kitchen")).json()) as { calibrateUntil?: string };

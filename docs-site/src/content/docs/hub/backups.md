@@ -1,6 +1,6 @@
 ---
 title: Backups and restore
-description: The nightly copy, Export and Import, and how to restore the hub.
+description: Back up Vesper every night, export and import layouts as YAML, and restore the hub on Docker, Docker Compose or Kubernetes.
 ---
 
 ## Nightly
@@ -10,43 +10,42 @@ the newest **14** of each:
 
 | File | What | Restores |
 |---|---|---|
-| `vesper-YYYY-MM-DD.db` | A consistent copy of the whole database (`VACUUM INTO`) | Everything: screens and their keys, layouts, every version, snapshots, templates, sessions |
-| `vesper-YYYY-MM-DD.yaml` | The export: every layout, snapshot and template | The configuration, into any hub, by Import |
+| `vesper-YYYY-MM-DD.db` | A consistent copy of the whole database (`VACUUM INTO`) | Everything: the screens and their keys, layouts, every version, snapshots, templates, sessions, and the hash of the password chosen in the panel |
+| `vesper-YYYY-MM-DD.yaml` | The export: every layout, snapshot and template | The layouts, snapshots and templates, into any hub, by Import |
 
-A second run the same day replaces that day's files. In the image `BACKUP_DIR` is `/backups`: give
-it a volume of its own ([Docker](/docs/hub/docker/), [Compose](/docs/hub/compose/),
-[Kubernetes](/docs/hub/kubernetes/)), and copy that volume off the machine the way you copy
-everything else: a backup on the same disk as the database does not survive the disk.
+A second run on the same day replaces that day's files. In the image `BACKUP_DIR` is `/backups`.
+Give it a volume of its own ([Docker](/docs/hub/docker/), [Compose](/docs/hub/compose/),
+[Kubernetes](/docs/hub/kubernetes/)). Then copy that volume off the machine: a backup on the same
+disk as the database is lost with that disk.
 
-The nightly copy is the one to take. To copy the live database yourself, take the three files
-`vesper.db`, `vesper.db-wal` and `vesper.db-shm` together: while the hub runs, its newest changes are
-in the second. Stopping the hub (`docker stop`) puts everything in `vesper.db` alone.
+Use the nightly copy when you can. To copy the live database yourself, take `vesper.db`,
+`vesper.db-wal` and `vesper.db-shm` together: while the hub runs, its newest changes are in the
+second. Stopping the hub (`docker stop`) puts everything in `vesper.db` alone.
 
 `/metrics` says when the last nightly run wrote both files and how many failed
 ([monitoring](/docs/hub/monitoring/)).
 
 ## Export and Import
 
-**Settings**, **Export and import**. Export downloads the same YAML as the nightly file
+In the panel: **Settings**, **Export and import**. Export downloads the same YAML as the nightly file
 (`vesper-export-YYYY-MM-DD.yaml`). Import takes one back:
 
-- everything is checked first, then written in one transaction; a bad file changes nothing and
-  says which key is wrong;
-- **merged by name**: a layout with a known name gets a new version when it differs, an unknown
-  one is created; templates the same, the built-in one left alone; a snapshot is added unless its
-  layout already has the same one. Two of one name come back as two;
-- screens are not in the file: they stay as they are;
-- a file may be up to 32 MB.
+- The whole file is checked first. A bad file changes nothing, and the panel says which key is wrong.
+- Layouts are **merged by name**. One the hub already has gets a new version when it differs; a new
+  name is created. Two of one name come back as two.
+- Templates are merged the same way. The built-in one is left alone.
+- A snapshot is added unless its layout already has the same one.
+- Screens are not in the file. They stay as they are.
+- A file may be up to 32 MB.
 
-The YAML is Vesper's own format (`vesper: 1`), not the config file's. A config cannot be made
+The YAML is Vesper's own format (`vesper: 1`), not the config file's. You cannot make a config file
 from it.
 
 ## Restore the whole hub
 
-From a nightly database copy. The database runs in SQLite's WAL mode, so the restore replaces
-`vesper.db` and removes the `vesper.db-wal` and `vesper.db-shm` beside it, which belong to the
-database being replaced. The image is `scratch` (no shell, no `cp`): the copy is done by a small
-helper container with both volumes mounted, while the hub is stopped.
+You restore from a nightly database copy, with the hub stopped. The copy replaces `vesper.db`. Remove
+the `vesper.db-wal` and `vesper.db-shm` beside it: they belong to the old database. The hub's image
+has no shell and no `cp`, so a small helper container with both volumes does the copying.
 
 ### Docker and Compose
 
@@ -70,7 +69,7 @@ project: `vesper_vesper-data` and `vesper_vesper-backups` (`docker volume ls`).
 
 ### Kubernetes
 
-Scale the hub to nothing, run a helper pod with both claims, copy, remove the helper, scale back:
+Scale the hub to zero, run a helper pod with both claims, copy, remove the helper, scale back up:
 
 ```sh
 kubectl -n vesper scale deploy/vesper --replicas=0
@@ -104,23 +103,26 @@ spec:
       persistentVolumeClaim: { claimName: vesper-backups }
 ```
 
-Both claims are ReadWriteOnce, which is why the hub is scaled to nothing first: then the helper can
-mount them. The helper runs as uid 1000, so the restored file keeps the hub's owner.
+Both claims are ReadWriteOnce, so the helper can mount them only once the hub is scaled to zero. The
+helper runs as uid 1000, so the restored file belongs to the hub's user.
 
 ### Then
 
-Screens keep drawing from their own disk copy meanwhile. A screen claimed after the copy was taken
-is not in it: it enrols again and shows a new claim code. Sessions in the copy come back with it.
+Installed screens keep drawing from their own copy meanwhile, and browser screens keep their last
+picture. A screen claimed after the backup was taken is not in it: it shows a new claim code. Sign-ins
+in the backup come back with it.
 
 ### Panel calendars
 
-The copy holds the links and passwords of calendars added in the panel encrypted, and **not the key
-that opens them**: `secret.key` in `DATA_DIR`, beside `vesper.db` (or `VESPER_SECRET_KEY`, when you
-set it). Restoring onto the same volume leaves the key in place. To restore anywhere else, keep a
-copy of `secret.key` with your other secrets, away from the backups, and put it in the new
+The nightly copy holds the links and passwords of calendars added in the panel, encrypted. It does
+**not hold the key that opens them**: that is `secret.key` in `DATA_DIR`, beside `vesper.db` (or
+`VESPER_SECRET_KEY`, when you set it).
+
+If you restore onto the same volume, the key is still there. To restore anywhere else, you need a
+copy of `secret.key`, kept with your other secrets and away from the backups. Put it in the new
 `DATA_DIR`, owned by the hub's user, before the hub starts.
 
-It is there once the first calendar is added. Copy it out, then move it to where your secrets live:
+The key exists once the first calendar is added. Copy it out, then move it to where you keep secrets:
 
 ```sh
 docker cp vesper:/data/secret.key .
@@ -128,19 +130,19 @@ docker cp vesper:/data/secret.key .
 
 On Kubernetes, read it from the helper pod [above](#kubernetes), which has both claims.
 
-Without it everything else is restored; those calendars say they cannot be read, and are added or
-signed in to again.
+Without the key, everything else is restored. Those calendars say they cannot be read, and you add
+them or sign in to them again.
 
-A copy from before the first calendar was ever added does not know there was one, so a screen may
-keep showing the old events after it is restored. Add any calendar in the panel and remove it
-again: the screens let go of them at their next update.
+A backup from before the first calendar was added does not know there was one. After restoring it, a
+screen may keep showing the old events. To clear them, add any calendar in the panel and remove it
+again; the events go at the screens' next update.
 
 ## What is not backed up
 
 | What | Why |
 |---|---|
-| A screen's key and cache | A lost screen is claimed again in a minute |
-| The password | It is only a hash, in the hub's environment: keep it with your other secrets, or make a new one |
+| A screen's own key and copy of its data | They are on the device. A lost screen is claimed again in a minute |
+| A password set with `VESPER_PASSWORD_HASH` | It is in the hub's environment, not its database. Keep the hash with your other secrets, or make a new one ([sign-in](/docs/hub/sign-in/)) |
 | The config | It is your file: keep it with your other config |
-| `secret.key` | With the copy, it would open the calendars' links and passwords: keep it apart ([panel calendars](#panel-calendars)) |
-| Panel calendars, in the YAML | Only the database copy has them, encrypted. Export and Import leave them out |
+| `secret.key` | Together with the backup, it would open the calendars' links and passwords: keep it apart ([panel calendars](#panel-calendars)) |
+| Panel calendars, in the YAML file | Only the database copy has them, encrypted. Export and Import leave them out |

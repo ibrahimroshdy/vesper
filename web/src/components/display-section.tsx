@@ -104,7 +104,7 @@ export function DisplaySection({ w }: { w: ScreenSummary }) {
             <span className="text-label text-mute">{d ? "Detected" : "Detected size"}</span>
             <span className="text-title font-black">{detectedLine(w)}</span>
             {source && <span className="text-small font-bold text-mute">{source}</span>}
-            {!d && <span className="text-small font-bold text-mute">The screen has not said more about its screen yet</span>}
+            {!d && <span className="text-small font-bold text-mute">The screen has not said more about its display yet</span>}
             {d?.fallback && <p className="text-small font-bold text-hot">{d.fallback}</p>}
           </div>
         )}
@@ -125,11 +125,11 @@ export function DisplaySection({ w }: { w: ScreenSummary }) {
             options={options}
             onChange={(id) => {
               const m = modeOf(d, id);
-              void apply({ mode: m }, m ? `Mode ${modeLabel(m)}` : "Mode: best for this screen");
+              void apply({ mode: m }, m ? `Mode ${modeLabel(m)}` : "Mode: best for this display");
             }}
           />
         ) : (
-          <p className="text-small font-bold text-mute">This screen sets its own mode</p>
+          <p className="text-small font-bold text-mute">This display sets its own mode</p>
         )}
         <Toggle
           label="Turn upside down"

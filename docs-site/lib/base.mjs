@@ -1,12 +1,8 @@
 // Where the docs live, and links that follow them there.
 //
-// One source, two builds:
-//
-//   the hub's      VESPER_DOCS_BASE unset (/docs), VESPER_DOCS_SITE unset: embedded in the
-//                  binary by crates/vesper/build.rs and served at /docs on every hub
-//   a public copy  VESPER_DOCS_BASE=/vesper, VESPER_DOCS_SITE=the origin it is read at:
-//                  .github/workflows/docs-pages.yml, for GitHub Pages. The canonical address and
-//                  the sitemap are made from it, so it is the custom domain where there is one
+// The published site: VESPER_DOCS_BASE=/vesper, VESPER_DOCS_SITE=the origin it is read at, set by
+// .github/workflows/docs-pages.yml for GitHub Pages. The canonical address and the sitemap are made
+// from it, so it is the custom domain where there is one. Without them, the base is /docs.
 //
 // These are build-time variables of the docs, not of the vesper binary (tests/env.test.mjs reads
 // only crates/). The pages are written with `/docs/` as the marker (`/docs/hub/deploy/`); the
@@ -22,7 +18,7 @@ export function docsBase(env = process.env) {
   return trimmed === '' ? '/' : trimmed;
 }
 
-/** The configured site (`https://example.com`), or undefined for the hub's own copy. */
+/** The configured site (`https://example.com`), or undefined when it is not for publishing. */
 export function docsSite(env = process.env) {
   const raw = (env.VESPER_DOCS_SITE ?? '').trim();
   if (!raw) return undefined;

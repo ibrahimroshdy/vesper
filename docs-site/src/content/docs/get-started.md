@@ -1,54 +1,43 @@
 ---
 title: Get started
-description: Set up a self-hosted screen dashboard, step by step - make the password, run the hub in Docker, make any page a screen, claim it, edit a page.
+description: Set up a self-hosted dashboard on a TV, tablet or Raspberry Pi, step by step. Start it with Docker, add a screen, then change it from your phone.
 ---
 
 From nothing to a screen showing your layout. A browser screen takes minutes; a Raspberry Pi about
-twenty, most of it the SD card. Just looking? [Try it in five minutes](/docs/try-it/) on a laptop.
+twenty, most of it the SD card. Looking first? The [live
+demo](https://ibrahimroshdy.com/vesper/demo/), or [try it in five minutes](/docs/try-it/) on a laptop.
 
 | You need | |
 |---|---|
 | A place to run the hub | Any always-on machine with Docker, Docker Compose or Kubernetes, amd64 or arm64 ([requirements](/docs/hub/requirements/)) |
-| A page | Any browser (a tablet, a TV's own browser, an old laptop), or a Raspberry Pi, a VM or a laptop with Linux ([choose a screen](/docs/screens/choose/)) |
+| A screen | Anything with a browser (a tablet, a TV, an old laptop), or a Raspberry Pi, a VM or a laptop with Linux ([choose a screen](/docs/screens/choose/)) |
 | A phone or laptop | For the panel |
 
-## 1. Make the password
+## 1. Start the hub
 
-The hub is one container. This finds the newest release and keeps it in `V`, which the next commands
-use. Run them in the same terminal (bash or zsh):
-
-```sh
-V=$(docker run --rm --pull always \
-  ghcr.io/ibrahimroshdy/vesper:latest version | cut -d' ' -f2)
-echo "$V"
-```
-
-The hub keeps no password, only its argon2id hash. This asks for the password twice, twelve
-characters at least, and prints the hash:
-
-```sh
-docker run --rm -it "ghcr.io/ibrahimroshdy/vesper:$V" hash-password
-```
-
-## 2. Run the hub
-
-Put the hash in, in single quotes (it is full of `$`), and the machine's own LAN address in
-`VESPER_HUB_URL`: it is how screens reach the hub, plain HTTP.
+The hub is one container:
 
 ```sh
 docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
   -v vesper-data:/data -v vesper-backups:/backups \
-  -e VESPER_PASSWORD_HASH='$argon2id$...' \
   -e VESPER_HUB_URL=http://192.168.1.10:7900 \
-  "ghcr.io/ibrahimroshdy/vesper:$V"
+  ghcr.io/ibrahimroshdy/vesper:latest
 ```
 
-It runs on that release until you change it ([releases](/docs/project/releases/)). Check it:
-`curl http://192.168.1.10:7900/api/v1/health` answers `{"ok":true,...}`. If sign-in answers 503, the
-hash did not reach the hub ([sign-in](/docs/hub/sign-in/)). The same with
-[Docker Compose](/docs/hub/compose/) or on [Kubernetes](/docs/hub/kubernetes/).
+`VESPER_HUB_URL` is this machine's own address on your network. With it, a new screen shows a QR code
+that opens the panel. The rest works without it.
 
-Open the hub's address in a browser and sign in.
+The hub stays on the release you started until you pull a newer one. To name the release yourself:
+[Docker](/docs/hub/docker/). The same with [Docker Compose](/docs/hub/compose/) or on
+[Kubernetes](/docs/hub/kubernetes/).
+
+## 2. Choose a password
+
+Open `http://192.168.1.10:7900/`. A new hub asks for a password, 12 characters or more. Do it right
+away: until there is one, whoever opens the page first chooses it. The hub keeps only its hash.
+Forgotten, or kept in a file instead: [sign-in](/docs/hub/sign-in/).
+
+From then on the same page signs you in.
 
 <div class="vd-pair">
 
@@ -58,19 +47,20 @@ Open the hub's address in a browser and sign in.
 
 </div>
 
-## 3. Make a page a screen
+## 3. Add a screen
 
-The quickest screen is a browser: on the page, open `http://192.168.1.10:7900/display`. Tap once
-for full screen. A tablet, a TV's own browser or an old laptop all work ([browser screen](/docs/screens/browser/)).
+The quickest screen is a browser: on the TV, tablet or laptop, open
+`http://192.168.1.10:7900/display`. Tap once for full screen ([browser
+screen](/docs/screens/browser/)).
 
-For a page that draws itself and keeps going when the hub is away, a Raspberry Pi or any Linux
-machine with a screen takes one command ([choose a screen](/docs/screens/choose/)):
+For a screen that draws itself and keeps going when the hub is away, a Raspberry Pi or any Linux
+machine with a display takes one command ([choose a screen](/docs/screens/choose/)):
 
 ```sh
 curl -fsSL http://192.168.1.10:7900/install | sudo sh -s -- --name "Kitchen"
 ```
 
-The installer says what it does, seven steps, then hands the page to the screen:
+The installer says what it does, seven steps, then hands the display to Vesper:
 
 ```text
 [1/7] Checking this device and the hub.
@@ -81,15 +71,15 @@ The installer says what it does, seven steps, then hands the page to the screen:
 [6/7] Naming this screen.
 [7/7] Starting the screen.
 
-Done. This page now shows a claim code. Open the panel, Screens, Claim, and type it.
+Done. This screen now shows a claim code. Open the panel, Screens, Claim, and type it.
 ```
 
 Nothing reboots. A Pi from a blank card: [Raspberry Pi](/docs/screens/raspberry-pi/).
 
 ## 4. Claim it
 
-The page shows **Claim this screen**, a six-character code and a QR code. The QR needs the hub's
-address, the `VESPER_HUB_URL` of step 2.
+The screen shows **Claim this screen**, a six-character code and a QR code. The QR needs the hub's
+address, the `VESPER_HUB_URL` of step 1.
 
 ![The claim card on a screen: CLAIM THIS SCREEN, the code KQ7DXM in huge letters, a QR code, and the panel's address](../../assets/screen/claim.webp)
 

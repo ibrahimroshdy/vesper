@@ -1,8 +1,7 @@
 # An example config for your own hub: where the data comes from, and the place a fresh hub's
 # first layout starts at. Mounted at /config/dashboard.yaml (compose.yaml, kubernetes/). The hub
 # checks it at start: a bad value stops it, naming the key, and a key it does not know is ignored
-# with a warning in the log. Every key is on the docs' Config file page (/docs/hub/config/ on the
-# hub).
+# with a warning in the log. Every key: https://ibrahimroshdy.com/vesper/hub/config/
 #
 # deploy/kubernetes/dashboard.yaml is the same file, for Kustomize; keep the two equal (a docs test
 # checks it).

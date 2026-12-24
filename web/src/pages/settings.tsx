@@ -26,6 +26,7 @@ import { errorMessage } from "../lib/errors";
 import { hubVersion, when } from "../lib/format";
 import { type ThemePref, useTheme } from "../lib/theme";
 import { plural } from "../lib/utils";
+import { docs } from "../lib/where";
 
 
 /** The hub's version as a row: nothing while it loads. */
@@ -211,7 +212,13 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Password" id="password">
-        <p className="text-body">The password lives on the hub as a hash in its secret. Change it there; every session stays signed in until signed out above.</p>
+        <p className="text-body">
+          To change it, run <code className="font-bold">vesper password</code> where the hub runs; every browser then signs in again. A
+          password set with VESPER_PASSWORD_HASH is changed there.{" "}
+          <a href={docs("hub/sign-in/")} className="font-bold underline underline-offset-4">
+            Sign-in
+          </a>
+        </p>
       </Section>
 
       <Section title="About" id="about">

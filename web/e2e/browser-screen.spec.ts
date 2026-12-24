@@ -70,7 +70,7 @@ test("a browser screen says what it is, how it is doing, and takes a picture siz
   await expect(about.filter({ hasText: "Video, a tiny muted one kept playing" })).toBeVisible();
   await expect(sec.getByText(/WebAppManager$/)).toBeVisible();
   // A browser cannot be given a mode: it has a picture size instead.
-  await expect(sec.getByText("This screen sets its own mode")).toHaveCount(0);
+  await expect(sec.getByText("This display sets its own mode")).toHaveCount(0);
   await expect(sec.getByRole("button", { name: /^Picture size/ })).toBeVisible();
 
   // Each choice says the size it gives on this screen when its name does not.

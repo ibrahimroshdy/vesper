@@ -1,10 +1,10 @@
 ---
-title: Templates
-description: Layouts to start from - Vesper default and your own; copies, never links.
+title: Layout templates
+description: Start a new Vesper layout from a template, save your own layouts as templates, and apply a template to a layout you already use.
 ---
 
-A template is a whole layout to start from. **Vesper default**, today's screen as Vesper ships it,
-is always first and cannot be renamed or deleted.
+A template is a whole layout to start from. **Vesper default**, the layout Vesper comes with, is
+always first and cannot be renamed or deleted.
 
 <div class="vd-pair">
 
@@ -16,12 +16,11 @@ is always first and cannot be renamed or deleted.
 
 | Do | How |
 |---|---|
-| New layout from one | Its menu, **New layout from this** |
-| Apply one to a layout | **Apply to a layout**: the layout becomes a copy of it, as a new version (Undo, History) |
-| Make one | **Save as template** on a layout, a version or a snapshot |
-| Rename, delete | Its menu (not Vesper default) |
+| Make a layout from one | In its menu, **New layout from this** |
+| Apply one to a layout | In its menu, **Apply to a layout**. The layout becomes a copy of it, as a new version, so Undo and History can bring the old one back |
+| Make a template | **Save as template**, on a layout, a version or a snapshot |
+| Rename or delete one | In its menu (not for Vesper default) |
 
-Templates are copies. Changing one never changes the layouts made from it.
+A layout made from a template is a copy. Changing the template later does not change it.
 
-Not to be confused with a **page template**, the shape of one page: [Templates](/docs/templates/)
-in the reference.
+A **page template** is something else: the shape of one page ([page templates](/docs/templates/)).

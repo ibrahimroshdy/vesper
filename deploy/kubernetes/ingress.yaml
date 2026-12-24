@@ -1,4 +1,4 @@
-# The panel and the docs over TLS. Screens do not use this: they reach the hub on the vesper-screens
+# The panel over TLS. Screens do not use this: they reach the hub on the vesper-screens
 # NodePort, plain HTTP. Set your ingress class and host; with cert-manager, uncomment the issuer.
 apiVersion: networking.k8s.io/v1
 kind: Ingress

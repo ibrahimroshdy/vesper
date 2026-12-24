@@ -1,15 +1,10 @@
-// Vesper's documentation: Starlight, built to static files in dist/. One source, two builds
-// (lib/base.mjs):
+// Vesper's documentation: Starlight, built to static files in dist/ and published to GitHub Pages by
+// .github/workflows/docs-pages.yml, with the live demo beside it (tools/demo.sh). The workflow sets
+// VESPER_DOCS_BASE=/<repo>, VESPER_DOCS_SITE=<the site's own origin> and APP_VERSION=vX.Y.Z, so the
+// site names the release it describes. Without them (a build here, or CI's check) the base is /docs
+// and there is no site (lib/base.mjs). A hub serves none of it: its /docs sends the reader here.
 //
-//   the hub's copy   no variables: base /docs, no site. Embedded in the vesper binary
-//                    (crates/vesper/build.rs) and served at /docs on every hub, with or without
-//                    DATA_DIR, so every hub carries the docs for its own release.
-//   a public copy    VESPER_DOCS_BASE=/<repo>, VESPER_DOCS_SITE=<the site's own origin> and
-//                    APP_VERSION=vX.Y.Z: GitHub Pages, from .github/workflows/docs-pages.yml (run
-//                    by hand, and only once the repository is public). It names the release it
-//                    describes.
-//
-// No remote font, script or stylesheet in either. Astro's telemetry is off in the package scripts
+// No remote font, script or stylesheet. Astro's telemetry is off in the package scripts
 // (ASTRO_TELEMETRY_DISABLED=1), so a build makes no network call.
 //
 // The look is Vesper's: web/src/tokens.css (generated from palette.rs) is copied into
@@ -23,24 +18,27 @@
 // (src/content/i18n/en.json).
 //
 // Generated before each build by scripts/generate.mjs: a page per widget and per template from
-// fixtures/hub/catalog.json, the decisions log from docs/design/decisions.md, the tokens, the
-// favicon. Pages link to each other as `/docs/hub/deploy/`; lib/base.mjs rewrites that to the
+// fixtures/hub/catalog.json, the tokens, the favicon. Pages link to each other as `/docs/hub/deploy/`; lib/base.mjs rewrites that to the
 // build's base, and the link check fails the build on a broken internal link or heading anchor.
 import starlight from '@astrojs/starlight';
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import { baseLinks, docsBase, docsSite, docsVersion } from './lib/base.mjs';
 import { codeThemes } from './lib/code-theme.mjs';
+import { DESCRIPTION } from './lib/head.mjs';
+import { redirects } from './lib/moved.mjs';
 
 const base = docsBase();
 const site = docsSite();
-// Only a published copy says which release it describes: a hub's own copy is that hub's release.
+// Only the published copy says which release it describes.
 const version = site ? docsVersion() : undefined;
 
 export default defineConfig({
   base,
   ...(site ? { site } : {}),
   trailingSlash: 'always',
+  // The addresses pages had before they moved.
+  redirects: redirects(base),
   // Screenshots are committed as optimised WebP (tools/docs-shots.sh): nothing to resize, and
   // no native image library in the build.
   image: { service: passthroughImageService() },
@@ -57,7 +55,7 @@ export default defineConfig({
     baseLinks(base),
     starlight({
       title: 'Vesper',
-      description: 'Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone.',
+      description: DESCRIPTION,
       favicon: '/favicon.svg',
       // Every page's title and share picture (lib/head.mjs).
       routeMiddleware: './src/route-data.ts',
@@ -94,6 +92,7 @@ export default defineConfig({
             { label: 'Try it in five minutes', slug: 'try-it' },
             { label: 'Get started', slug: 'get-started' },
             { label: 'How it works', slug: 'how-it-works' },
+            { label: 'Agents, MCP and CLI', slug: 'agents' },
             { label: 'MagicMirror and DAKboard', slug: 'compare' },
           ],
         },
@@ -168,7 +167,7 @@ export default defineConfig({
         { label: 'API', items: ['api/overview', 'api/owner', 'api/screen'] },
         {
           label: 'Project',
-          items: ['project/develop', 'project/releases', 'project/licence', 'design/decisions', 'project/not-built'],
+          items: ['project/develop', 'project/releases', 'project/licence', 'project/not-built'],
         },
       ],
     }),

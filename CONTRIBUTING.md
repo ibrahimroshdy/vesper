@@ -1,8 +1,8 @@
 # Contributing to Vesper
 
-Thank you for wanting to help. Vesper is a screen dashboard: one Rust binary that is both the hub
-(the API, the panel, the docs) and the screen that draws the pages, plus the panel (`web/`, React)
-and the docs (`docs-site/`, Starlight).
+Thank you for wanting to help. Vesper is a self-hosted dashboard for any screen: one
+Rust binary that is both the hub (the API, the panel, the MCP server) and the screen that draws the
+pages, plus the panel (`web/`, React) and the docs (`docs-site/`, Starlight).
 
 The project is maintainer-led. For anything larger than a fix, open an issue first, so the work
 fits Vesper's design before you write it.
@@ -16,11 +16,10 @@ fits Vesper's design before you write it.
 
 ## Build
 
-The binary embeds the panel and the docs, so build them first:
+The binary embeds the panel, so build it first:
 
 ```sh
 (cd web && npm ci && npm run build)
-(cd docs-site && npm ci && npm run build)
 cargo build --release -p vesper
 ```
 

@@ -1,16 +1,18 @@
 ---
 title: Owner routes
-description: The panel's API - sign-in, screens, calendars, layouts, history, templates, pictures, search, export and import.
+description: The panel's API. Sign-in, screens, messages, calendars, layouts, history, templates, agent keys, pictures, search, export and import.
 ---
 
-All behind the session cookie (401 without it), except `login`. Lists take `q` (search) and
+All behind the session cookie (401 without it), except `login` and the first `password`. Lists take `q` (search) and
 `page` (20 a page) and answer `{ items, total }`.
 
 ## Sign-in
 
 | Method | Path | Body | Answers |
 |---|---|---|---|
-| POST | `/api/v1/auth/login` | `{ password }` | 204 and the cookie; 401 wrong; 429 throttled; 503 no hash |
+| POST | `/api/v1/auth/login` | `{ password }` | 204 and the cookie; 401 wrong; 429 throttled; 503 no password yet |
+| GET | `/api/v1/auth/password` | | `{ set }`: whether the hub has a password. Open to anyone |
+| POST | `/api/v1/auth/password` | `{ password }` | 204 and the cookie: a new hub's first password. 422 under 12 characters; 409 when there is one, or `VESPER_PASSWORD_HASH` sets it. With the hub's own local key (`vesper password`) it replaces the one chosen in the panel and ends every session |
 | POST | `/api/v1/auth/logout` | | 204, cookie cleared |
 | GET | `/api/v1/auth/me` | | 200 when signed in |
 | GET | `/api/v1/auth/sessions` | | Every session, this one marked |
@@ -23,12 +25,12 @@ All behind the session cookie (401 without it), except `login`. Lists take `q` (
 | GET | `/api/v1/screens` | `q`, `status=online\|offline`, `page` | `{ items, total, pending }`: the screens, and the ones waiting with their codes. Each screen's `rev` is the revision it draws (a browser screen's is the layout's) and `behind` is true when it is online and still on another one 60 seconds after the change |
 | POST | `/api/v1/screens/claim` | `{ code, name?, layout }` | The new screen |
 | GET | `/api/v1/screens/{slug}` | | One screen: its layout, last heartbeat, profile, address, `display` (what it read about its display), `displaySettings`, `calibrateUntil?` |
-| PATCH | `/api/v1/screens/{slug}` | `{ name?, layout?, display? }` | Renamed, pointed at another layout, or its screen set ([Displays and TVs](/docs/screens/displays-and-tvs/)). `display` is merged key by key: `{ mode, rotate, edges: { top, right, bottom, left }, textScale }`; a bad value is a 422 at its dotted key (`display.edges.left`) and changes nothing |
+| PATCH | `/api/v1/screens/{slug}` | `{ name?, layout?, display? }` | Renamed, pointed at another layout, or its display set ([Displays and TVs](/docs/screens/displays-and-tvs/)). `display` is merged key by key: `{ mode, rotate, edges: { top, right, bottom, left }, textScale }`; a bad value is a 422 at its dotted key (`display.edges.left`) and changes nothing |
 | DELETE | `/api/v1/screens/{slug}` | | Forgotten: its key revoked |
 | POST | `/api/v1/screens/{slug}/identify` | | Its name full screen for ten seconds |
 | POST | `/api/v1/screens/{slug}/calibrate` | | The calibration card for five minutes (again: five more); the screen |
 | DELETE | `/api/v1/screens/{slug}/calibrate` | | Back to its pages; the screen |
-| GET | `/api/v1/screens/{slug}/mirror.png` | `page`, `at` | What it draws now, at its screen's shape with its edges and text size, the right way up |
+| GET | `/api/v1/screens/{slug}/mirror.png` | `page`, `at` | What it draws now, at its display's shape with its edges and text size, the right way up |
 
 ## Messages
 
@@ -64,6 +66,22 @@ A 422 carries `{ error, key }`, `key` naming the field: `url`, `name`, `colour`,
 password is a 422 at `password`, never a 401, which means only that you are not signed in to the
 hub. A `url` and a `server` are at most 2048 characters, a username 254, a password 256, a name 16.
 
+## Agent keys
+
+What an [agent](/docs/agents/) signs in with. Only the owner's session makes, lists and removes them.
+
+| Method | Path | Body | Answers |
+|---|---|---|---|
+| GET | `/api/v1/keys` | | `[{ id, name, canChange, createdAt, lastUsedAt }]`, the newest first |
+| POST | `/api/v1/keys` | `{ name, canChange? }` | 201: the same, and `key`, this once. `canChange` is false when left out. 20 keys at most |
+| DELETE | `/api/v1/keys/{id}` | | 204: whatever used it is signed out |
+
+With such a key, every GET here works but sessions, calendars, keys and the export. A key that may
+change also makes the changes here, but for the deletes (it can end a message), calendars, keys and
+the import. Anything else is a 403.
+
+`POST /mcp` takes the same key and speaks the Model Context Protocol over Streamable HTTP.
+
 ## Layouts
 
 | Method | Path | Body or query | Answers |
@@ -82,7 +100,7 @@ hub. A `url` and a `server` are at most 2048 characters, a username 254, a passw
 | Method | Path | Body or query | Answers |
 |---|---|---|---|
 | GET | `/api/v1/versions` | `layout`, `kind=snapshot`, `q`, `page` | Versions, newest first |
-| GET | `/api/v1/versions/{id}` | | One, with its whole layout as `content` |
+| GET | `/api/v1/versions/{id}` | | One, with its whole layout as `content`. `agent` names the key that made it; none is the owner |
 | GET | `/api/v1/versions/{id}/preview.png` | `page`, `before`, `screen` | That version drawn (at a screen's shape and settings with `screen`) |
 | GET | `/api/v1/versions/{id}/changed` | `page` | `{ rects, page, before }`: what it changed against the one before |
 | POST | `/api/v1/versions/{id}/restore` | | Made live again, as a new version |

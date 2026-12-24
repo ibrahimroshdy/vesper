@@ -4,7 +4,6 @@
 //                                  block keyed on Starlight's data-theme="dark" instead of .dark
 //   src/content/docs/widgets/      one page per widget in fixtures/hub/catalog.json, and an index
 //   src/content/docs/templates/    one page per template (its regions and a picture), and an index
-//   src/content/docs/design/decisions.md   docs/design/decisions.md, as a page
 //   src/content/docs/pages.md    the eight built-in pages, day and night, with their widgets
 //   src/content/docs/design/palette.md     the palette page, from web/src/tokens.css, with the
 //                                  contrast of each text pair worked out from the hex values
@@ -26,7 +25,7 @@ export const catalog = JSON.parse(readFileSync(join(repo, 'fixtures/hub/catalog.
 const RENDERED = new Set(['now', 'homelab', 'world', 'sky', 'weather', 'markets', 'money', 'ahead']);
 
 const SIZE_WORDS = {
-  hero: 'Hero: the whole screen below the bars',
+  hero: 'Hero: the whole page, inside its margins',
   L: 'L: a large block',
   M: 'M: a card',
   S: 'S: a small tile',
@@ -34,28 +33,55 @@ const SIZE_WORDS = {
   full: 'Full: edge to edge between the top bar and the tab bar',
 };
 
+/** What each widget shows, in a line: the start of its page, and of its description in a search. */
+const WIDGET_WORDS = {
+  clock: 'A large clock, 24-hour or 12-hour, with or without seconds.',
+  date: "Today's date in the format you pick, with the weekday and the Hijri date if you want them.",
+  'sun-bar': 'The day as a bar from sunrise to sunset.',
+  'weather-now': 'The temperature now, what it feels like, and the weather in words.',
+  'weather-tiles': "Humidity, wind, rain and the day's high and low.",
+  'weather-24h': 'The weather of the next 24 hours as a row of bars.',
+  'next-prayer': "The next prayer, its time and how long until it, or the sun's next moment.",
+  'prayer-list': "The day's five prayer times, or its sun times, with the next one lit.",
+  'sun-arc': "The sun's path across the sky today, with the prayers or the hours marked on it.",
+  moon: 'The moon as it is now, and its next phase.',
+  'world-map': 'A world map with the real line between day and night, and the cities you pick.',
+  'city-clocks': 'A clock for each city you pick, with how far its time is from yours.',
+  'homelab-status': 'How your homelab is doing, in one line: its services and its pods.',
+  machines: 'CPU, memory and disk for your machines, from Prometheus.',
+  'needs-a-look': 'What is wrong in your homelab now, the worst first.',
+  'service-checks': 'Your service checks from Gatus, up or down, in groups.',
+  ticker: 'One market in a small tile, with its price and its move.',
+  'ticker-board': 'A board of the markets you pick, each with its price and its move.',
+  events: 'What is coming up: your calendar, holidays and economic releases.',
+  countdown: 'How long until your next event or holiday.',
+  agenda: 'Your calendar events, today and the next days, day by day.',
+  photo: 'A photo from Immich or from a folder, a different one each time.',
+  'top-bar': 'The black bar at the top of every page: the clock, the date, a second clock and alerts.',
+};
+
 /**
  * A few words of its own for a widget or a template the catalog cannot say: where its data comes
  * from and how it behaves. Keyed by widget kind or template id.
  */
 const WIDGET_NOTES = {
-  photo: `A photo from the hub's photo sources, Immich or a folder ([Photos](/docs/feeds/photos/)),
-a different one each time the page comes round, none twice until all have been shown. Screens
-on the same layout show the same photo at the same turn.
+  photo: `The photos come from the sources in the hub's config, Immich or a folder ([photos](/docs/feeds/photos/)).
+None comes twice until all have been shown. Screens on the same layout show the same photo at the
+same turn.
 
-The photo fills the region when its shape is close to the region's, cropped at the edges;
-otherwise it is shown whole, centred on black. The top bar and the tab bar stay. **Date taken**
-puts the day the photo was taken in a black band at the bottom, when the photo says it. At night
-the photo is dimmed with the rest of the screen, never switched off.
+When the photo's shape is close to the region's, it fills the region and is cropped at the edges.
+Otherwise it is shown whole, centred on black. The top bar and the tab bar stay. **Date taken** puts
+the day the photo was taken in a black band at the bottom, when the photo says it. At night the photo
+is dimmed with the rest of the screen, never switched off.
 
-With no photo to show (no sources, or none listed yet) the page leaves the rotation and comes
-back when there is one; the panel's picture of it says **No photos to show**.`,
+With no photo to show (no sources, or none listed yet), the page leaves the rotation. It comes back
+when there is one. Until then the panel's picture of it says **No photos to show**.`,
 };
 
 const TEMPLATE_NOTES = {
-  photos: `One region, \`full\`, for the [Photo](/docs/widgets/photo/) widget. No built-in page
-uses it: add a page from it with **New page** once the hub has a photo source
-([Photos](/docs/feeds/photos/)).`,
+  photos: `It has one region, \`full\`, for the [Photo](/docs/widgets/photo/) widget. No built-in page
+uses it. Once the hub has a photo source ([photos](/docs/feeds/photos/)), make a page from it with
+**New page**.`,
 };
 
 const TYPE_WORDS = {
@@ -140,6 +166,8 @@ const frontmatter = (fields) =>
     .map(([k, v]) => (typeof v === 'object' ? `${k}:\n${Object.entries(v).map(([a, b]) => `  ${a}: ${JSON.stringify(b)}`).join('\n')}` : `${k}: ${JSON.stringify(v)}`))
     .join('\n')}\n---\n`;
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 const GENERATED = '<!-- Generated by scripts/generate.mjs from fixtures/hub/catalog.json. Do not edit. -->';
 
 // ---------------------------------------------------------------- tokens
@@ -171,7 +199,7 @@ export function templateSvg(t) {
       ].join('');
     })
     .join('');
-  return `<svg class="vd-template" viewBox="0 0 1280 800" role="img" aria-label="${t.name}: ${t.regions.length} regions on the 1280 by 800 design canvas"><rect class="canvas" x="0" y="0" width="1280" height="800"/>${rects}</svg>`;
+  return `<svg class="vd-template" viewBox="0 0 1280 800" role="img" aria-label="${t.name}: ${plural(t.regions.length, 'region')} on the 1280 by 800 design canvas"><rect class="canvas" x="0" y="0" width="1280" height="800"/>${rects}</svg>`;
 }
 
 function templates() {
@@ -186,14 +214,18 @@ function templates() {
     ].join('\n');
     const used = pages.length
       ? pages.map((s) => s.name).join(', ')
-      : 'none; a page made on the phone can use it';
+      : 'none; a page you make can use it';
     const renders = pages
       .filter((s) => RENDERED.has(s.id))
       .map((s) => `![${s.name} on the screen, by day](../../../assets/screen/day-${s.id}.webp)`)
       .join('\n\n');
     write(
       `templates/${t.id}.md`,
-      `${frontmatter({ title: t.name, description: `The ${t.name} template: ${t.regions.length} regions.`, sidebar: { order: i + 1 } })}${GENERATED}
+      `${frontmatter({
+        title: `${t.name} template`,
+        description: `The ${t.name} template for a dashboard page, with ${plural(t.regions.length, 'region')}. Where each region is, its size, and the built-in pages that use it.`,
+        sidebar: { order: i + 1, label: t.name },
+      })}${GENERATED}
 
 | | |
 |---|---|
@@ -203,8 +235,8 @@ function templates() {
 ${TEMPLATE_NOTES[t.id] ? `\n${TEMPLATE_NOTES[t.id]}\n` : ''}
 ${templateSvg(t)}
 
-Design units, on the 1280 by 800 canvas the screen scales to its screen. Each region takes one
-widget that fits its size ([sizes](/docs/widgets/)).
+The numbers are design units, on a canvas of 1280 by 800 that each screen scales to its display. Each
+region takes one widget that fits its size ([sizes](/docs/widgets/)).
 
 ${table}
 ${renders ? `\n## On the screen\n\n${renders}\n` : ''}`,
@@ -213,11 +245,12 @@ ${renders ? `\n## On the screen\n\n${renders}\n` : ''}`,
   });
   write(
     'templates/index.md',
-    `${frontmatter({ title: 'Templates', description: 'Every page template: its regions on the design canvas.', sidebar: { order: 0, label: 'All templates' } })}${GENERATED}
+    `${frontmatter({ title: 'Page templates', description: 'The shapes a dashboard page can have in Vesper, from one large region to a board of eight small tiles, and the pages that use each.', sidebar: { order: 0, label: 'All templates' } })}${GENERATED}
 
-A template is the shape of a page: named regions on the 1280 by 800 design canvas. A page is
-a template with a widget in each region. The eight built-in pages use six of them; a page made
-on the phone (**New page** in the rotation) can start from any.
+A template is the shape of a page: named regions on a canvas of 1280 by 800 design units. A page is a
+template with a widget in each region. The eight built-in pages use six of the templates. A page of your
+own ([make a new page](/docs/panel/new-page/)) can start from **Hero and 3**, **Grid**, **Board**,
+**Hero** or **Photos**.
 
 | Template | Id | Regions | Built-in pages |
 |---|---|---|---|
@@ -247,33 +280,44 @@ function widgets() {
       .join('\n');
     const usedList = used.length
       ? used.map(({ page, region }) => `- **${page.name}**, region \`${region}\` ([${templateName(page.template)}](/docs/templates/${page.template}/))`).join('\n')
-      : '- None. Add it to a page made on the phone.';
+      : w.sizes.length
+        ? '- None. Add it to a page of your own ([make a new page](/docs/panel/new-page/)).'
+        : '- Every page, above the regions.';
+    const about = WIDGET_WORDS[w.kind] ?? 'A widget for a page.';
+    const posters = fits
+      ? `## Page colours it works on
+
+The page colours this widget's text can be read on, for each size. The panel offers only these.
+
+| Size | Colours |
+|---|---|
+${fits}
+
+`
+      : '';
     write(
       `widgets/${w.kind}.md`,
-      `${frontmatter({ title: w.name, description: `The ${w.name} widget (${w.kind}): sizes, options and where it is used.`, sidebar: { order: i + 1 } })}${GENERATED}
+      `${frontmatter({
+        title: `${w.name} widget`,
+        description: `${about} The ${w.name} widget in Vesper: options, sizes and where it is used.`,
+        sidebar: { order: i + 1, label: w.name },
+      })}${GENERATED}
+
+${about}
 
 | | |
 |---|---|
 | Kind | \`${w.kind}\` |
-| Sizes | ${w.sizes.length ? w.sizes.map((s) => SIZE_WORDS[s] ?? s).join('; ') : "None: it is on every page, above the regions, and its options are the layout's (see [Date and time](/docs/panel/date-and-time/#the-top-bar))"} |
+| Sizes | ${w.sizes.length ? w.sizes.map((s) => SIZE_WORDS[s] ?? s).join('; ') : "None. It is on every page, above the regions, and its options belong to the layout ([the top bar](/docs/panel/date-and-time/#the-top-bar))"} |
 ${WIDGET_NOTES[w.kind] ? `\n${WIDGET_NOTES[w.kind]}\n` : ''}
 ## Options
 
 ${opts}
 
-"Same as layout" means the option follows a layout setting until it is set here; picking
-"Same as layout" again unsets it.
+${w.options.some((o) => o.inherit) ? `"Same as layout" means the option follows a setting of the layout until you set it on the widget. To
+clear it again, pick "Same as layout".
 
-## Posters it clears
-
-The poster colours this widget's text clears its contrast floor on, per size. The panel offers
-only these.
-
-| Size | Posters |
-|---|---|
-${fits}
-
-## Built-in pages
+` : ''}${posters}## Built-in pages
 
 ${usedList}
 `,
@@ -283,11 +327,12 @@ ${usedList}
   });
   write(
     'widgets/index.md',
-    `${frontmatter({ title: 'Widgets', description: 'Every widget the screen can draw: sizes, options, built-in pages.', sidebar: { order: 0, label: 'All widgets' } })}${GENERATED}
+    `${frontmatter({ title: 'Widgets', description: 'Every widget a Vesper page can have: clocks, weather, calendars, prayer times, markets, photos and homelab status, with sizes and options.', sidebar: { order: 0, label: 'All widgets' } })}${GENERATED}
 
-A widget is one thing the screen draws in one region of a page: the clock, the next prayer, a
-market board. Each fits some region sizes and has its own options, edited in the panel's widget
-sheet. These pages come from the hub's catalog (\`GET /api/v1/catalog\`).
+A widget is one thing in one region of a page: the clock, the next prayer, a board of markets. Each
+fits some sizes of region and has its own options, which you change in the panel's [widget
+sheet](/docs/panel/widget-sheet/). These pages are made from the hub's catalog
+(\`GET /api/v1/catalog\`).
 
 | Size | What it is |
 |---|---|
@@ -306,34 +351,17 @@ function templateName(id) {
   return catalog.templates.find((t) => t.id === id)?.name ?? id;
 }
 
-// ---------------------------------------------------------------- decisions
-
-function decisions() {
-  const src = readFileSync(join(repo, 'docs/design/decisions.md'), 'utf8');
-  const body = src
-    .replace(/^# .*\n+/, '')
-    // The log names repo files in backticks; there is nothing to link to from the hub.
-    .trim();
-  write(
-    'design/decisions.md',
-    `${frontmatter({ title: 'Decisions log', description: "The panel's design decisions (D) and the screen and data rules (W), numbered.", sidebar: { order: 9 } })}<!-- Generated by scripts/generate.mjs from docs/design/decisions.md. Edit that file. -->
-
-${body}
-`,
-  );
-}
-
 // ---------------------------------------------------------------- pages
 
-const SCREEN_WORDS = {
-  now: 'The date, the clock with seconds, the day as a bar from sunrise to sunset, the weather, the next prayer or the sun\'s next moment, the moon.',
-  homelab: 'A status banner, CPU, memory and disk for every machine, a tile for every service check, failing first. Its colour is its status: green, amber, red. It joins the rotation once a Prometheus or a Gatus is connected.',
-  world: 'The real day and night line on a map, a card per city with its time.',
-  sky: "The sun's path today, its times or the five prayers, the next of them, the moon.",
-  weather: 'Now, the tiles (humidity, wind, rain, high and low), the next 24 hours as a row of bars.',
-  markets: 'A board: S&P 500, Dow, Nasdaq, Russell 2000, VIX, the 10-year yield, the dollar index. Yahoo Finance, checked every minute. Off until you drag it out of Off.',
-  money: 'A board: EGX30, USD/EGP, gold, silver, Brent, WTI. Off until you drag it out of Off.',
-  ahead: 'What is coming: your calendar, the holidays and, when you pick them, the economic releases.',
+const PAGE_WORDS = {
+  now: 'The date, the clock with seconds, the day as a bar from sunrise to sunset, the weather, the next prayer or the sun\'s next moment, and the moon.',
+  homelab: 'One line that says how things are, CPU, memory and disk for your machines, and a tile for every service check, those that fail first. The colour of the page is its status: green, amber or red. It joins the rotation once Prometheus or Gatus is connected ([homelab](/docs/feeds/homelab/)).',
+  world: 'A map with the real line between day and night, and a card for each city with its time.',
+  sky: "The sun's path today, its times or the five prayers, the next one of them, and the moon.",
+  weather: 'The weather now, then humidity, wind, rain, and the high and low, and the next 24 hours as a row of bars.',
+  markets: 'A board: S&P 500, Dow, Nasdaq, Russell 2000, VIX, the 10-year yield, the dollar index. The prices are from Yahoo Finance, read every minute ([markets](/docs/feeds/markets/)). It starts in **Off**: drag it out to show it.',
+  money: 'A board: EGX30, USD/EGP, gold, silver, Brent, WTI. It starts in **Off** too.',
+  ahead: 'What is coming up: your calendar, the holidays and, if you pick them, US economic releases.',
 };
 
 function pages() {
@@ -353,7 +381,7 @@ function pages() {
       : '';
     return `## ${s.name}
 
-${SCREEN_WORDS[s.id] ?? ''}
+${PAGE_WORDS[s.id] ?? ''}
 
 ${pics}
 Template [${templateName(s.template)}](/docs/templates/${s.template}/).
@@ -365,13 +393,17 @@ ${regions}
   });
   write(
     'pages.md',
-    `${frontmatter({ title: 'Pages', description: 'The eight built-in pages, by day and by night, and the widgets in each.' })}<!-- Generated by scripts/generate.mjs from fixtures/hub/catalog.json. Do not edit. -->
+    `${frontmatter({ title: 'The built-in pages', description: 'Pictures of the eight pages Vesper comes with, by day and by night: clock, homelab, world map, sky, weather, markets and what is ahead.' })}<!-- Generated by scripts/generate.mjs from fixtures/hub/catalog.json. Do not edit. -->
 
-The screen's eight pages as Vesper ships them, in their default order, each 14 seconds. Drawn by
-\`vesper-core\` from payloads recorded off a running hub, with a demo homelab in place of a real one
-(\`fixtures/demo\`): by day (12:30 in Cairo, with prayer times on; MARKETS at 17:30, when New York is open) and by night (21:30, the night
-palette). Other shapes and text sizes: [shapes and sizes](/docs/see/shapes/). Every page is a [template](/docs/templates/) with a
-[widget](/docs/widgets/) in each region; the panel changes any of them, and adds pages of its own.
+These are the eight pages Vesper comes with, in their default order. Each stays for 14 seconds. Every
+page is a [template](/docs/templates/) with a [widget](/docs/widgets/) in each region. In the panel you
+can change any of them ([page editor](/docs/panel/page-editor/)) and add pages of your own ([make a new
+page](/docs/panel/new-page/)).
+
+The pictures are drawn by \`vesper-core\`, the code a screen runs, from data recorded from a real hub,
+with a demo homelab (\`fixtures/demo\`). By day it is 12:30 in Cairo, with prayer times on; MARKETS is at
+17:30, when New York is open. By night it is 21:30. Other shapes and text sizes: [display
+shapes](/docs/see/shapes/).
 
 ${parts.join('\n')}`,
   );
@@ -384,24 +416,24 @@ function widgetName(kind) {
 // ---------------------------------------------------------------- palette
 
 const ROLES = {
-  paper: 'The page and the plain fields',
+  paper: 'The background and the plain fields',
   black: 'The top bar and the tab bar',
   ink: 'Text and line work on fields',
   white: 'Text on black, blue and red',
-  mute: 'Second-rank text',
-  yellow: "NOW's slab, the act colour (selected, primary, toasts)",
-  amber: 'A poster; the homelab when something needs a look',
-  red: 'A poster; the homelab when something is down; a fall',
-  blue: "WORLD's poster",
-  sky: "WEATHER's poster",
-  pink: "AHEAD's poster",
-  green: 'A poster; the homelab when all is well',
+  mute: 'Less important text',
+  yellow: "NOW's colour, and in the panel what is selected, the main button and short notes",
+  amber: 'A page colour; HOMELAB when something needs a look',
+  red: 'A page colour; HOMELAB when something is down; a price that fell',
+  blue: "WORLD's colour",
+  sky: "WEATHER's colour",
+  pink: "AHEAD's colour",
+  green: 'A page colour; HOMELAB when all is well',
   land: 'Land on the map',
   accent: 'Text and marks on black',
   bar: 'Chart bars on paper',
-  hot: 'A hot mark on a field',
+  hot: 'A mark that must stand out on a field: red by day, warm amber at night',
   fill: 'Filled meters',
-  ok: 'A status mark that must be seen on any field',
+  ok: 'A mark for a good status, seen on any field',
 };
 
 /** The roles and hex values of one block of tokens.css. */
@@ -453,17 +485,24 @@ function palette() {
   }).join('\n');
   write(
     'design/palette.md',
-    `${frontmatter({ title: 'Palette', description: "The screen's colours, by day and by night, and the contrast of each text pair.", sidebar: { order: 2 } })}<!-- Generated by scripts/generate.mjs from web/src/tokens.css. Do not edit. -->
+    `${frontmatter({ title: 'Colour palette', description: "Every colour Vesper uses, by day and by night, as hex values, with the contrast ratio of each pair of text and background.", sidebar: { order: 2 } })}<!-- Generated by scripts/generate.mjs from web/src/tokens.css. Do not edit. -->
 
-One palette, in \`crates/vesper-core/src/palette.rs\`. The screen, the panel and these docs use the
-same values: the panel's \`web/src/tokens.css\` is generated from it
-(\`cargo run -q -p vesper-core --example css_tokens\`), a test fails when they drift, and this page
+There is one palette, in \`crates/vesper-core/src/palette.rs\`. The screens, the panel and this
+documentation use the same values. The panel's \`web/src/tokens.css\` is generated from it
+(\`cargo run -q -p vesper-core --example css_tokens\`), a test fails when the two differ, and this page
 is generated from that file.
 
-The screen follows the sun at the local time: **day** (saturated fields, black text) by daylight,
-**night** (warm ember browns, cream text, no blue light) after dusk, easing into **deep** (nearly
-black, dim amber) once the sun is 8 to 14 degrees down. Dimmer at night, never a dark theme. A
-layout or a screen can pin one. The panel and these docs use day as light and night as dark.
+A screen's colours follow the sun at its place:
+
+| Palette | When | Look |
+|---|---|---|
+| **Day** | By daylight | Strong colours, black text |
+| **Night** | After dusk | Warm browns, cream text, no blue light |
+| **Deep** | Night turns into it while the sun goes from 8 to 14 degrees below the horizon | Nearly black, dim amber |
+
+A layout can also stay on one of them (**Theme**). For a screen that runs without a hub, \`--theme\` does
+the same.
+The panel and this documentation use day as light and night as dark.
 
 | Role | Day | Night | What it is for |
 |---|---|---|---|
@@ -471,16 +510,16 @@ ${roles}
 
 ## Contrast
 
-Worked out from the values above (WCAG relative luminance). The screen's own test checks every text
-pair at every solar elevation from -90 to 90 degrees: 4.5:1 by day and by night, a relaxed 2:1
-only in the ten-minute dusk crossfade, where all text is 22 design units or more and bold.
+These are worked out from the values above (WCAG relative luminance). A test checks every pair at every
+height of the sun, from -90 to 90 degrees. All must have 4.5:1 by day and by night. Only during the ten
+minutes when the colours change at dusk is 2:1 enough; all text is bold and 22 design units or more.
 
 | Text on field | Day | Night |
 |---|---|---|
 ${pairs}
 
-Posters a widget's text does not clear are not offered for that widget
-([widgets](/docs/widgets/), "Posters it clears").
+The panel does not offer a page colour that a widget on the page cannot be read on. The page of each
+[widget](/docs/widgets/) lists the colours it works on.
 `,
   );
 }
@@ -492,10 +531,9 @@ if (isMain) {
   tokens();
   templates();
   widgets();
-  decisions();
   palette();
   pages();
   console.log(
-    `generated: tokens, ${catalog.widgets.length} widget pages, ${catalog.templates.length} template pages, the decisions log`,
+    `generated: tokens, ${catalog.widgets.length} widget pages, ${catalog.templates.length} template pages`,
   );
 }

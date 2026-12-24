@@ -1,6 +1,6 @@
 ---
 title: Environment
-description: Every environment variable the vesper binary reads, for the hub and for a screen.
+description: Every environment variable of Vesper, for the hub, for a screen and for the command line, with its default and what happens without it.
 ---
 
 Every variable the `vesper` binary reads. A test (`docs-site/tests/env.test.mjs`) reads the
@@ -11,8 +11,8 @@ Rust sources and fails when one is missing here, or when a row names one the cod
 | Variable | Default | What it does |
 |---|---|---|
 | `DATA_DIR` | `/data` in the image; unset from source | Turns the hub on: `vesper.db` lives here, created and seeded with **Living room** from the config on first start. Unset or empty: the plain widget API, `/` is the live screen |
-| `VESPER_PASSWORD_HASH` | unset | The owner's password as an argon2id PHC string, from `vesper hash-password`. Unset: sign-in answers 503, screens still work. Not argon2, or cut short: the hub refuses to start, naming the variable ([sign-in](/docs/hub/sign-in/)) |
-| `VESPER_HUB_URL` | unset | How screens reach the hub, `http://<lan-address>:<port>` (`http://192.168.1.10:7900`). Filled into `/install`. Unset: `/install` is a script that says to set it and exits 1, and the panel's **Add a screen** says how to set it instead of showing the command. An `https://` address, or one without `http://`, counts as unset, with a warning in the log: screens speak plain HTTP ([reverse proxy](/docs/hub/reverse-proxy/#why-screens-skip-the-proxy)) |
+| `VESPER_PASSWORD_HASH` | unset | The password as an argon2id PHC string, from `vesper hash-password`. Unset: the one chosen in the panel on the first visit. Not argon2, or cut short: the hub refuses to start, naming the variable ([sign-in](/docs/hub/sign-in/)) |
+| `VESPER_HUB_URL` | unset | How screens reach the hub, `http://<lan-address>:<port>` (`http://192.168.1.10:7900`). Filled into `/install`. Unset: `/install` and the panel's **Add a screen** use the address they were opened at; when no screen could use that one (`localhost`, or an address behind TLS), both say how to set this. An `https://` address, or one without `http://`, counts as unset, with a warning in the log: screens speak plain HTTP. Its name before 0.7, `VESPER_WALL_URL`, still works ([reverse proxy](/docs/hub/reverse-proxy/#why-screens-skip-the-proxy)) |
 | `VESPER_PANEL_URL` | unset | The panel's address as you type it in a browser, `https://vesper.example.com`. Waiting screens get it with their code: the claim card prints it and carries a QR that opens the claim sheet there. Unset: `VESPER_HUB_URL`, where the panel is too, unless that is plain HTTP and `VESPER_COOKIE_SECURE` is `1`; without either the card shows the code and "Open your Vesper panel", no address and no QR. Not an `http://` or `https://` address, or over 100 characters: the hub refuses to start, naming the variable ([claim](/docs/screens/claim/)) |
 | `BACKUP_DIR` | `/backups` in the image; unset from source | Where the nightly copy goes (03:15 local): `vesper-YYYY-MM-DD.db` and `.yaml`, 14 of each. Unset or empty: no backups ([backups](/docs/hub/backups/)) |
 | `VESPER_MESSAGE_TOKEN` | unset | The token that may send, list and end [messages](/docs/hub/messages/) as `Authorization: Bearer <token>`, and nothing else. Make one with `openssl rand -hex 32`. Unset or empty: only the panel sends messages. Shorter than 32 characters or not visible ASCII: the hub refuses to start, naming the variable, never the value |
@@ -51,6 +51,15 @@ The installer writes these as flags in the service; the variables are the fallba
 | `VESPER_THEME` | `--theme` | Pin `day`, `night` or `deep`; `auto` follows the sun. A layout's own theme wins on a hub screen |
 | `VESPER_ENDPOINT` | `--endpoint URL` | A screen without a hub: the plain widget API to poll. Default `http://localhost:7900` |
 
+## The command line (`vesper screens`, `vesper mcp`)
+
+In the hub's own container nothing needs setting ([agents](/docs/agents/#the-command-line)).
+
+| Variable | Flag | What it does |
+|---|---|---|
+| `VESPER_HUB_URL` | `--hub URL` | The hub to talk to |
+| `VESPER_KEY` | `--key KEY` | An agent's key, from the panel's **Settings**, **Agents** |
+
 ## For development
 
 | Variable | What it does |
@@ -61,5 +70,4 @@ The installer writes these as flags in the service; the variables are the fallba
 
 The hub reads every zone from its config and its layouts, never from `TZ`.
 
-The docs themselves have build-time variables of their own, for a copy published away from a hub:
-[develop](/docs/project/develop/#the-docs).
+The documentation has build-time variables of its own: [develop](/docs/project/develop/#the-docs).

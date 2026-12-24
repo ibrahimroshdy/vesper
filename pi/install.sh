@@ -1,5 +1,5 @@
 #!/bin/sh
-# Vesper screen installer: turns a fresh Linux device with a screen into a screen.
+# Vesper screen installer: turns a Linux device with a display into a Vesper screen.
 #
 #   curl -fsSL http://<hub>:<port>/install | sudo sh
 #   curl -fsSL http://<hub>:<port>/install | sudo sh -s -- --name "Kitchen"
@@ -10,7 +10,7 @@
 #
 # Idempotent: run it again to repair or update a screen. It never reboots.
 # Test hook: VESPER_TEST_DISPLAY=png:/tmp/x skips the display check, draws to that
-# display, and, when systemd is not PID 1 (a container), prints the systemctl
+# picture, and, when systemd is not PID 1 (a container), prints the systemctl
 # commands instead of running them.
 set -eu
 
@@ -174,9 +174,9 @@ if [ -n "$TEST_DISPLAY" ]; then
   say "      test display: $DISPLAY_ARG"
 else
   DISPLAY_ARG=auto
-  # A desktop holds the screen: the screen would draw where nobody sees it.
+  # A desktop holds the display: Vesper would draw where nobody sees it.
   if systemctl is-active --quiet display-manager.service 2>/dev/null; then
-    die "a desktop is running on this device and holds its screen, so a screen cannot draw there. Use the browser screen instead: open $HUB/display in a browser on it. Or start without the desktop: sudo systemctl set-default multi-user.target, then reboot and run this again."
+    die "a desktop is running on this device and holds its display, so Vesper cannot draw there. Use the browser screen instead: open $HUB/display in a browser on it. Or start without the desktop: sudo systemctl set-default multi-user.target, then reboot and run this again."
   fi
   FOUND=
   for node in /dev/dri/card* /dev/fb0; do
@@ -255,7 +255,7 @@ if [ -n "$NAME" ]; then
   EXEC="$EXEC --suggest-name \"$NAME\""
 fi
 
-# StandardInput=tty would send the screen's own words to the screen it draws over, so its output
+# StandardInput=tty would send the program's own words to the display it draws on, so its output
 # goes to the journal by name.
 #
 # MemoryMax is a ceiling for a leak, not a budget. DRM master: the first opener of the
@@ -386,7 +386,7 @@ sd enable vesper-screen.service
 sd enable --now vesper-screen-update.timer
 trap '' HUP
 sd disable getty@tty1.service
-say "      this screen's login prompt goes away now, so get in over SSH from here on."
+say "      this display's login prompt goes away now, so get in over SSH from here on."
 say "      If the prompt comes back instead of the screen, log in there and run:"
 say "      journalctl -u vesper-screen -n 30 --no-pager"
 sd restart --no-block vesper-screen.service
@@ -414,7 +414,7 @@ fi
 say ""
 # The screen keeps its layout only while the hub knows it.
 if [ -s "$STATE/layout.json" ]; then
-  say "Done. This screen is claimed already, and this screen shows its layout."
+  say "Done. This screen is claimed already and shows its layout."
 else
   say "Done. This screen now shows a claim code. Open the panel, Screens, Claim, and type it."
 fi

@@ -27,13 +27,15 @@ export async function demoHub(draw: HubOptions["draw"], now = () => Date.now()):
     if (!r.ok) throw new Error(`${method} ${url}: ${await r.text()}`);
     return (r.status === 204 ? null : await r.json()) as T;
   };
-  const change = async (edit: (l: Layout) => Partial<Layout>, headers = {}) => {
-    const now = (await (await owner(LAYOUT)).json()) as LayoutDetail;
-    await send("PUT", LAYOUT, { layout: { ...now.layout, ...edit(now.layout) }, baseRev: now.rev }, owner, headers);
+  const change = async (edit: (l: Layout) => Partial<Layout>, headers = {}, at = LAYOUT) => {
+    const now = (await (await owner(at)).json()) as LayoutDetail;
+    await send("PUT", at, { layout: { ...now.layout, ...edit(now.layout) }, baseRev: now.rev }, owner, headers);
   };
   await send("POST", "/api/v1/auth/login", { password: MOCK_PASSWORD });
 
-  await change((l) => ({ ...(example as Partial<Layout>), home: HOME, theme: "day", calendar: { ...l.calendar!, rhythm: "sun" } }));
+  const place = (l: Layout) => ({ ...(example as Partial<Layout>), home: HOME, calendar: { ...l.calendar!, rhythm: "sun" as const } });
+  await change(place, {}, "/api/v1/layouts/kitchen");
+  await change((l) => ({ ...place(l), theme: "day" }));
   ago = 3 * HOUR;
   await change((l) => ({
     custom: [{ id: "custom-1", name: "AGENDA", template: "hero" }],

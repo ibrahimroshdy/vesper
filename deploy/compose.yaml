@@ -1,31 +1,29 @@
-# Vesper's hub with Docker Compose: one container, two volumes, one config file.
-#
-#   cp .env.example .env
-#
-# Fill in the version, the screen address and the hash there, then:
+# Vesper's hub with Docker Compose: this file is all it takes.
 #
 #   docker compose up -d
 #
+# Then open http://<this machine>:7900/ and choose a password. Your own values go in a .env beside
+# this file (.env.example), your own config in a dashboard.yaml (uncomment its line below).
+#
 # The image runs as uid 1000 and keeps everything in /data (the SQLite database) and /backups (the
-# nightly copies); the named volumes below take that ownership from the image. The panel and the
-# docs are at http://<this machine>:7900/; screens reach the hub at the same address, plain HTTP.
-# Behind a TLS proxy, set VESPER_COOKIE_SECURE, VESPER_PANEL_URL and VESPER_TRUSTED_PROXIES (the
+# nightly copies); the named volumes below take that ownership from the image. Screens reach the
+# hub at the panel's address, plain HTTP. Behind a TLS proxy, set VESPER_COOKIE_SECURE, VESPER_PANEL_URL and VESPER_TRUSTED_PROXIES (the
 # docs' Behind a reverse proxy page). The image has no shell, so there is no healthcheck inside it: probe
 # /api/v1/health from outside.
 name: vesper
 
 services:
   vesper:
-    # Pin a release, vX.Y.Z.
-    image: ghcr.io/ibrahimroshdy/vesper:${VESPER_VERSION:?set VESPER_VERSION in .env, a release such as v1.2.3}
+    # The newest release, or the one VESPER_VERSION names.
+    image: ghcr.io/ibrahimroshdy/vesper:${VESPER_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "7900:8080"
     environment:
-      # How screens reach the hub: this machine's LAN address and the port above.
-      VESPER_HUB_URL: ${VESPER_HUB_URL:?set VESPER_HUB_URL in .env, such as http://192.168.1.10:7900}
-      # From `docker run --rm -it ghcr.io/ibrahimroshdy/vesper:<version> hash-password`. Empty:
-      # sign-in answers 503 and screens still work.
+      # This machine's LAN address and the port above, for the QR code on a new screen.
+      VESPER_HUB_URL: ${VESPER_HUB_URL:-}
+      # The password as a hash, from `docker run --rm -it ghcr.io/ibrahimroshdy/vesper hash-password`.
+      # Empty: the one chosen in the panel on the first visit.
       VESPER_PASSWORD_HASH: ${VESPER_PASSWORD_HASH:-}
       # The token that may send messages to the screens, from `openssl rand -hex 32`. Empty: only
       # the panel sends them (the docs' Messages page).
@@ -38,7 +36,8 @@ services:
     volumes:
       - vesper-data:/data
       - vesper-backups:/backups
-      - ./dashboard.yaml:/config/dashboard.yaml:ro
+      # Your own config: where home is, your homelab's addresses.
+      # - ./dashboard.yaml:/config/dashboard.yaml:ro
       # Photos from a folder, read-only: the config's widgets.photos.folder.
       # - ./photos:/photos:ro
     # The hub writes only to /data and /backups.

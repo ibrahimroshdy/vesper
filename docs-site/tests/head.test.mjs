@@ -2,12 +2,13 @@
 // on a published copy only, a picture at the site's own address. The last test reads the built
 // pages, so run it after `npm run build`, with the same variables the build had.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { docsBase, docsSite } from '../lib/base.mjs';
-import { HOME_TITLE, pageHead, SOCIAL_IMAGE } from '../lib/head.mjs';
+import { DESCRIPTION, HOME_TITLE, pageHead, pageTitle, SOCIAL_IMAGE } from '../lib/head.mjs';
+import { MOVED } from '../lib/moved.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(site, 'dist');
@@ -24,7 +25,7 @@ const meta = (head, key) => head.find((t) => t.tag === 'meta' && (t.attrs.proper
 
 test('every page title names the page, then what Vesper is', () => {
   const head = pageHead(starlight('Raspberry Pi'), { title: 'Raspberry Pi', home: false });
-  assert.equal(title(head), 'Raspberry Pi | Vesper screen dashboard');
+  assert.equal(title(head), 'Raspberry Pi | Vesper, self-hosted dashboard');
   assert.equal(meta(head, 'og:title'), 'Raspberry Pi');
   assert.equal(meta(head, 'og:type'), 'article');
   assert.equal(meta(head, 'description'), 'D');
@@ -60,11 +61,63 @@ test('the picture is there, at the size the pages give', () => {
 test('the built pages carry them', { skip: !existsSync(dist) }, () => {
   const home = readFileSync(join(dist, 'index.html'), 'utf8');
   assert.ok(home.includes(`<title>${HOME_TITLE}</title>`));
-  assert.ok(readFileSync(join(dist, 'screens/raspberry-pi/index.html'), 'utf8').includes('<title>Raspberry Pi | Vesper screen dashboard</title>'));
+  assert.ok(readFileSync(join(dist, 'screens/raspberry-pi/index.html'), 'utf8').includes('<title>Raspberry Pi | Vesper, self-hosted dashboard</title>'));
   const at = docsSite();
   assert.equal(home.includes('og:image'), Boolean(at));
+  assert.equal(home.includes('application/ld+json'), Boolean(at));
   if (!at) return;
   const root = `${at}${docsBase() === '/' ? '' : docsBase()}/`;
   assert.ok(home.includes(`<link rel="canonical" href="${root}"`), 'the canonical address is the site it is published at');
   assert.ok(readFileSync(join(dist, 'sitemap-0.xml'), 'utf8').includes(`<loc>${root}</loc>`));
+});
+
+test('a long page title keeps its own words and Vesper, not the whole line', () => {
+  const long = 'AI agents, MCP and the command line';
+  assert.equal(pageTitle(long), `${long} | Vesper`);
+  assert.ok(pageTitle('Raspberry Pi').length <= 60);
+});
+
+test('the published landing page says what Vesper is, for a search engine', () => {
+  const head = pageHead([], { title: 'Vesper', home: true, site: 'https://example.com', base: '/vesper', version: 'v1.2.3' });
+  const said = JSON.parse(head.find((t) => t.attrs.type === 'application/ld+json').content);
+  assert.equal(said['@type'], 'SoftwareApplication');
+  assert.equal(said.url, 'https://example.com/vesper/');
+  assert.equal(said.softwareVersion, '1.2.3');
+  assert.equal(said.description, DESCRIPTION);
+  const page = pageHead([], { title: 'A', home: false, site: 'https://example.com', base: '/vesper' });
+  assert.ok(!page.some((t) => t.tag === 'script'));
+});
+
+/** Every page's title and description, read as a search result shows them. */
+test('every page has a title and a description of its own, no longer than a result shows', { skip: !existsSync(dist) }, () => {
+  const seen = new Map();
+  const wrong = [];
+  for (const file of readdirSync(dist, { recursive: true })) {
+    if (!file.endsWith('index.html') || file.startsWith('demo/')) continue;
+    const html = readFileSync(join(dist, file), 'utf8');
+    if (html.includes('http-equiv="refresh"')) continue;
+    const desc = html.match(/<meta name="description" content="([^"]*)"/)?.[1].replaceAll('&#39;', "'").replaceAll('&amp;', '&') ?? '';
+    if (desc.length < 50 || desc.length > 165) wrong.push(`${file}: ${desc.length} characters: ${desc}`);
+    if (/\bwalls?\b/i.test(desc)) wrong.push(`${file}: wall`);
+    if (seen.has(desc)) wrong.push(`${file}: the same description as ${seen.get(desc)}`);
+    seen.set(desc, file);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('an address from before still leads somewhere', { skip: !existsSync(dist) }, () => {
+  const root = docsBase() === '/' ? '' : docsBase();
+  for (const [from, to] of Object.entries(MOVED)) {
+    const html = readFileSync(join(dist, from, 'index.html'), 'utf8');
+    const at = to.startsWith('/') ? `${root}${to}` : to;
+    assert.ok(html.includes(`url=${at}"`), `${from} does not lead to ${at}`);
+    if (to.startsWith('/')) assert.ok(existsSync(join(dist, to, 'index.html')), `${to} is not a page`);
+  }
+});
+
+test('llms.txt lists every page once', { skip: !existsSync(dist) || !docsSite() }, () => {
+  const root = `${docsSite()}${docsBase() === '/' ? '' : docsBase()}/`;
+  const listed = [...readFileSync(join(dist, 'llms.txt'), 'utf8').matchAll(/\]\((\S+)\): \S/g)].map((m) => m[1]);
+  const pages = [...readFileSync(join(dist, 'sitemap-0.xml'), 'utf8').matchAll(/<loc>([^<]+)/g)].map((m) => m[1]);
+  assert.deepEqual(listed.toSorted(), pages.filter((p) => p !== root).toSorted());
 });

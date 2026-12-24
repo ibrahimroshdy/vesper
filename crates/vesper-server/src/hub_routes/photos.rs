@@ -1,4 +1,4 @@
-//! Photos between the hub and its screens (decisions D41 to D47, W31): the picture a installed screen
+//! Photos between the hub and its screens (decisions D41 to D47, W31): the picture an installed screen
 //! asks for, prepared at its photo field's size, and the photos the hub draws into the pictures
 //! it makes itself (picture frames, the panel's mirrors and previews).
 

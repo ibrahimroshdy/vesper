@@ -1,15 +1,15 @@
 ---
 title: Messages
-description: A few words over every screen's display for a while, from the panel, curl, n8n or Home Assistant, with a token that can send messages and nothing else.
+description: Show a message on every screen for a while, sent from the panel, curl, n8n or Home Assistant with a token that can do nothing else.
 ---
 
-A message is a few words over a screen's display for as long as you choose: "Dinner's ready", "The
-car is charged". The screen keeps its black top bar with the clock and fills the rest with one amber
-field and the words as big as they fit. When the message ends, the rotation goes on from exactly
-where it was.
+A message is a few words shown in place of a screen's pages for as long as you choose: "Dinner's
+ready", "The car is charged". The black top bar stays, with the clock. The rest turns amber, with the
+words as big as they fit. When the message ends, the rotation goes on from exactly where it was.
 
 Send one from the panel (**Screens**, **Messages**), or from anything that can make an HTTP request
-with the message token: a script, n8n, Home Assistant.
+with the message token: a script, n8n, Home Assistant. An [agent or the command line](/docs/agents/) can
+send one too, with a key of its own.
 
 ![A message on a screen: KITCHEN, then Dinner is ready in huge letters on amber, the clock still in the top bar](../../../assets/screen/message.webp)
 
@@ -20,12 +20,12 @@ with the message token: a script, n8n, Home Assistant.
 | One message | The title in capitals, if there is one, then the text, left-aligned and as big as it fits. Long words wrap; nothing is cut short |
 | Several | The newest, with **+N MORE** under it. When it ends, the next newest |
 | A screen's own card | Identify and calibration cards come first; the message shows again after them |
-| The rotation | Stands still while a message is up, and goes on from where it stopped when the last one ends |
+| The rotation | Stops while a message is up, and goes on from there when the last one ends |
 | Picture frames and browser screens | The same card, in their next picture ([picture frames](/docs/screens/picture-frames/)) |
 | The panel | The screen's mirror and its card on **Screens** show the message too |
 
-A screen picks a new message up with its data, at most 10 seconds after it is sent, and ends it on
-its own clock at its end time, even with the hub out of reach.
+A screen shows a new message at most 10 seconds after it is sent. It ends the message by its own
+clock, even when it cannot reach the hub.
 
 ## Limits
 
@@ -33,19 +33,19 @@ its own clock at its end time, even with the hub out of reach.
 |---|---|
 | `text` | Required. Plain text, at most 140 characters once trimmed; every run of spaces and line breaks becomes one space |
 | `title` | Optional, at most 32 characters, drawn in capitals |
-| `screens` | Optional: screens by name, slug or id (`["kitchen", "Office", 3]`). A name two screens share is both. Left out or empty: every screen, and a screen claimed while the message is up |
+| `screens` | Optional: screens by name, slug or id (`["kitchen", "Office", 3]`). A name two screens share means both. Left out or empty: every screen, and any screen claimed while the message is up |
 | `seconds` | How long: 5 to 43200 (12 hours). 60 when left out |
-| Characters | Only what the screen's font has: Western European letters with their accents, digits and punctuation. Any other letter (Polish ł, Greek, Arabic, Chinese) and emoji are refused, named in the error |
-| Up at once | 20. The 21st ends the oldest, and the answer lists it in `ended` |
+| Characters | Only what the screens' font has: Western European letters with their accents, digits and punctuation. Any other letter (Polish ł, Greek, Arabic, Chinese) and emoji are refused, and the error names them |
+| Up at once | 20. The 21st ends the oldest one, and the answer lists it in `ended` |
 | Sent with the token | 30 a minute; the 31st is a 429 with `Retry-After` |
 
-The limits are set so that every message allowed fits on every screen, at every screen shape and
-text size, without a word cut short.
+Any message within these limits fits on every screen, at every shape and text size, without a word
+cut short.
 
 ## From the panel
 
-**Screens**, **Messages**: the words, a title if you want one, every screen or some, and how long. What
-is up now is listed below, each with its time left and **End**.
+**Screens**, **Messages**: type the words, add a title if you want one, pick every screen or some, and
+choose how long. The messages up now are listed below, each with its time left and **End**.
 
 <div class="vd-pair">
 
@@ -75,7 +75,7 @@ A refused message is a 422 with `{ "error": "...", "key": "text" }`; the key is 
 | Anything else | `Authorization: Bearer <token>`, the token in `VESPER_MESSAGE_TOKEN` |
 
 The token creates, lists and ends messages, and nothing else: the panel's routes and the screens'
-routes answer 401 to it. The hub compares it in constant time and never writes it to its log.
+routes answer 401 to it. The hub never writes it to its log, and compares it in constant time.
 
 | `VESPER_MESSAGE_TOKEN` | Hub |
 |---|---|
@@ -89,20 +89,20 @@ routes answer 401 to it. The hub compares it in constant time and never writes i
 openssl rand -hex 32
 ```
 
-64 characters. Give it to the hub the way you gave it the password hash:
+That makes 64 characters. Give it to the hub as an environment variable and restart it:
 
 | Where | How |
 |---|---|
 | Docker | `-e VESPER_MESSAGE_TOKEN=...` ([Docker](/docs/hub/docker/)) |
-| Docker Compose | `VESPER_MESSAGE_TOKEN=...` in the `.env` beside `compose.yaml` ([Compose](/docs/hub/compose/)) |
+| Docker Compose | `VESPER_MESSAGE_TOKEN=...` in a `.env` file beside `compose.yaml` ([Compose](/docs/hub/compose/)) |
 | Kubernetes | The key `VESPER_MESSAGE_TOKEN` in the Secret `vesper` ([Kubernetes](/docs/hub/kubernetes/#the-password)) |
 
-To change it, set a new one and restart the hub; the old one stops working at once. Treat it like
-a password: whoever has it can put words on your screens for twelve hours at a time.
+To change it, set a new one and restart the hub; the old one then stops working. Treat it like a
+password: whoever has it can put words on your screens for twelve hours at a time.
 
 ## curl
 
-Put the token in `VESPER_MESSAGE_TOKEN` first, from where you keep it.
+First put the token in your shell's `VESPER_MESSAGE_TOKEN`, from where you keep it.
 
 ```sh
 # Every screen, for a minute.
@@ -123,11 +123,11 @@ curl -sS -X DELETE https://vesper.example.com/api/v1/messages/7 -H "Authorizatio
 curl -sS -X DELETE https://vesper.example.com/api/v1/messages -H "Authorization: Bearer $VESPER_MESSAGE_TOKEN"
 ```
 
-From the hub's own network, the screens' address works too: `http://192.168.1.10:7900/api/v1/messages`.
+On the hub's own network, the address screens use works too: `http://192.168.1.10:7900/api/v1/messages`.
 
 ## n8n
 
-An **HTTP Request** node, set as n8n's documentation for it describes (node version 4.5,
+Use an **HTTP Request** node, set as n8n's own documentation describes (node version 4.5,
 [HTTP Request](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest) and
 [its credentials](https://docs.n8n.io/integrations/builtin/credentials/httprequest)):
 
@@ -151,13 +151,13 @@ The JSON:
 }
 ```
 
-The token lives in the credential, so it stays out of the workflow and out of an export of it.
+The token is in the credential, so it is not in the workflow, nor in an export of it.
 
 ## Home Assistant
 
-A [RESTful Command](https://www.home-assistant.io/integrations/rest_command/), with the keys its
-documentation lists (`url`, `method`, `headers`, `payload`, `content_type`) and the header taken
-from `secrets.yaml` as its own example does. In `configuration.yaml`:
+Use a [RESTful Command](https://www.home-assistant.io/integrations/rest_command/), with the keys
+its documentation lists (`url`, `method`, `headers`, `payload`, `content_type`) and the header kept
+in `secrets.yaml`, as its own example does. In `configuration.yaml`:
 
 ```yaml
 rest_command:
@@ -184,9 +184,9 @@ Then, in an automation or a script:
     text: "The washing machine has finished"
 ```
 
-The text goes into JSON as it is, so keep double quotes and backslashes out of it. A message the
-hub refuses comes back as the action's response (`status` 422 and the reason in `content`) when the
-action is called with a `response_variable`, as the Home Assistant page shows.
+The text goes into the JSON as it is, so keep double quotes and backslashes out of it. To see why the
+hub refused a message, call the action with a `response_variable`, as the Home Assistant page shows:
+`status` is 422 and `content` has the reason.
 
 ## Metrics
 

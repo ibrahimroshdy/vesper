@@ -9,5 +9,6 @@ export const onRequest = defineRouteMiddleware((context) => {
     home: route.id === '' || route.id === 'index',
     site: context.site?.href,
     base: import.meta.env.BASE_URL,
+    version: import.meta.env.VESPER_DOCS_VERSION,
   }) as typeof route.head;
 });

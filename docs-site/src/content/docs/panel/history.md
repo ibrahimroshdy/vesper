@@ -1,10 +1,11 @@
 ---
-title: History
-description: Every change as a before and after picture, grouped by day; restore, snapshot or template any of them.
+title: History, undo and snapshots
+description: See every change to your Vesper layouts as a before and after picture. Restore an old version, or keep one as a named snapshot.
 ---
 
-Every change is a version: the page it changed, before and after, the changed area outlined on
-the after. Newest first, grouped by day.
+Every change to a layout is kept as a version. History shows the page it changed, before and after, with
+the changed area outlined. The newest come first, grouped by day. A change made by an
+[agent](/docs/agents/) says which one.
 
 <div class="vd-pair">
 
@@ -16,10 +17,10 @@ the after. Newest first, grouped by day.
 
 | Do | How |
 |---|---|
-| Find a change | Search, and the chips: All, Snapshots, each layout |
-| Restore | **Restore** on a pair: that state becomes live again as a **new** version, so a restore can be undone too |
-| Keep one | The bookmark: **Save as snapshot**, with a name ("Ramadan") |
-| Compare | Tap a pair: a slider between before and after, what restoring would change against live, and **Restore**, **Save as snapshot**, **Save as template** |
+| Find a change | Search, or show All, Snapshots, or one layout |
+| Restore one | **Restore** on a pair. The layout goes back to how it was then, as a **new** version, so you can undo a restore too |
+| Keep one | The bookmark button, **Save as snapshot**, with a name ("Ramadan") |
+| Compare | Tap a pair. You get a slider between before and after, a list of what restoring it would change now, and **Restore**, **Save as snapshot** and **Save as template** |
 
 <div class="vd-pair">
 

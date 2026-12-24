@@ -1,13 +1,13 @@
 ---
-title: Pickers
-description: The place and market pickers - search as you type, recent first, results with their source.
+title: Place and market pickers
+description: Search for a city or a market in the Vesper panel. Where the results come from, how they are listed, and which markets are offered.
 ---
 
 ## Places
 
-The layout's place, a map's home, the cities on WORLD. Type two letters; results come from
-Open-Meteo's geocoder through the hub (kept a day), each with its country and its time against
-yours.
+This picker sets a layout's place, a map's home and the cities on WORLD. Type at least two letters. The
+results come from Open-Meteo's place search, through the hub, which keeps each answer for a day. Each
+result has its country and how far its time is from yours.
 
 <div class="vd-pair">
 
@@ -19,22 +19,23 @@ yours.
 
 ## Markets
 
-A board's markets, a ticker's symbol. The ones in use as chips you hold to move, then search and
-groups (US, Egypt, Currency, Metals, Energy). Each result says its last reading, its move, when
-and where from.
+This picker sets the markets on a board, or the one on a ticker. The markets in use come first; hold one
+to move it. Then come the search and the groups (US, Egypt, Currency, Metals, Energy). Each result has
+its last price, its move, when it was read and where from.
 
 <div class="vd-pair">
 
-![The market picker on a desktop: the board's seven markets as chips, then the list with each reading and its source](../../../assets/panel/picker-symbol-1440.webp)
+![The market picker on a desktop: the board's seven markets first, then the list with each reading and its source](../../../assets/panel/picker-symbol-1440.webp)
 
 ![The market picker on a phone](../../../assets/panel/picker-symbol-390.webp)
 
 </div>
 
-| | Phone | From 768 px |
+| | Phone | Window of 768 px or more |
 |---|---|---|
-| Opens as | A full-height sheet that rides the keyboard | A popover pinned to the field |
-| Search field | 16 px, the search keyboard, no autocorrect | Same |
-| Close | **Done** | Escape, or click away |
+| Opens as | A full-height sheet that stays above the keyboard | A small window next to the field |
+| Search field | 16 px text, the search keyboard, no autocorrect | The same |
+| Close it with | **Done** | Escape, or a click outside |
 
-Markets come from a curated list checked against Yahoo Finance (`symbols.yaml`), not free text.
+You pick from a list of markets checked against Yahoo Finance (`symbols.yaml`), and cannot type a symbol
+of your own ([markets](/docs/feeds/markets/#the-curated-list)).

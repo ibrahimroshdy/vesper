@@ -1,10 +1,10 @@
 ---
-title: Widget sheet
-description: One part of a page - its widget's options, drawn from the catalog, applied with Undo.
+title: The widget sheet
+description: Change what one part of a page shows. The controls for each kind of widget option, and how Apply, Undo and unsaved edits work.
 ---
 
-A part's options: one control per option, from the hub's catalog. Nothing to type except names
-and searches.
+The widget sheet has one control for each option of the part you opened. You type only names and
+searches.
 
 <div class="vd-pair">
 
@@ -17,27 +17,27 @@ and searches.
 | Option type | Control |
 |---|---|
 | Switch | A toggle |
-| One of | Segmented up to four choices; a list for more |
+| One of | Buttons side by side for up to four choices; a list for more |
 | Several of | Tiles |
-| Count | A stepper with preset chips, never a number box |
-| Place, Places | The [place picker](/docs/panel/pickers/); places are chips held to move |
-| Market, Markets | The [market picker](/docs/panel/pickers/) |
-| Checks, Machines | Picked from what the hub's widgets report now |
-| Prayers | Chips |
+| Count | A stepper, with common values to tap |
+| Place, Places | The [place picker](/docs/panel/pickers/#places). Hold a place to move it in the list |
+| Market, Markets | The [market picker](/docs/panel/pickers/#markets) |
+| Checks, Machines | Picked from those the hub sees now |
+| Prayers | A button for each prayer |
 | Date format | Cards showing today's date |
-| Text | A field with its limit said |
+| Text | A field that says how long the text may be |
 
-**Same as layout** comes first where an option follows a layout setting; picking it unsets the
-option. A value that breaks a rule is said at the field and not applied.
+Where an option can follow a layout setting, **Same as layout** is the first choice; picking it clears
+the option's own value. A value that is not allowed is not applied, and the field says why.
 
-The sheet ends in **Apply to N screens** and **Cancel**. The toast says what changed, in History's
-words, with **Undo** for ten seconds.
+At the end are **Apply to 1 screen** (or as many as show the layout) and **Cancel**. After you apply, a
+short note says what changed, in the same words as History, with **Undo** for ten seconds.
 
-An edit is safe until you apply it or throw it away. Every way out of an edited sheet asks first:
-Cancel, Back, a tap outside, a link. When someone else changes the layout meanwhile, your edit
-stays and now sits on top of theirs: press Apply again. When the panel signs you out, the edit is
-there again after you sign in, in the same tab.
+You do not lose an edit by accident. Every way out of a sheet with changes asks first: Cancel, Back, a
+tap outside, a link. When someone else changes the layout meanwhile, your edit stays, now on top of
+theirs: press Apply again. If the panel signs you out, the edit is there again after you sign in, in
+the same tab.
 
-![The toast on a phone: WEATHER: Rain off, applied to 1 screen, with Undo](../../../assets/panel/applied-390.webp)
+![The note on a phone after a change: WEATHER: Rain off, applied to 1 screen, with Undo](../../../assets/panel/applied-390.webp)
 
 Every widget's options, defaults and limits: [Widgets](/docs/widgets/).

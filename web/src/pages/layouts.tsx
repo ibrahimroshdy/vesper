@@ -54,7 +54,7 @@ export default function LayoutsPage() {
         </Button>
       </BarActions>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body">A layout is a whole screen. Screens that share one change together.</p>
+        <p className="text-body">A layout is everything a screen shows. Screens that share one change together.</p>
         <ButtonLink to="/templates" viewTransition small>
           Templates
         </ButtonLink>

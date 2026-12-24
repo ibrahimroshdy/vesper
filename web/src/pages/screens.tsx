@@ -254,7 +254,7 @@ function ClaimSheet({ code, onClose, pending }: { code: string; onClose: () => v
       }
     >
       <div className="grid gap-4">
-        <p className="text-body">The screen shows a six-character code on its screen. Type it here and name the screen.</p>
+        <p className="text-body">The screen shows a six-character code. Type it here and name the screen.</p>
         <TextField
           label="Code"
           value={typed}

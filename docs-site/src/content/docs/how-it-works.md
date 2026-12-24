@@ -1,13 +1,13 @@
 ---
 title: How it works
-description: The hub, the screens and the panel; how a change travels from the phone to a screen; what happens when the hub or the network is down; where the data lives.
+description: How Vesper works. The hub, the screens and the panel, how a change gets from your phone to a screen, and what happens when the network is down.
 ---
 
 One binary, `vesper`, plays every part. The **hub** holds the truth, a **screen** draws it, the
 **panel** changes it.
 
 <div class="vd-diagram-wrap">
-<svg class="vd-diagram" viewBox="0 0 1000 870" role="img" aria-label="The panel on a phone talks to the hub over HTTPS. The hub reads the sources on their own schedules. Installed screens fetch their layout and data from the hub every ten seconds and draw it themselves; picture frames fetch finished pictures the hub draws for them.">
+<svg class="vd-diagram" viewBox="0 0 1000 870" role="img" aria-label="The panel on a phone talks to the hub over HTTPS. The hub reads the sources on their own schedules. Installed screens fetch their layout and data from the hub every ten seconds and draw it themselves; browser screens fetch finished pictures the hub draws for them.">
   <defs>
     <marker id="vd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
   </defs>
@@ -35,14 +35,14 @@ One binary, `vesper`, plays every part. The **hub** holds the truth, a **screen*
 
   <rect class="box" x="20" y="660" width="460" height="190"/>
   <rect class="bar" x="20" y="660" width="460" height="50"/>
-  <text class="on-bar" x="40" y="694">DRAWING SCREEN</text>
+  <text class="on-bar" x="40" y="694">INSTALLED SCREEN</text>
   <text x="40" y="748">A Pi, a VM, an old laptop:</text>
   <text x="40" y="782">vesper kiosk draws it, no browser.</text>
   <text x="40" y="816">Its last layout and data on disk</text>
 
   <rect class="box" x="520" y="660" width="460" height="190"/>
   <rect class="bar" x="520" y="660" width="460" height="50"/>
-  <text class="on-bar" x="540" y="694">FRAME SCREEN</text>
+  <text class="on-bar" x="540" y="694">BROWSER SCREEN</text>
   <text x="540" y="748">A browser at /display: a tablet,</text>
   <text x="540" y="782">a TV. The hub draws its pictures,</text>
   <text x="540" y="816">it shows them</text>
@@ -64,11 +64,11 @@ One binary, `vesper`, plays every part. The **hub** holds the truth, a **screen*
 
 ## The three parts
 
-| | Hub | Installed screens | Picture frame | Panel |
+| | Hub | Installed screen | Browser screen | Panel |
 |---|---|---|---|---|
 | Runs | `vesper serve` with `DATA_DIR` | `vesper kiosk --hub URL` under systemd | A browser at `HUB/display` | The hub's `/` in a browser or installed as an app |
 | Holds | Screens, layouts, versions, snapshots, templates, calendars, sessions | Its key, last layout, last data | Its key, in that browser | Nothing: a cache of its own shell |
-| Draws | Mirrors, previews and frame-screen pictures | Itself, every second | Nothing: shows the hub's picture | The hub's pictures |
+| Draws | Mirrors, previews and the pictures of browser screens | Itself, every second | Nothing: shows the hub's picture | The hub's pictures |
 | Talks to | Every source; answers screens and the panel | The hub, on the LAN | The hub, on the LAN | The hub, over HTTPS |
 | How many | One per home | Any | Any | Any phone or browser |
 
@@ -90,14 +90,15 @@ It cannot change anything.
 
 </div>
 
-From tap to glass: about ten seconds. Nothing is published, nothing waits for a release.
+From the tap to the screen: about ten seconds. An [agent](/docs/agents/)'s change goes the same way,
+with the agent's name in the history.
 
 | Change | Where it goes |
 |---|---|
 | A layout (rotation, pages, widgets, place, formats, units, theme) | The hub's database, live, versioned |
 | A data source (Prometheus, Gatus, photos) | The config file: edit it and restart the hub, which reads it once at start ([config](/docs/hub/config/)) |
 | A calendar | The panel's Settings, at once, or the config file ([calendar](/docs/feeds/calendar/)) |
-| The password | Its hash, in the hub's secret ([sign-in](/docs/hub/sign-in/)) |
+| The password | Chosen in the panel on the first visit, or its hash in the hub's environment ([sign-in](/docs/hub/sign-in/)) |
 | The program | A new release of the hub's image; screens update themselves from the hub ([upgrades](/docs/hub/upgrades/)) |
 
 ## Data: read once, shown everywhere
@@ -111,12 +112,12 @@ From tap to glass: about ten seconds. Nothing is published, nothing waits for a 
 
 ## When something is down
 
-| What is down | Installed screens | Picture frame | Panel |
+| What is down | Installed screen | Browser screen | Panel |
 |---|---|---|---|
 | A source (Yahoo, Open-Meteo) | Last good value, marked stale | Same, drawn by the hub | Same, with its time |
 | The hub, or the network | Keeps drawing from its disk copy; the clock, sun, moon and map are its own maths. **OFFLINE** after 45 s | Keeps its last picture, marked "Offline, showing the last picture" | Says the hub cannot be reached |
 | The hub, and the screen reboots | Starts from its disk copy: the last layout, the last data, marked | Starts over when the hub is back | |
-| A screen never claimed, hub away | Says it is looking for the hub | Keeps trying to reach the hub | |
+| The hub, and the screen was never claimed | Says it is looking for the hub | Keeps trying to reach the hub | |
 
 ![The NOW page while the hub is away: the last data stays on screen with the OFFLINE marker in the top bar](../../assets/screen/offline.webp)
 
@@ -126,9 +127,9 @@ The hub restarts in seconds on an upgrade. Screens draw through the gap.
 
 | What | Where | Backed up |
 |---|---|---|
-| Screens, layouts, versions, snapshots, templates, sessions | `DATA_DIR/vesper.db` on the hub (SQLite) | Nightly, 03:15 local: a copy of the database and a YAML export in `BACKUP_DIR`, 14 of each ([backups](/docs/hub/backups/)) |
+| Screens, layouts, versions, snapshots, templates, sessions, the password's hash | `DATA_DIR/vesper.db` on the hub (SQLite) | Nightly, 03:15 local: a copy of the database and a YAML export in `BACKUP_DIR`, 14 of each ([backups](/docs/hub/backups/)) |
 | Data sources, the place for a fresh hub | The config file (`CONFIG_PATH`) | Yours to keep, wherever you keep your other config |
-| The password hash | `VESPER_PASSWORD_HASH`, in the hub's environment or a secret | With your other secrets; a lost one is made again ([sign-in](/docs/hub/sign-in/)) |
-| A installed screen's key, last layout, last data | `/var/lib/vesper` on the device (`key`, `layout.json`, `widgets.json`) | No need: a lost screen is claimed again |
+| `VESPER_PASSWORD_HASH`, when you set the password there | The hub's environment or a secret | With your other secrets; a lost one is made again ([sign-in](/docs/hub/sign-in/)) |
+| An installed screen's key, last layout, last data | `/var/lib/vesper` on the device (`key`, `layout.json`, `widgets.json`) | No need: a lost screen is claimed again |
 | A browser screen's key | That browser's storage | Clearing site data makes a new screen |
 | The screen program | Inside the hub's image, served at `/kiosk/vesper` | The image registry |
