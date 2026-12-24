@@ -12,7 +12,7 @@ members = [
 [workspace.package]
 # MAJOR.MINOR of the next release; CI's version job takes the next patch from the git
 # tags (vMAJOR.MINOR.N). Bump this, never a tag, to start a new minor or major series.
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 rust-version = "1.84"
 license = "AGPL-3.0-only"
