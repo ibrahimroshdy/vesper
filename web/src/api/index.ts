@@ -31,6 +31,7 @@ export const keys = {
   templates: ["templates"] as const,
   messages: ["messages"] as const,
   calendars: ["calendars"] as const,
+  agents: ["agents"] as const,
 };
 
 export const useScreens = (q: { q?: string; status?: ScreenStatus | ""; page?: number }) =>
@@ -76,6 +77,7 @@ export const useMessages = () =>
 /** The calendar feeds and how their reads go; now and then, so a new feed's first read shows. */
 export const useCalendars = () =>
   useQuery({ queryKey: keys.calendars, queryFn: () => api.calendars(), refetchInterval: 30_000 });
+export const useAgentKeys = () => useQuery({ queryKey: keys.agents, queryFn: () => api.agentKeys() });
 export const useSessions = () => useQuery({ queryKey: ["sessions"], queryFn: () => api.sessions() });
 /** The hub's version, for the one quiet line that names it (D25). */
 export const useHubVersion = () =>

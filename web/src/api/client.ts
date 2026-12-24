@@ -6,6 +6,8 @@
 import { CHANGED_HEADER, parseChanged } from "../lib/changed";
 import { exportFileName } from "../lib/export-name";
 import type {
+  AgentKey,
+  NewAgentKey,
   AddAccountBody,
   AddLinkBody,
   CalendarFeed,
@@ -172,6 +174,11 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     },
     sessions: () => json<SessionInfo[]>("GET", "/api/v1/auth/sessions"),
     revokeSession: (id: number) => none("DELETE", `/api/v1/auth/sessions/${seg(id)}`),
+
+    /* ---------- the keys agents sign in with ---------- */
+    agentKeys: () => json<AgentKey[]>("GET", "/api/v1/keys"),
+    addAgentKey: (body: { name: string; canChange: boolean }) => json<NewAgentKey>("POST", "/api/v1/keys", body),
+    removeAgentKey: (id: number) => none("DELETE", `/api/v1/keys/${seg(id)}`),
 
     /** The hub's version and commit (`GET /api/v1/health`, no session needed). */
     health: () => json<{ ok: boolean; version: string; sha: string }>("GET", "/api/v1/health", undefined, true),

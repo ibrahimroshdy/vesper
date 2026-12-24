@@ -334,6 +334,24 @@ export interface SessionInfo {
   current: boolean;
 }
 
+/** A key an agent signs in with (`/api/v1/keys`). */
+export interface AgentKey {
+  id: number;
+  name: string;
+  /** False: it may look, not change. */
+  canChange: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** The answer to making one: the only time the key itself is sent. */
+export interface NewAgentKey extends AgentKey {
+  key: string;
+}
+
+/** The hub's `MAX_AGENT_KEYS`. */
+export const AGENT_KEYS_MAX = 20;
+
 export interface LayoutRef {
   slug: string;
   name: string;
@@ -480,6 +498,8 @@ export interface VersionItem {
   createdAt: string;
   /** The snapshot's name, when this version has been saved as one. */
   snapshot?: string;
+  /** The agent that made it, by its key's name; absent for the owner's own. */
+  agent?: string;
 }
 
 /** Not fixed by the plan ("full layout"): the item plus its content. */

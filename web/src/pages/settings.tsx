@@ -1,6 +1,7 @@
 /**
  * Settings: the panel's palette, the hub's calendars (the config file's read only, the panel's
- * added and changed here), its photo sources (read only), signed-in sessions (revoke), Export and
+ * added and changed here), its photo sources (read only), the keys its agents sign in with, signed-in
+ * sessions (revoke), Export and
  * Import of every layout, snapshot and template as YAML, the password, About (the version, the
  * licence, where the screen's readings come from), sign out.
  */
@@ -10,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { api, invalidateLayouts, queryClient, useHubVersion, useSessions } from "../api";
 import { HubError } from "../api/client";
 import { About } from "../components/about";
+import { Agents } from "../components/agents";
 import { CalendarFeeds } from "../components/calendar-feeds";
 import { PhotoSources } from "../components/photo-sources";
 import { Button } from "../components/ui/button";
@@ -165,6 +167,10 @@ export default function SettingsPage() {
 
       <Section title="Photos" id="photos">
         <PhotoSources />
+      </Section>
+
+      <Section title="Agents" id="agents">
+        <Agents />
       </Section>
 
       <Section title="Signed in" id="sessions">

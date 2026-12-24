@@ -363,7 +363,7 @@ export function AddAScreen() {
       </h2>
       {a.kind === "ready" ? (
         <>
-          <p className="text-body font-bold">On the new page's device, run:</p>
+          <p className="text-body font-bold">On the new screen's device, run:</p>
           <code className={code}>{a.install}</code>
           <p className="text-small text-white">Then scan the code it shows.</p>
         </>

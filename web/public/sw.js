@@ -21,6 +21,7 @@ const NOT_THE_PANEL = [
   "/frame.png",
   "/install",
   "/kiosk",
+  "/mcp",
   "/metrics",
   "/favicon.svg",
   "/licence.txt",

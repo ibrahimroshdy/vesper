@@ -176,6 +176,7 @@ function Pair({
           <span className="text-body font-black">{v.summary}</span>
           <span className="text-small font-bold text-mute">
             {v.layout.name}, rev {v.rev}, {when(v.createdAt)}
+            {v.agent && `, by ${v.agent}`}
           </span>
           {v.snapshot && <span className="mt-1 w-fit bg-black px-2 py-0.5 text-label text-white">Snapshot: {v.snapshot}</span>}
         </div>

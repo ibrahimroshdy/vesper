@@ -30,6 +30,7 @@ import type {
   ScreenSummary,
 } from "../api/types";
 import {
+  AGENT_KEYS_MAX,
   CALENDAR_NAME_MAX,
   CALENDARS_MAX,
   MARKER_COLOURS,
@@ -155,6 +156,14 @@ interface Message {
   /** Ends here; ending early moves it to now. */
   until: number;
 }
+interface Agent {
+  id: number;
+  name: string;
+  canChange: boolean;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
 interface Session {
   id: number;
   token: string;
@@ -239,6 +248,7 @@ export function createHub(opts: HubOptions = {}) {
   let snapshots: Snapshot[] = [];
   let templates: Template[] = [];
   let sessions: Session[] = [];
+  let agents: Agent[] = [];
   let failures: { ip: string; at: number }[] = [];
   let messages: Message[] = [];
   /** Calendars added from the panel (D48), and the accounts they come from. */
@@ -262,6 +272,7 @@ export function createHub(opts: HubOptions = {}) {
     calFeeds = [];
     calAccounts = [];
     held = new Map();
+    agents = [];
     const t0 = clock();
     templates.push({
       id: id(),
@@ -1184,6 +1195,29 @@ export function createHub(opts: HubOptions = {}) {
       );
     if (m === "DELETE" && at(/^\/api\/v1\/auth\/sessions\/(\d+)$/)) {
       sessions = sessions.filter((s) => s.id !== Number(g![1]));
+      return empty();
+    }
+
+    /* ----- the keys agents sign in with ----- */
+    const agentOf = (a: Agent) => ({
+      id: a.id,
+      name: a.name,
+      canChange: a.canChange,
+      createdAt: iso(a.createdAt),
+      lastUsedAt: a.lastUsedAt === null ? null : iso(a.lastUsedAt),
+    });
+    if (m === "GET" && path === "/api/v1/keys") return ok(agents.map(agentOf));
+    if (m === "POST" && path === "/api/v1/keys") {
+      const b = body() as { name?: string; canChange?: boolean };
+      const name = (b.name ?? "").trim();
+      if (!name) throw new Fail(422, "a name is needed", "name");
+      if (agents.length >= AGENT_KEYS_MAX) throw new Fail(429, `at most ${AGENT_KEYS_MAX} agent keys; remove one first`);
+      const a: Agent = { id: id(), name, canChange: b.canChange === true, createdAt: clock(), lastUsedAt: null };
+      agents = [a, ...agents];
+      return ok({ ...agentOf(a), key: `vsp_${"0".repeat(35)}${String(a.id).padStart(8, "0")}` }, 201);
+    }
+    if (m === "DELETE" && at(/^\/api\/v1\/keys\/(\d+)$/)) {
+      agents = agents.filter((a) => a.id !== Number(g![1]));
       return empty();
     }
 
