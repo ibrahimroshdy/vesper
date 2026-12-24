@@ -1839,8 +1839,10 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "axum",
+ "base64",
  "http-body-util",
  "libc",
+ "reqwest",
  "serde_json",
  "tokio",
  "tower",

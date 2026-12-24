@@ -19,6 +19,8 @@ anyhow.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util"] }
 axum = { workspace = true, features = ["query"] }
+# The agent tools call this hub's own router (axum's own version of it).
+tower = { version = "0.5", default-features = false, features = ["util"] }
 reqwest.workspace = true
 rusqlite = { version = "0.37", features = ["bundled"] }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash"] }
@@ -43,5 +45,4 @@ libc = "0.2"
 [dev-dependencies]
 rqrr = { version = "=0.10.1", default-features = false }
 tokio = { workspace = true, features = ["test-util"] }
-tower = { version = "0.5", default-features = false, features = ["util"] }
 http-body-util = "0.1"

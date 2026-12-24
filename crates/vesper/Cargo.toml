@@ -19,6 +19,9 @@ serde_json.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 axum.workspace = true
+# The command line and the MCP bridge call a hub, over TLS too (the hub's own client).
+reqwest.workspace = true
+base64 = "0.22"
 
 # termios, to hide the password while `vesper hash-password` reads it (already in the lockfile).
 [target.'cfg(unix)'.dependencies]

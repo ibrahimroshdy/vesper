@@ -1,4 +1,7 @@
-//! One binary, four jobs (and the notices it carries):
+//! One binary: the hub, the screen program, and the command that manages a hub.
+//!
+//!   vesper screens | see | message | pages | layout ...   a hub from the command line, and
+//!   vesper mcp                                    the same for agents, over MCP (see [`cli`])
 //!
 //!   vesper serve   [--config PATH] [--port N]     the hub, or the plain widget API
 //!   vesper kiosk   [--endpoint URL] [--display auto|drm[:PATH]|fb[:PATH]|png:DIR] [--size WxH] [--frames N] [--dwell SECS] [--page NAME] [--theme auto|day|night|deep]
@@ -19,6 +22,7 @@
 //! the notices at `/notices.txt` either way, and `GET /kiosk/vesper` (the screen
 //! program for each architecture, so a screen runs the hub's own version).
 
+mod cli;
 mod docs;
 mod metrics;
 mod notices;
@@ -87,8 +91,23 @@ fn main() -> Result<()> {
             println!("vesper {}", build_version(|k| std::env::var(k).ok()));
             Ok(())
         }
-        _ => {
-            eprintln!("usage: vesper serve | kiosk | preview OUT.png | probe | hash-password | notices | version\nEvery command is explained in the docs: https://ibrahimroshdy.com/vesper/");
+        Some("help") | Some("--help") | Some("-h") => {
+            println!("{}", cli::HELP);
+            Ok(())
+        }
+        Some(c) if cli::takes(c) => match cli::run(&args) {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                eprintln!("vesper: {e}");
+                std::process::exit(1)
+            }
+        },
+        Some(c) => {
+            eprintln!("vesper: there is no command {c:?}\n\n{}", cli::HELP);
+            std::process::exit(2)
+        }
+        None => {
+            eprintln!("{}", cli::HELP);
             std::process::exit(2)
         }
     }

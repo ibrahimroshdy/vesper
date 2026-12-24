@@ -4,7 +4,7 @@
 //! Every answer is JSON in camelCase; every error is `{ "error": "<plain words>", "key"?:
 //! "<dotted path>" }`. Handlers call the store inside `spawn_blocking`.
 
-use crate::auth::{self, Owner, Screen};
+use crate::auth::{self, Editor, Owner, Reader, Screen};
 use crate::keys;
 use crate::render::{self, CardText, Rect, Shot};
 use crate::routes::AppState;
@@ -30,10 +30,13 @@ use vesper_types::{
     DataKey, Depth, DisplaySettings, Enrol, EnrolReply, Heartbeat, Layout, LayoutError, WidgetSet,
 };
 
+pub mod agents;
 mod before_0_7;
 mod calendars;
+mod mcp;
 mod messages;
 mod photos;
+mod tools;
 pub use messages::{parse_message_token, Limiter, Sent, TOKEN_MIN, TOKEN_SENDS_PER_MINUTE};
 
 #[cfg(test)]
@@ -72,6 +75,9 @@ pub struct Hub {
     /// The SHA-256 of `VESPER_MESSAGE_TOKEN` (the token itself is not kept); `None`: messages
     /// come from the panel only.
     pub message_token: Option<Arc<[u8; 32]>>,
+    /// The hash of the key in `DATA_DIR/local-key`, new at every start: the `vesper` command on
+    /// this machine (in the container) is the owner with it, and needs no key of its own.
+    pub local_key: Option<Arc<str>>,
     /// Sends with the message token in the last minute.
     pub message_limit: Arc<Limiter>,
     /// Messages sent since start, by sender (`/metrics`).
@@ -143,6 +149,7 @@ impl Hub {
             frames: Arc::new(render::Frames::default()),
             panel_url: None,
             message_token: None,
+            local_key: None,
             message_limit: Arc::new(Limiter::default()),
             messages_sent: Arc::new(Sent::default()),
             photos: None,
@@ -167,6 +174,12 @@ impl Hub {
         self.message_token = token
             .filter(|t| !t.is_empty())
             .map(|t| Arc::new(messages::token_digest(&t)));
+        self
+    }
+
+    /// This machine's own key (see `local_key`).
+    pub fn with_local_key(mut self, key: &str) -> Self {
+        self.local_key = Some(keys::hash(key).into());
         self
     }
 
@@ -483,6 +496,10 @@ pub fn routes() -> Router<AppState> {
         .merge(messages::routes())
         // Calendars added from the panel, beside the config's.
         .merge(calendars::routes())
+        // The keys agents sign in with.
+        .merge(agents::routes())
+        // The same hub for agents, over MCP.
+        .merge(mcp::routes())
         // The browser screen's own page, beside the panel and not part of it.
         .merge(crate::display_page::routes())
 }
@@ -599,7 +616,7 @@ async fn delete_session(
 
 async fn screens(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Value>> {
     let f = ScreenFilter {
@@ -630,7 +647,7 @@ struct ClaimBody {
 
 async fn claim(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     JsonBody(b): JsonBody<ClaimBody>,
 ) -> ApiResult<Response> {
     let w = blocking(&hub(&s)?.store, move |st| {
@@ -643,7 +660,7 @@ async fn claim(
 
 async fn screen(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(slug): Path<String>,
 ) -> ApiResult<Response> {
     let w = blocking(&hub(&s)?.store, move |st| st.screen(&slug)).await?;
@@ -726,7 +743,7 @@ pub fn merge_display(cur: &DisplaySettings, patch: &Value) -> Result<DisplaySett
 
 async fn patch_screen(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(slug): Path<String>,
     JsonBody(b): JsonBody<PatchScreen>,
 ) -> ApiResult<Response> {
@@ -764,7 +781,7 @@ async fn forget_screen(
 
 async fn identify(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(slug): Path<String>,
 ) -> ApiResult<StatusCode> {
     blocking(&hub(&s)?.store, move |st| st.identify(&slug, IDENTIFY_SECS)).await?;
@@ -775,7 +792,7 @@ async fn identify(
 /// starts the five minutes afresh) and polls every second meanwhile.
 async fn calibrate(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(slug): Path<String>,
 ) -> ApiResult<Response> {
     let w = blocking(&hub(&s)?.store, move |st| {
@@ -788,7 +805,7 @@ async fn calibrate(
 /// Done fitting: the screen goes back to its rotation on its next poll.
 async fn stop_calibrate(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(slug): Path<String>,
 ) -> ApiResult<Response> {
     let w = blocking(&hub(&s)?.store, move |st| st.calibrate(&slug, None)).await?;
@@ -799,7 +816,7 @@ async fn stop_calibrate(
 
 async fn layouts(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Value>> {
     let (qq, page) = (q.q(), q.page());
@@ -826,7 +843,7 @@ struct CreateLayout {
 
 async fn create_layout(
     State(s): State<AppState>,
-    _: Owner,
+    by: Editor,
     JsonBody(b): JsonBody<CreateLayout>,
 ) -> ApiResult<Response> {
     let from = match b.from.unwrap_or_default() {
@@ -862,13 +879,22 @@ async fn create_layout(
         }
     };
     let info = blocking(&hub(&s)?.store, move |st| st.create_layout(&b.name, from)).await?;
+    sign(&s, &by, info.version_id).await?;
     sync_data(&s).await?;
     Ok((StatusCode::CREATED, Json(info)).into_response())
 }
 
+/// Say in History that an agent made this version; the owner's own go unsigned.
+async fn sign(s: &AppState, by: &Editor, version: i64) -> ApiResult<()> {
+    let Some(agent) = by.agent.clone() else {
+        return Ok(());
+    };
+    blocking(&hub(s)?.store, move |st| st.sign_version(version, &agent)).await
+}
+
 async fn layout(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(slug): Path<String>,
 ) -> ApiResult<Response> {
     let info = blocking(&hub(&s)?.store, move |st| st.layout(&slug)).await?;
@@ -880,7 +906,7 @@ async fn layout(
 /// HOMELAB comes after every other. The panel counts down by it.
 async fn layout_turns(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(slug): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let info = blocking(&hub(&s)?.store, move |st| st.layout(&slug)).await?;
@@ -901,7 +927,7 @@ struct SaveLayout {
 
 async fn save_layout(
     State(s): State<AppState>,
-    _: Owner,
+    by: Editor,
     Path(slug): Path<String>,
     JsonBody(b): JsonBody<SaveLayout>,
 ) -> ApiResult<Response> {
@@ -909,6 +935,10 @@ async fn save_layout(
         st.save_layout(&slug, &b.layout, b.base_rev, b.summary.as_deref())
     })
     .await?;
+    // Nothing changed: the version is still whoever made it's.
+    if saved.rev != b.base_rev {
+        sign(&s, &by, saved.version_id).await?;
+    }
     sync_data(&s).await?;
     Ok(Json(saved).into_response())
 }
@@ -920,7 +950,7 @@ struct NameBody {
 
 async fn rename_layout(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(slug): Path<String>,
     JsonBody(b): JsonBody<NameBody>,
 ) -> ApiResult<Response> {
@@ -942,7 +972,7 @@ async fn delete_layout(
 
 async fn versions(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Value>> {
     let f = VersionFilter {
@@ -957,7 +987,7 @@ async fn versions(
 
 async fn version(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
     let (item, content) = blocking(&hub(&s)?.store, move |st| st.version(id)).await?;
@@ -966,15 +996,20 @@ async fn version(
     Ok(Json(v))
 }
 
-async fn restore(State(s): State<AppState>, _: Owner, Path(id): Path<i64>) -> ApiResult<Response> {
+async fn restore(
+    State(s): State<AppState>,
+    by: Editor,
+    Path(id): Path<i64>,
+) -> ApiResult<Response> {
     let saved = blocking(&hub(&s)?.store, move |st| st.restore(id)).await?;
+    sign(&s, &by, saved.version_id).await?;
     sync_data(&s).await?;
     Ok(Json(saved).into_response())
 }
 
 async fn snapshot(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(id): Path<i64>,
     JsonBody(b): JsonBody<NameBody>,
 ) -> ApiResult<Response> {
@@ -984,7 +1019,7 @@ async fn snapshot(
 
 async fn snapshots(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Value>> {
     let layout = q.layout.clone().filter(|l| !l.is_empty());
@@ -994,7 +1029,7 @@ async fn snapshots(
 
 async fn rename_snapshot(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(id): Path<i64>,
     JsonBody(b): JsonBody<NameBody>,
 ) -> ApiResult<Response> {
@@ -1013,7 +1048,7 @@ async fn delete_snapshot(
 
 // ── templates ───────────────────────────────────────────────────────────────
 
-async fn templates(State(s): State<AppState>, _: Owner) -> ApiResult<Json<Value>> {
+async fn templates(State(s): State<AppState>, _: Reader) -> ApiResult<Json<Value>> {
     let items = blocking(&hub(&s)?.store, |st| st.templates()).await?;
     Ok(Json(json!(items)))
 }
@@ -1026,7 +1061,7 @@ struct CreateTemplate {
 
 async fn create_template(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     JsonBody(b): JsonBody<CreateTemplate>,
 ) -> ApiResult<Response> {
     let from = match b.from {
@@ -1054,7 +1089,7 @@ async fn create_template(
 
 async fn template(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let (item, content) = blocking(&hub(&s)?.store, move |st| st.template(&id)).await?;
@@ -1065,7 +1100,7 @@ async fn template(
 
 async fn rename_template(
     State(s): State<AppState>,
-    _: Owner,
+    _: Editor,
     Path(id): Path<String>,
     JsonBody(b): JsonBody<NameBody>,
 ) -> ApiResult<Response> {
@@ -1089,11 +1124,12 @@ struct ApplyBody {
 
 async fn apply_template(
     State(s): State<AppState>,
-    _: Owner,
+    by: Editor,
     Path(id): Path<String>,
     JsonBody(b): JsonBody<ApplyBody>,
 ) -> ApiResult<Response> {
     let saved = blocking(&hub(&s)?.store, move |st| st.apply_template(&id, &b.layout)).await?;
+    sign(&s, &by, saved.version_id).await?;
     sync_data(&s).await?;
     Ok(Json(saved).into_response())
 }
@@ -1103,7 +1139,7 @@ async fn apply_template(
 /// The registry's choices, and what this hub knows about itself: `hub.hubUrl`, the address
 /// screens reach it at (`VESPER_HUB_URL`), `null` when it is not set, so the panel's Add a screen
 /// says how to set it instead of showing an install command that cannot work.
-async fn catalog(State(s): State<AppState>, _: Owner) -> Json<Value> {
+async fn catalog(State(s): State<AppState>, _: Reader) -> Json<Value> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
@@ -1158,7 +1194,7 @@ pub struct SearchQuery {
 /// zone }]`, best first.
 async fn search_place(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<SearchQuery>,
 ) -> ApiResult<Json<Value>> {
     let places = s
@@ -1180,7 +1216,7 @@ async fn search_place(
 /// holidays, `null` when the hub could not read that.
 async fn search_country(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<SearchQuery>,
 ) -> ApiResult<Json<Value>> {
     let covered = s.data.coverage.covered().await;
@@ -1194,7 +1230,7 @@ async fn search_country(
 /// else when the hub read it), or `null` when it has none.
 async fn search_symbol(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Query(q): Query<SearchQuery>,
 ) -> ApiResult<Json<Value>> {
     let group = q.group.as_deref().filter(|g| !g.is_empty());
@@ -1557,7 +1593,7 @@ fn png(bytes: Vec<u8>) -> Response {
 /// (`screen_view`), fitted to the design canvas: the calibration card while the panel fits it.
 async fn mirror(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(slug): Path<String>,
     Query(q): Query<PicQuery>,
 ) -> ApiResult<Response> {
@@ -1602,7 +1638,7 @@ pub const CHANGED_HEADER: &str = "x-vesper-changed";
 /// `X-Vesper-Changed: x,y,w,h;...` in design units (empty when nothing did).
 async fn preview_draft(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(slug): Path<String>,
     Query(q): Query<PicQuery>,
     JsonBody(layout): JsonBody<Layout>,
@@ -1659,7 +1695,7 @@ async fn preview_draft(
 /// a layout's first. Both are drawn at the same instant (`at`, else now).
 async fn version_changed(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(id): Path<i64>,
     Query(q): Query<PicQuery>,
 ) -> ApiResult<Json<Value>> {
@@ -1751,7 +1787,7 @@ async fn version_changed(
 
 async fn preview_version(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(id): Path<i64>,
     Query(q): Query<PicQuery>,
 ) -> ApiResult<Response> {
@@ -1780,7 +1816,7 @@ async fn preview_version(
 
 async fn preview_template(
     State(s): State<AppState>,
-    _: Owner,
+    _: Reader,
     Path(id): Path<String>,
     Query(q): Query<PicQuery>,
 ) -> ApiResult<Response> {

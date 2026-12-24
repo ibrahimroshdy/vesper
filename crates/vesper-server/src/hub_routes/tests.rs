@@ -547,7 +547,7 @@ async fn logout_ends_the_session_and_sessions_can_be_revoked() {
 }
 
 /// Every owner route, with a body where it needs one.
-fn owner_routes() -> Vec<(Method, &'static str)> {
+pub(crate) fn owner_routes() -> Vec<(Method, &'static str)> {
     vec![
         (Method::GET, "/api/v1/auth/me"),
         (Method::GET, "/api/v1/auth/sessions"),

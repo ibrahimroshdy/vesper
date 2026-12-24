@@ -256,9 +256,21 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
         real_http(),
         cache::system_clock(),
     );
+    // The `vesper` command beside the hub (`docker exec`) signs in with this.
+    let local_key = hub_routes::agents::write_local_key(&dir)
+        .map_err(|e| {
+            log::warn_!(
+                "hub: local-key cannot be written, so the vesper command here needs a key: {e}"
+            )
+        })
+        .ok();
+    let hub = hub_routes::Hub::new(store);
+    let hub = match &local_key {
+        Some(k) => hub.with_local_key(k),
+        None => hub,
+    };
     Ok(Some(
-        hub_routes::Hub::new(store)
-            .with_calendars(Some(Arc::new(calendars)))
+        hub.with_calendars(Some(Arc::new(calendars)))
             .with_photos(photos)
             .with_password_hash(hash.map(|h| h.trim().to_owned()))
             .with_cookie_secure(secure)

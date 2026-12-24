@@ -1,7 +1,9 @@
 //! Who is asking: the owner (a session cookie made by signing in with the password whose
-//! argon2id hash is in `VESPER_PASSWORD_HASH`) or a screen (its key as a bearer token).
+//! argon2id hash is in `VESPER_PASSWORD_HASH`), an agent the owner made a key for, or a screen
+//! (both by a key as a bearer token).
 //!
-//! The two never mix: a screen key opens only the screen routes, a session only the owner routes.
+//! They never mix: a screen key opens only the screen routes, a session only the owner routes, and
+//! an agent key those owner routes that take one ([`Reader`], [`Editor`]).
 //! Tokens and keys are stored as sha256 hashes; the password is checked by argon2's own verify,
 //! which compares in constant time.
 
@@ -200,22 +202,95 @@ pub(crate) fn hub_of(state: &AppState) -> Result<&Hub, ApiError> {
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "the hub is not enabled"))
 }
 
-/// A signed-in owner. Rejects with 401 (JSON) without a live session.
+/// What an agent key starts with, so it is told from a screen's key and the message token, and a
+/// leaked one is easy to search for.
+pub const AGENT_KEY: &str = "vsp_";
+
+/// Who a request to the owner's routes comes from.
+enum Who {
+    Owner { session_id: i64 },
+    Agent(crate::store::Agent),
+}
+
+/// The owner by the session cookie or by this machine's own key (`Hub::local_key`: whoever can
+/// read the data folder has the hub already); an agent by its key.
+async fn who(parts: &Parts, state: &AppState) -> Result<Who, ApiError> {
+    let hub = hub_of(state)?;
+    if let Some(key) = bearer(&parts.headers).filter(|k| k.starts_with(AGENT_KEY)) {
+        let h = keys::hash(&key);
+        if hub.local_key.as_deref() == Some(h.as_str()) {
+            return Ok(Who::Owner { session_id: 0 });
+        }
+        return blocking(&hub.store, move |s| s.agent(&h))
+            .await?
+            .map(Who::Agent)
+            .ok_or_else(|| {
+                ApiError::new(
+                    StatusCode::UNAUTHORIZED,
+                    "this agent key is not known here; make one in the panel, Settings, Agents",
+                )
+            });
+    }
+    let token = cookie_token(&parts.headers).ok_or_else(ApiError::sign_in)?;
+    let h = keys::hash(&token);
+    blocking(&hub.store, move |s| s.session(&h))
+        .await?
+        .map(|session_id| Who::Owner { session_id })
+        .ok_or_else(ApiError::sign_in)
+}
+
+/// A signed-in owner. Rejects with 401 (JSON) without a live session, and an agent with 403.
 #[derive(Debug, Clone, Copy)]
 pub struct Owner {
     pub session_id: i64,
+}
+
+/// The owner, or an agent with any key: may look.
+#[derive(Debug, Clone, Copy)]
+pub struct Reader;
+
+/// The owner, or an agent whose key may change things: `agent` is its name.
+#[derive(Debug, Clone)]
+pub struct Editor {
+    pub agent: Option<String>,
+}
+
+impl FromRequestParts<AppState> for Reader {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        who(parts, state).await.map(|_| Reader)
+    }
+}
+
+impl FromRequestParts<AppState> for Editor {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        match who(parts, state).await? {
+            Who::Owner { .. } => Ok(Editor { agent: None }),
+            Who::Agent(a) if a.can_change => Ok(Editor {
+                agent: Some(a.name),
+            }),
+            Who::Agent(_) => Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "this agent key may look, not change",
+            )),
+        }
+    }
 }
 
 impl FromRequestParts<AppState> for Owner {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let hub = hub_of(state)?;
-        let token = cookie_token(&parts.headers).ok_or_else(ApiError::sign_in)?;
-        let h = keys::hash(&token);
-        let id = blocking(&hub.store, move |s| s.session(&h)).await?;
-        id.map(|session_id| Owner { session_id })
-            .ok_or_else(ApiError::sign_in)
+        match who(parts, state).await? {
+            Who::Owner { session_id } => Ok(Owner { session_id }),
+            Who::Agent(_) => Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "only the owner may do this, signed in on the panel",
+            )),
+        }
     }
 }
 

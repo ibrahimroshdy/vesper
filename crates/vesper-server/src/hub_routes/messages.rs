@@ -9,7 +9,7 @@
 //! `TOKEN_SENDS_PER_MINUTE`; a 429 says when to try again (`Retry-After`).
 
 use super::{blocking, hub, ApiError, ApiResult, JsonBody};
-use crate::auth::{self, Owner};
+use crate::auth::{self, Editor, Owner, Reader};
 use crate::routes::AppState;
 use crate::store::{check_message, MessageInfo, NewMessage, Sender, Target};
 use axum::extract::{FromRequestParts, Path, State};
@@ -135,7 +135,22 @@ impl FromRequestParts<AppState> for Caller {
 
     async fn from_request_parts(parts: &mut Parts, s: &AppState) -> Result<Self, ApiError> {
         let hub = hub(s)?;
-        if let Some(given) = auth::bearer(&parts.headers) {
+        let given = auth::bearer(&parts.headers);
+        // An agent: its key says whether it may send and end, or only list. Its sends count as an
+        // automation's, and are held to the same number a minute.
+        if given
+            .as_deref()
+            .is_some_and(|k| k.starts_with(auth::AGENT_KEY))
+        {
+            let agent = if parts.method == axum::http::Method::GET {
+                Reader::from_request_parts(parts, s).await?;
+                true
+            } else {
+                Editor::from_request_parts(parts, s).await?.agent.is_some()
+            };
+            return Ok(Caller(if agent { Sender::Token } else { Sender::Panel }));
+        }
+        if let Some(given) = given {
             let Some(want) = hub.message_token.as_deref() else {
                 return Err(ApiError::new(
                     StatusCode::UNAUTHORIZED,
@@ -208,7 +223,7 @@ async fn send(
             let mut r = ApiError::new(
                 StatusCode::TOO_MANY_REQUESTS,
                 format!(
-                    "at most {TOKEN_SENDS_PER_MINUTE} messages a minute with the token; try again in {wait} s"
+                    "at most {TOKEN_SENDS_PER_MINUTE} messages a minute from automations and agents; try again in {wait} s"
                 ),
             )
             .into_response();
