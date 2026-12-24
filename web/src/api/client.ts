@@ -165,6 +165,13 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     /* ---------- sign-in ---------- */
     login: (password: string) => none("POST", "/api/v1/auth/login", { password }, true),
     logout: () => none("POST", "/api/v1/auth/logout", undefined, true),
+    /** Whether the hub has a password yet; a hub before 0.7 does not say, and has one. */
+    async hasPassword(): Promise<boolean> {
+      const res = await send("GET", "/api/v1/auth/password", { quiet401: true });
+      return !res.ok || ((await res.json()) as { set: boolean }).set;
+    },
+    /** The first password of a new hub; it signs this browser in. */
+    firstPassword: (password: string) => none("POST", "/api/v1/auth/password", { password }, true),
     /** True when signed in; false on 401. */
     async me(): Promise<boolean> {
       const res = await send("GET", "/api/v1/auth/me", { quiet401: true });

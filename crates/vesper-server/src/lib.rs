@@ -167,7 +167,9 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
     if let Some(h) = &hash {
         auth::check_hash(h.trim()).map_err(|e| anyhow::anyhow!(e))?;
     } else {
-        log::info!("hub: VESPER_PASSWORD_HASH is not set; sign-in answers 503");
+        log::info!(
+            "hub: VESPER_PASSWORD_HASH is not set; the password is the one chosen in the panel"
+        );
     }
     let secure = std::env::var("VESPER_COOKIE_SECURE").is_ok_and(|v| v == "1");
     let env = |k: &str| std::env::var(k).unwrap_or_default();

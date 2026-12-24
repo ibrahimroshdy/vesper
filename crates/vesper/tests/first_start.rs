@@ -51,7 +51,7 @@ fn request(addr: &str, what: &str, body: &str) -> String {
     let mut s = std::net::TcpStream::connect(addr).unwrap();
     write!(
         s,
-        "{what} HTTP/1.1\r\nHost: hub\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "{what} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     )
     .unwrap();
@@ -103,7 +103,8 @@ fn a_screen_address_no_screen_can_use_is_a_warning_and_the_hub_starts() {
         let dir = fresh("screen-url");
         let mut h = hub(&dir, &[("VESPER_HUB_URL", value)]).spawn().unwrap();
         let (said, addr) = start(&mut h);
-        // The installer asks for a real one, rather than set a screen up that reaches nobody.
+        // Asked on this machine, the installer has no address a screen can use and asks for one,
+        // rather than set a screen up that reaches nobody.
         let script = addr.map(|a| request(&a, "GET /install", ""));
         let _ = h.kill();
         let _ = h.wait();

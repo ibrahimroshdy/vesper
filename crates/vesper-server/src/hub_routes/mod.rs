@@ -35,6 +35,7 @@ mod before_0_7;
 mod calendars;
 mod mcp;
 mod messages;
+pub mod password;
 mod photos;
 mod tools;
 pub use messages::{parse_message_token, Limiter, Sent, TOKEN_MIN, TOKEN_SENDS_PER_MINUTE};
@@ -43,6 +44,8 @@ pub use messages::{parse_message_token, Limiter, Sent, TOKEN_MIN, TOKEN_SENDS_PE
 mod calendars_tests;
 #[cfg(test)]
 mod messages_tests;
+#[cfg(test)]
+mod password_tests;
 #[cfg(test)]
 mod photos_tests;
 #[cfg(test)]
@@ -57,7 +60,7 @@ pub const CALIBRATE_SECS: i64 = 300;
 #[derive(Clone)]
 pub struct Hub {
     pub store: Store,
-    /// argon2id PHC string; `None` means sign-in answers 503.
+    /// `VESPER_PASSWORD_HASH`, an argon2id PHC string; `None`: the password chosen in the panel.
     pub password_hash: Option<Arc<str>>,
     /// Add `Secure` to the session cookie (behind TLS).
     pub cookie_secure: bool,
@@ -496,6 +499,8 @@ pub fn routes() -> Router<AppState> {
         .merge(messages::routes())
         // Calendars added from the panel, beside the config's.
         .merge(calendars::routes())
+        // The first password, chosen in the panel.
+        .merge(password::routes())
         // The keys agents sign in with.
         .merge(agents::routes())
         // The same hub for agents, over MCP.
@@ -518,19 +523,13 @@ async fn login(
     JsonBody(body): JsonBody<LoginBody>,
 ) -> ApiResult<Response> {
     let hub = hub(&s)?;
-    let Some(hash) = hub.password_hash.clone() else {
+    let Some(hash) = hub.password().await? else {
         return Err(ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
-            "sign-in is not set up: VESPER_PASSWORD_HASH is empty",
+            "This hub has no password yet; open the panel and choose one",
         ));
     };
-    // The right password would answer a cookie the browser drops, and an empty form again.
-    if hub.cookie_secure && auth::over_plain_http(&headers) {
-        return Err(ApiError::new(
-            StatusCode::FORBIDDEN,
-            "This hub accepts sign-in over HTTPS only",
-        ));
-    }
+    https_only(hub, &headers)?;
     let client = ip.unwrap_or_else(|| "unknown".into());
     let now = hub.store.now();
     // Counted before the check, so a burst sent at once is held to the same limit.
@@ -540,27 +539,48 @@ async fn login(
             "too many wrong passwords; wait a minute and try again",
         ));
     }
-    // The permit goes into the check itself, so a caller that hangs up does not free it while
-    // argon2 is still running.
-    let permit = hub
-        .password_checks
-        .clone()
-        .acquire_owned()
-        .await
-        .map_err(|e| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
-    let ok = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        auth::verify_password(&hash, &body.password)
-    })
-    .await
-    .unwrap_or(false);
-    if !ok {
+    if !argon2(hub, move || auth::verify_password(&hash, &body.password)).await? {
         return Err(ApiError::new(
             StatusCode::UNAUTHORIZED,
             "that password is not right",
         ));
     }
     hub.throttle.succeeded(&client, now);
+    sign_in(hub, &headers).await
+}
+
+/// The right password over plain HTTP on a secure hub would answer a cookie the browser drops,
+/// and an empty form again: say why instead.
+fn https_only(hub: &Hub, headers: &HeaderMap) -> ApiResult<()> {
+    if hub.cookie_secure && auth::over_plain_http(headers) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "This hub accepts sign-in over HTTPS only",
+        ));
+    }
+    Ok(())
+}
+
+/// A password's hashing or check, off the async threads and one at a time (`password_checks`).
+/// The permit goes into the work itself, so a caller that hangs up does not free it while argon2
+/// is still running.
+async fn argon2<T: Send + 'static>(
+    hub: &Hub,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> ApiResult<T> {
+    let gone = |e: String| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, e);
+    let permit = hub.password_checks.clone().acquire_owned();
+    let permit = permit.await.map_err(|e| gone(e.to_string()))?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    })
+    .await
+    .map_err(|e| gone(e.to_string()))
+}
+
+/// A new session for the browser asking, and its cookie.
+async fn sign_in(hub: &Hub, headers: &HeaderMap) -> ApiResult<Response> {
     let token = keys::random_token();
     let h = keys::hash(&token);
     let ua = headers

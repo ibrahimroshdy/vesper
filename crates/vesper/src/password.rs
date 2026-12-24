@@ -1,4 +1,5 @@
-//! `vesper hash-password`: the argon2id PHC string for `VESPER_PASSWORD_HASH`.
+//! `vesper hash-password`: the argon2id PHC string for `VESPER_PASSWORD_HASH`. And the typing of
+//! `vesper password` (cli.rs), which gives the hub beside it a new one.
 //!
 //! The password is read twice from stdin. On a terminal the typing is hidden (echo off through
 //! termios) and each line is asked for on stderr; from a pipe the two lines are read as they come.
@@ -8,8 +9,7 @@
 use anyhow::{bail, Result};
 use std::io::{BufRead, IsTerminal, Write};
 
-/// The shortest password accepted, in characters.
-pub const MIN_CHARS: usize = 12;
+use vesper_server::hub_routes::password::MIN_CHARS;
 
 /// Read the password twice from `input`. `prompt` gets the questions (only when `tty`; a pipe
 /// gets none).
@@ -81,15 +81,18 @@ impl Drop for NoEcho {
     }
 }
 
-/// The subcommand: read, check, hash, print.
-pub fn run() -> Result<()> {
+/// The password, typed twice.
+pub fn ask() -> Result<String> {
     let stdin = std::io::stdin();
     let tty = stdin.is_terminal();
-    let password = {
-        #[cfg(unix)]
-        let _quiet = tty.then(NoEcho::new);
-        read_twice(&mut stdin.lock(), &mut std::io::stderr(), tty)?
-    };
+    #[cfg(unix)]
+    let _quiet = tty.then(NoEcho::new);
+    read_twice(&mut stdin.lock(), &mut std::io::stderr(), tty)
+}
+
+/// The subcommand: read, check, hash, print.
+pub fn run() -> Result<()> {
+    let password = ask()?;
     let hash = vesper_server::auth::hash_password(&password).map_err(anyhow::Error::msg)?;
     println!("{hash}");
     Ok(())

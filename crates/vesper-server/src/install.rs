@@ -1,7 +1,8 @@
 //! What a new screen downloads from the hub: the installer and the screen binary.
 //!
-//! * `GET /install`: `pi/install.sh` with the hub's screen address (`VESPER_HUB_URL`) filled in.
-//!   When that is not set, a script without an address cannot work, so it is a three-line script
+//! * `GET /install`: `pi/install.sh` with the hub's address filled in: `VESPER_HUB_URL`, else the
+//!   address this very request came to, which the device asking can plainly reach ([`asked_at`]).
+//!   When neither will do, a script without an address cannot work, so it is a three-line script
 //!   that says what to set and exits 1 ([`NO_HUB_URL`]): `curl -fsSL` hides the body of an error
 //!   status, and the user would see only "curl: (22)".
 //! * `GET /kiosk/vesper?arch=aarch64|x86_64`: the static screen binary for that architecture,
@@ -14,7 +15,7 @@
 use crate::routes::AppState;
 use axum::body::{Body, Bytes};
 use axum::extract::{Query, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
@@ -78,6 +79,25 @@ pub fn hub_url_from(env: impl Fn(&str) -> Option<String>) -> Option<String> {
     ["VESPER_HUB_URL", "VESPER_WALL_URL"]
         .into_iter()
         .find_map(|k| env(k).filter(|v| !v.trim().is_empty()))
+}
+
+/// The address a request came to, from its `Host`: `http://192.168.1.10:7900`. `None` for this
+/// machine's own names, which mean another machine to a screen, and for a name reached over TLS,
+/// which a screen does not speak. Letters, digits, dots, dashes, a port and an IPv6 address's
+/// brackets only: it goes into a shell script.
+fn asked_at(headers: &HeaderMap) -> Option<String> {
+    if headers
+        .get("x-forwarded-proto")
+        .is_some_and(|p| p != "http")
+    {
+        return None;
+    }
+    let host = headers.get(header::HOST)?.to_str().ok()?;
+    let plain = |c: char| c.is_ascii_alphanumeric() || ".-:[]".contains(c);
+    let name = host.trim_start_matches('[');
+    let own = ["localhost", "127.", "::1", "0.0.0.0"];
+    (!host.is_empty() && host.chars().all(plain) && !own.iter().any(|o| name.starts_with(o)))
+        .then(|| format!("http://{host}"))
 }
 
 impl Install {
@@ -176,10 +196,10 @@ pub fn routes() -> Router<AppState> {
         .route("/kiosk/vesper.sha256", get(checksum))
 }
 
-async fn install(State(s): State<AppState>) -> Response {
-    let script = match &s.install.hub_url {
+async fn install(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    let script = match s.install.hub_url.clone().or_else(|| asked_at(&headers)) {
         None => NO_HUB_URL.to_owned(),
-        Some(url) => SCRIPT.replace(MARKER, url),
+        Some(url) => SCRIPT.replace(MARKER, &url),
     };
     (
         [
@@ -334,6 +354,54 @@ mod tests {
         assert!(text.contains("http://192.168.1.21:30790"), "{text}");
         assert!(!text.contains(MARKER));
         assert!(SCRIPT.contains(MARKER), "the script carries the marker");
+    }
+
+    /// One `docker run` with nothing set: a device that could ask can be told where it asked.
+    #[test]
+    fn without_a_hub_address_the_one_asked_at_will_do() {
+        let at = |pairs: &[(&'static str, &'static str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in pairs {
+                h.insert(*k, v.parse().unwrap());
+            }
+            asked_at(&h)
+        };
+        for (host, want) in [
+            ("192.168.1.10:7900", Some("http://192.168.1.10:7900")),
+            ("hub.lan", Some("http://hub.lan")),
+            ("[fd00::10]:7900", Some("http://[fd00::10]:7900")),
+            ("localhost:7900", None),
+            ("127.0.0.1:7900", None),
+            ("[::1]:7900", None),
+            ("$(reboot)", None),
+            ("a';reboot;'", None),
+            ("", None),
+        ] {
+            assert_eq!(at(&[("host", host)]).as_deref(), want, "{host}");
+        }
+        assert_eq!(at(&[]), None);
+        let tls = [
+            ("host", "vesper.example.com"),
+            ("x-forwarded-proto", "https"),
+        ];
+        assert_eq!(at(&tls), None, "a screen speaks no TLS");
+    }
+
+    #[tokio::test]
+    async fn install_without_a_hub_address_names_the_one_it_was_asked_at() {
+        let s = state(None, kiosk_dir("install-host"));
+        let req = Request::builder()
+            .uri("/install")
+            .header("host", "192.168.1.10:7900")
+            .body(Body::empty())
+            .unwrap();
+        let res = crate::router(s).oneshot(req).await.unwrap();
+        let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        let text = String::from_utf8(body.to_vec()).unwrap();
+        assert!(text.contains("http://192.168.1.10:7900"));
+        assert!(!text.contains(MARKER));
     }
 
     /// `curl -fsSL HUB/install | sudo sh` hides a 503's body, so the user saw only

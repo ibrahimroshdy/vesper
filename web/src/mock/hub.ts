@@ -35,6 +35,7 @@ import {
   CALENDAR_NAME_MAX,
   CALENDARS_MAX,
   MARKER_COLOURS,
+  PASSWORD_MIN,
   type MarkerColour,
   MESSAGE_ACTIVE_MAX,
   MESSAGE_SECS_MAX,
@@ -196,7 +197,7 @@ export type Seed = "demo" | "plain" | "empty";
 export interface HubOptions {
   seed?: Seed;
   clock?: () => number;
-  /** null: no password configured (login answers 503). */
+  /** null: a new hub, before its first password (login answers 503). */
   password?: string | null;
   /** The documentation's demo: pictures by the screen's own renderer (a BMP), its data, its words. */
   draw?: (p: Picture) => Uint8Array<ArrayBuffer>;
@@ -261,7 +262,7 @@ class Fail {
 
 export function createHub(opts: HubOptions = {}) {
   const clock = opts.clock ?? (() => Date.now());
-  const password = opts.password === undefined ? MOCK_PASSWORD : opts.password;
+  let password = opts.password === undefined ? MOCK_PASSWORD : opts.password;
   let serial = 0;
   const id = () => ++serial;
 
@@ -1084,6 +1085,7 @@ export function createHub(opts: HubOptions = {}) {
       const s = (body().seed as Seed) ?? "demo";
       seed(s);
       sessions = [];
+      password = body().password === null ? null : MOCK_PASSWORD;
       return empty();
     }
 
@@ -1159,17 +1161,8 @@ export function createHub(opts: HubOptions = {}) {
     }
 
     /* ----- sign-in ----- */
-    if (m === "POST" && path === "/api/v1/auth/login") {
-      if (password === null) throw new Fail(503, "No password is set on the hub");
-      const ip = req.ip ?? "local";
+    const signInHere = () => {
       const now = clock();
-      failures = failures.filter((f) => now - f.at < 60_000);
-      if (failures.filter((f) => f.ip === ip).length >= 5)
-        throw new Fail(429, "Too many tries. Wait a minute and try again");
-      if ((body() as { password?: string }).password !== password) {
-        failures.push({ ip, at: now });
-        throw new Fail(401, "That password is not right");
-      }
       const token = `${id()}-${Math.random().toString(36).slice(2)}`;
       sessions.push({
         id: id(),
@@ -1181,6 +1174,27 @@ export function createHub(opts: HubOptions = {}) {
       return empty(204, {
         "set-cookie": `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`,
       });
+    };
+    if (path === "/api/v1/auth/password") {
+      if (m === "GET") return ok({ set: password !== null });
+      if (password !== null) throw new Fail(409, "This hub has a password already");
+      const chosen = (body() as { password: string }).password;
+      if ([...chosen].length < PASSWORD_MIN) throw new Fail(422, `Use at least ${PASSWORD_MIN} characters`, "password");
+      password = chosen;
+      return signInHere();
+    }
+    if (m === "POST" && path === "/api/v1/auth/login") {
+      if (password === null) throw new Fail(503, "This hub has no password yet; open the panel and choose one");
+      const ip = req.ip ?? "local";
+      const now = clock();
+      failures = failures.filter((f) => now - f.at < 60_000);
+      if (failures.filter((f) => f.ip === ip).length >= 5)
+        throw new Fail(429, "Too many tries. Wait a minute and try again");
+      if ((body() as { password?: string }).password !== password) {
+        failures.push({ ip, at: now });
+        throw new Fail(401, "That password is not right");
+      }
+      return signInHere();
     }
     if (m === "POST" && path === "/api/v1/auth/logout") {
       const tok = cookieToken(req);

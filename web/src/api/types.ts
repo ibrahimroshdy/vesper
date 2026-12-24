@@ -351,6 +351,8 @@ export interface NewAgentKey extends AgentKey {
 
 /** The hub's `MAX_AGENT_KEYS`. */
 export const AGENT_KEYS_MAX = 20;
+/** The fewest characters the hub takes for its password. */
+export const PASSWORD_MIN = 12;
 
 export interface LayoutRef {
   slug: string;

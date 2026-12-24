@@ -23,6 +23,34 @@ pub struct SessionItem {
 }
 
 impl Store {
+    /// The hash of the password chosen in the panel, if one was.
+    pub fn password(&self) -> Result<Option<String>> {
+        self.with(|c| {
+            Ok(c.query_row("SELECT hash FROM password", [], |r| r.get(0))
+                .optional()?)
+        })
+    }
+
+    /// Keep the first password; false when there is one already.
+    pub fn first_password(&self, hash: &str) -> Result<bool> {
+        let now = self.now();
+        self.with(|c| {
+            let sql = "INSERT OR IGNORE INTO password (id, hash, set_at) VALUES (1, ?1, ?2)";
+            Ok(c.execute(sql, params![hash, now])? == 1)
+        })
+    }
+
+    /// A new password in the old one's place; every session ends.
+    pub fn replace_password(&self, hash: &str) -> Result<()> {
+        let now = self.now();
+        self.with(|c| {
+            let sql = "INSERT OR REPLACE INTO password (id, hash, set_at) VALUES (1, ?1, ?2)";
+            c.execute(sql, params![hash, now])?;
+            c.execute("DELETE FROM sessions", [])?;
+            Ok(())
+        })
+    }
+
     pub fn create_session(&self, token_hash: &str, user_agent: &str) -> Result<i64> {
         let now = self.now();
         let ua: String = user_agent.chars().take(200).collect();

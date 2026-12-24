@@ -183,3 +183,12 @@ CREATE TABLE agent_keys (
     last_used_at INTEGER
 );
 ALTER TABLE versions ADD COLUMN agent TEXT;
+
+-- migration 7
+-- The password chosen in the panel on the first visit, as its argon2id hash. One row at most;
+-- none with VESPER_PASSWORD_HASH set.
+CREATE TABLE password (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    hash TEXT NOT NULL,
+    set_at INTEGER NOT NULL
+);

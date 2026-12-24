@@ -1,5 +1,5 @@
-//! Who is asking: the owner (a session cookie made by signing in with the password whose
-//! argon2id hash is in `VESPER_PASSWORD_HASH`), an agent the owner made a key for, or a screen
+//! Who is asking: the owner (a session cookie made by signing in with the password, see
+//! `hub_routes::password`), an agent the owner made a key for, or a screen
 //! (both by a key as a bearer token).
 //!
 //! They never mix: a screen key opens only the screen routes, a session only the owner routes, and
@@ -212,15 +212,20 @@ enum Who {
     Agent(crate::store::Agent),
 }
 
+/// Whether the request carries this machine's own key (`Hub::local_key`).
+pub fn is_local(headers: &HeaderMap, hub: &Hub) -> bool {
+    bearer(headers).is_some_and(|k| hub.local_key.as_deref() == Some(keys::hash(&k).as_str()))
+}
+
 /// The owner by the session cookie or by this machine's own key (`Hub::local_key`: whoever can
 /// read the data folder has the hub already); an agent by its key.
 async fn who(parts: &Parts, state: &AppState) -> Result<Who, ApiError> {
     let hub = hub_of(state)?;
     if let Some(key) = bearer(&parts.headers).filter(|k| k.starts_with(AGENT_KEY)) {
-        let h = keys::hash(&key);
-        if hub.local_key.as_deref() == Some(h.as_str()) {
+        if is_local(&parts.headers, hub) {
             return Ok(Who::Owner { session_id: 0 });
         }
+        let h = keys::hash(&key);
         return blocking(&hub.store, move |s| s.agent(&h))
             .await?
             .map(Who::Agent)

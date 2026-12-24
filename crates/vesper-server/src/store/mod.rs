@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn migrations_are_read_in_order_from_schema_sql() {
         let m = migrations();
-        assert_eq!(m.len(), 6);
+        assert_eq!(m.len(), 7);
         assert!(m[0].contains("CREATE TABLE layouts"));
         assert!(m[1].contains("display_settings_json"));
         assert!(m[2].contains("CREATE TABLE messages"));

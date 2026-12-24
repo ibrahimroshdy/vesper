@@ -11,7 +11,7 @@ use http_body_util::BodyExt;
 use std::sync::atomic::{AtomicI64, Ordering};
 use tower::ServiceExt;
 
-const PASSWORD: &str = "correct horse";
+pub(crate) const PASSWORD: &str = "correct horse";
 /// Every test request comes from here; the test hub trusts it as its ingress, so a test's
 /// `X-Forwarded-For` names the client as the homelab's ingress would.
 const PEER: std::net::SocketAddr =
@@ -471,7 +471,7 @@ async fn a_wrong_password_is_401_and_five_a_minute_is_429() {
 }
 
 #[tokio::test]
-async fn without_a_password_hash_sign_in_is_503() {
+async fn before_the_first_password_sign_in_is_503() {
     let t = hub_with(None, false);
     let r = call(
         &t.state,
@@ -482,10 +482,7 @@ async fn without_a_password_hash_sign_in_is_503() {
     )
     .await;
     assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE);
-    assert!(r.json()["error"]
-        .as_str()
-        .unwrap()
-        .contains("VESPER_PASSWORD_HASH"));
+    assert!(r.json()["error"].as_str().unwrap().contains("choose one"));
 }
 
 #[tokio::test]

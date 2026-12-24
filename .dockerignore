@@ -8,6 +8,8 @@ pi
 # The panel is built inside the image (the `panel` stage) from its sources and lockfile.
 web/node_modules
 web/dist
+web/dist-demo
+web/src/demo/vesper_demo.wasm
 web/test-results
 web/playwright-report
 web/*.tsbuildinfo

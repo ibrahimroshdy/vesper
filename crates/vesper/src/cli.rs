@@ -49,6 +49,10 @@ Agents
   vesper tools                            the tools an agent has
   vesper call TOOL [JSON]                 call one
 
+The hub
+  vesper password                         a new password for the panel, in the hub's own
+                                          container; every browser signs in again
+
 Programs
   vesper serve | kiosk | preview OUT.png | probe | hash-password | notices | version
 
@@ -58,9 +62,9 @@ Programs
 
 Docs: https://ibrahimroshdy.com/vesper/";
 
-const COMMANDS: [&str; 17] = [
+const COMMANDS: [&str; 18] = [
     "screens", "see", "add", "identify", "message", "messages", "end", "layouts", "pages",
-    "layout", "history", "undo", "mcp", "key", "keys", "tools", "call",
+    "layout", "history", "undo", "mcp", "key", "keys", "tools", "call", "password",
 ];
 
 pub fn takes(command: &str) -> bool {
@@ -498,6 +502,7 @@ pub fn run(args: &[String]) -> Result<()> {
                     bridge(&hub, std::io::stdin().lock(), &mut std::io::stdout()).await
                 }
                 "key" | "keys" => key(args, env).await,
+                "password" => password(args, env).await,
                 "tools" => {
                     let p = Parsed::new(args, &[], &[])?;
                     p.at_most(0)?;
@@ -569,6 +574,19 @@ fn save(png: &[u8], to: &str) -> Result<()> {
 
 /// `vesper key add NAME [--read-only] | list | remove ID`: the owner's, so it needs the hub's own
 /// container (an agent's key makes no others).
+async fn password(args: &[String], env: impl Fn(&str) -> Option<String>) -> Result<()> {
+    let p = Parsed::new(args, &[], &[])?;
+    p.at_most(0)?;
+    let hub = Hub::find(&p, &env)?;
+    let body = json!({ "password": crate::password::ask()? }).to_string();
+    let post = reqwest::Method::POST;
+    let (st, t) = hub
+        .send(&client()?, post, "/api/v1/auth/password", &[], Some(body))
+        .await?;
+    answer(st, &t)?;
+    print("The password is changed. Every browser signs in again.")
+}
+
 async fn key(args: &[String], env: impl Fn(&str) -> Option<String>) -> Result<()> {
     let p = Parsed::new(args, &[], &["read-only"])?;
     p.at_most(2)?;

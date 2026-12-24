@@ -2,8 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 export const PASSWORD = "vesper-dev"; // the mock hub's test password (src/mock/seed.ts)
 
-export async function reset(page: Page, seed: "plain" | "demo" = "plain") {
-  const r = await page.request.post("/api/__mock/reset", { data: { seed } });
+/** `fresh`: a new hub, before its first password. */
+export async function reset(page: Page, seed: "plain" | "demo" = "plain", fresh = false) {
+  const r = await page.request.post("/api/__mock/reset", { data: { seed, ...(fresh ? { password: null } : {}) } });
   expect(r.status()).toBe(204);
 }
 
