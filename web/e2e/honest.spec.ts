@@ -159,7 +159,7 @@ test("the panel's words: a count of one, inches, and what a message cannot hold"
   await signIn(page);
   await expect(page.getByText("1 screen", { exact: true })).toBeVisible();
   await page.goto("/settings");
-  await expect(page.getByText("every session stays signed in until signed out above")).toBeVisible();
+  await expect(page.getByText("where the hub runs; every browser then signs in again", { exact: false })).toBeVisible();
   await expect(page.getByText(/^Panel \d/)).toHaveCount(0);
   await page.goto("/nowhere");
   await expect(page.getByText("There is no page here.")).toBeVisible();
