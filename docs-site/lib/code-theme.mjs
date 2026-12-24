@@ -1,5 +1,5 @@
 // Code blocks in Vesper's palette (crates/vesper-core/src/palette.rs, as web/src/tokens.css has
-// it): a black field like the wall's bars, by day and by night, its words in the colours the wall
+// it): a black field like the screen's bars, by day and by night, its words in the colours the screen
 // draws on black. Every colour clears 4.5:1 on its black (worked out in tests/code-theme.test.mjs),
 // and Expressive Code is told to hold that floor rather than its own 5.5, so it never shifts a
 // colour away from the palette.

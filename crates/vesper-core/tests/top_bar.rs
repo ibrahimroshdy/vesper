@@ -1,6 +1,6 @@
 //! The top bar as a widget (spec "Date and time and the top bar"): its options are the layout's,
 //! its defaults put the date beside the clock with the short weekday and no year, drawn as the
-//! clock is (decision W13; tests/golden.rs holds the default wall), and whatever is asked of it
+//! clock is (decision W13; tests/golden.rs holds the default screen), and whatever is asked of it
 //! fits: every combination of its parts on every display-fit panel at 100, 115 and 130 %, never
 //! overlapping, nothing under 22 units, the date never smaller than the clock; the date shortens
 //! first (the month short, then no weekday), then the second clock goes, then the date.
@@ -11,7 +11,7 @@ use vesper_core::font::{Face, Fonts};
 use vesper_core::gfx::Stage;
 use vesper_core::palette::Palette;
 use vesper_core::scene::{
-    plan_bar, BarParts, BarPlan, Model, Renderer, Screen, CLOCK_SIZE, SECOND_SIZE,
+    plan_bar, BarParts, BarPlan, Model, Page, Renderer, CLOCK_SIZE, SECOND_SIZE,
 };
 use vesper_core::widgets::Widget;
 use vesper_types::{DateFormat, Formats, Layout, WeekdayStyle, WidgetSet};
@@ -200,7 +200,7 @@ fn bar_text(
     l: &Layout,
     w: &WidgetSet,
     iso: &str,
-    wall: Option<&str>,
+    screen: Option<&str>,
     size: (u32, u32),
     scale: f32,
 ) -> (Vec<String>, f32, Vec<String>) {
@@ -208,8 +208,8 @@ fn bar_text(
     r.record_text(true);
     let mut m = Model::new(t(iso), l, w);
     m.rev = 1;
-    m.pin = Some(Screen::Now);
-    m.wall = wall;
+    m.pin = Some(Page::Now);
+    m.screen = screen;
     m.version = Some("0.3.0");
     r.reset_min_text();
     r.render(&m);
@@ -248,8 +248,9 @@ fn bar_text(
 fn the_bar_says_what_its_options_ask() {
     let w = live();
     let london = json!({"name": "London", "country": "United Kingdom", "lat": 51.5, "lon": -0.12, "zone": "Europe/London"});
-    let l =
-        with_bar(json!({"date": true, "weekday": "full", "secondClock": london, "left": "screen"}));
+    let l = with_bar(
+        json!({"date": true, "weekday": "full", "secondClock": london, "left": "page-name"}),
+    );
     let (text, _, problems) = bar_text(&l, &w, "2026-10-22T09:30:17Z", None, (1920, 1080), 1.0);
     assert!(problems.is_empty(), "{problems:?}");
     // The bar's own no-year default holds beside the full weekday.
@@ -262,8 +263,8 @@ fn the_bar_says_what_its_options_ask() {
         text.contains(&"NOW".to_string()) && !text.contains(&"VESPER".to_string()),
         "{text:?}"
     );
-    // The wall's name, or the mark when the picture is no wall's.
-    let l = with_bar(json!({"left": "wall", "version": false}));
+    // The screen's name, or the mark when the picture is no screen's.
+    let l = with_bar(json!({"left": "screen-name", "version": false}));
     let (text, ..) = bar_text(
         &l,
         &w,
@@ -343,7 +344,7 @@ fn the_date_is_on_by_default_with_the_short_weekday_and_no_year() {
     let pixels = |l: &Layout| {
         let mut r = Renderer::new(1280, 800);
         let mut m = Model::new(t("2026-10-22T09:30:17Z"), l, &w);
-        m.pin = Some(Screen::Now);
+        m.pin = Some(Page::Now);
         r.render(&m);
         r.rgba().to_vec()
     };
@@ -376,21 +377,21 @@ fn the_date_is_on_by_default_with_the_short_weekday_and_no_year() {
 
 #[test]
 fn the_default_date_moves_only_the_bar() {
-    // Every screen at the golden instants and mid-slide: the default and a saved `date: false`
+    // Every page at the golden instants and mid-slide: the default and a saved `date: false`
     // differ in the bar's 72 rows and nowhere under them (the golden frames' re-bless for W13
     // changed only the bar).
     let w = live();
     let off = with_bar(json!({"date": false}));
     let on = Layout::default();
     let bar_bytes = 72 * 1280 * 4;
-    let mut instants: Vec<(f64, Option<Screen>)> = Vec::new();
+    let mut instants: Vec<(f64, Option<Page>)> = Vec::new();
     for iso in [
         "2026-10-22T09:30:17Z",
         "2026-10-22T14:58:41Z",
         "2026-10-22T21:05:09Z",
         "2026-10-22T01:40:52Z",
     ] {
-        for s in Screen::ALL {
+        for s in Page::ALL {
             instants.push((t(iso), Some(s)));
         }
     }
@@ -422,7 +423,7 @@ fn bar_boxes(
     l: &Layout,
     w: &WidgetSet,
     iso: &str,
-    wall: Option<&str>,
+    screen: Option<&str>,
     size: (u32, u32),
     scale: f32,
 ) -> Vec<vesper_core::gfx::TextBox> {
@@ -430,8 +431,8 @@ fn bar_boxes(
     r.record_text(true);
     let mut m = Model::new(t(iso), l, w);
     m.rev = 1;
-    m.pin = Some(Screen::Now);
-    m.wall = wall;
+    m.pin = Some(Page::Now);
+    m.screen = screen;
     m.version = Some("0.3.0");
     r.render(&m);
     r.drawn_boxes()
@@ -452,16 +453,19 @@ fn the_default_bar_fits_drawn_on_every_panel_at_every_size() {
     let la = json!({"name": "Los Angeles", "country": "United States", "lat": 34.05, "lon": -118.24, "zone": "America/Los_Angeles"});
     let mut bad = Vec::new();
     let mut seen = [0usize; 4];
-    for (bar, wall) in [
+    for (bar, screen) in [
         (json!({}), None),
-        (json!({"left": "wall"}), Some("Living room")),
-        (json!({"left": "wall"}), Some("Living room by the window")),
+        (json!({"left": "screen-name"}), Some("Living room")),
         (
-            json!({"left": "wall", "secondClock": la}),
+            json!({"left": "screen-name"}),
+            Some("Living room by the window"),
+        ),
+        (
+            json!({"left": "screen-name", "secondClock": la}),
             Some("Living room"),
         ),
         (
-            json!({"left": "wall", "secondClock": la}),
+            json!({"left": "screen-name", "secondClock": la}),
             Some("Living room by the window"),
         ),
     ] {
@@ -470,13 +474,13 @@ fn the_default_bar_fits_drawn_on_every_panel_at_every_size() {
         for scale in SCALES {
             for size in PANELS {
                 for iso in ["2026-10-22T09:30:17Z", "2026-10-22T21:05:09Z"] {
-                    let at = format!("{bar} {wall:?} {size:?} {scale} {iso}");
-                    let (_, min, problems) = bar_text(&l, &w, iso, wall, size, scale);
+                    let at = format!("{bar} {screen:?} {size:?} {scale} {iso}");
+                    let (_, min, problems) = bar_text(&l, &w, iso, screen, size, scale);
                     if min < 22.0 {
                         bad.push(format!("{at}: text at {min}"));
                     }
                     bad.extend(problems.into_iter().map(|p| format!("{at}: {p}")));
-                    let boxes = bar_boxes(&l, &w, iso, wall, size, scale);
+                    let boxes = bar_boxes(&l, &w, iso, screen, size, scale);
                     // "Thu 22 October" (0), "Thu 22 Oct" (1), "22 Oct" (2); "Fri 23" past
                     // midnight in Cairo.
                     let form = |t: &str| {
@@ -528,7 +532,7 @@ fn the_default_bar_fits_drawn_on_every_panel_at_every_size() {
                         .any(|b| b.text.starts_with("LIVING ROOM") && b.size < 34.0);
                     let gave = !version
                         || name_shrunk
-                        || (wall.is_some()
+                        || (screen.is_some()
                             && bar.get("left").is_some()
                             && !boxes.iter().any(|b| b.text.starts_with("LIVING ROOM")));
                     if gave && (date.is_some() || second) {
@@ -548,7 +552,7 @@ fn a_full_bar_fits_drawn_on_every_panel_at_every_size() {
     let w = live();
     let london = json!({"name": "Los Angeles", "country": "United States", "lat": 34.05, "lon": -118.24, "zone": "America/Los_Angeles"});
     let mut l = with_bar(
-        json!({"date": true, "weekday": "full", "secondClock": london, "left": "wall", "format": "12h"}),
+        json!({"date": true, "weekday": "full", "secondClock": london, "left": "screen-name", "format": "12h"}),
     );
     l.formats.date = DateFormat::MonthDayYear;
     let mut bad = Vec::new();
@@ -584,7 +588,7 @@ fn partial_updates_still_equal_full_redraws_with_the_bar_changed() {
         let mut inc = Renderer::new(1280, 800);
         for s in 0..3 {
             let mut m = Model::new(base + s as f64, &l, &w);
-            m.pin = Some(Screen::Now);
+            m.pin = Some(Page::Now);
             inc.render(&m);
             let mut fresh = Renderer::new(1280, 800);
             fresh.render(&m);
@@ -628,16 +632,16 @@ fn every_bar_option_changes_what_the_bar_draws() {
         (json!({}), json!({"secondClock": london})),
         (json!({}), json!({"alerts": false})),
         (json!({}), json!({"version": false})),
-        (json!({}), json!({"left": "screen"})),
-        (json!({}), json!({"left": "wall"})),
+        (json!({}), json!({"left": "page-name"})),
+        (json!({}), json!({"left": "screen-name"})),
     ];
     let frame = |bar: &Value| {
         let l = with_bar(bar.clone());
         let mut r = Renderer::new(1280, 800);
         let mut m = Model::new(t("2026-10-22T09:30:17Z"), &l, &w);
-        m.pin = Some(Screen::Now);
+        m.pin = Some(Page::Now);
         m.version = Some("0.3.0");
-        m.wall = Some("Kitchen");
+        m.screen = Some("Kitchen");
         r.render(&m);
         r.rgba().to_vec()
     };

@@ -3,23 +3,23 @@ title: Vesper, MagicMirror and DAKboard
 description: A self-hosted alternative to MagicMirror and DAKboard, side by side - where each runs, how you change it, what a Raspberry Pi needs, and when to pick the others.
 ---
 
-All three put a clock, the weather and a calendar on a screen at home.
+All three put a clock, the weather and a calendar on a page at home.
 
 | | Vesper | MagicMirror² | DAKboard |
 |---|---|---|---|
-| Runs | On your own hub, for every wall at home | On the device behind the screen; a server-only mode serves browsers | On DAKboard's own service |
+| Runs | On your own hub, for every screen at home | On the device behind the page; a server-only mode serves browsers | On DAKboard's own service |
 | You change it | From your phone or a browser | In a text file, `config.js` | In a visual editor online, signed in |
 | On a Raspberry Pi | Raspberry Pi OS Lite: no desktop, no browser | Full Raspberry Pi OS: it needs a desktop | A browser |
 | More to show | Its own widgets; no add-ons | Community modules | Connects to other apps and services |
-| Touch on the screen | None: the wall is only read | Not built in | Yes |
+| Touch on the page | None: the screen is only read | Not built in | Yes |
 | Price | Free, AGPL | Free, MIT | A free tier and paid plans |
 
 ## Pick Vesper for
 
-- Reading from across a room: huge type, solid colours, one screen at a time
-- Several screens, changed from one place
-- Your homelab on the wall, from Gatus and Prometheus
-- Walls that keep drawing when the hub or the network is down
+- Reading from across a room: huge type, solid colours, one page at a time
+- Several pages, changed from one place
+- Your homelab on the screen, from Gatus and Prometheus
+- Screens that keep drawing when the hub or the network is down
 
 ## Pick MagicMirror² for
 

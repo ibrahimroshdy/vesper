@@ -1,7 +1,7 @@
 //! Photos (decisions D41 to D47, W29 to W33): the hub lists Immich albums and a folder, deals
-//! one shuffled order to every wall, prepares each picture at the size a wall's photo field has
-//! and keeps it on disk; walls draw what it prepared. Every picture is read and shrunk here, one
-//! at a time, so a wall never holds more than the photo it shows and the next one.
+//! one shuffled order to every screen, prepares each picture at the size a screen's photo field has
+//! and keeps it on disk; screens draw what it prepared. Every picture is read and shrunk here, one
+//! at a time, so a screen never holds more than the photo it shows and the next one.
 //!
 //! - `immich`, `folder`: the sources, re-listed every 15 minutes; one failing keeps its last
 //!   list (stale in the panel) and never blanks the other.
@@ -37,22 +37,22 @@ pub const RELIST: Duration = Duration::from_secs(15 * 60);
 pub const TICK: Duration = Duration::from_secs(60);
 /// The way pictures are prepared: a new value prepares every picture again, ignoring the cache.
 const PIPELINE: &str = "photos-2";
-/// Decoded photos kept for the pictures the hub draws (frame walls, mirrors, previews), in
-/// bytes: every frame wall and mirror drawing again finds its photo decoded, whatever its size,
+/// Decoded photos kept for the pictures the hub draws (picture frames, mirrors, previews), in
+/// bytes: every picture frame and mirror drawing again finds its photo decoded, whatever its size,
 /// unless together they show more than this.
 const DECODED_BYTES: usize = 24 * 1024 * 1024;
 /// How long a source that could not be reached is passed over: its photos are not dealt, so
-/// the other source fills every screen meanwhile.
+/// the other source fills every page meanwhile.
 const AWAY: Duration = Duration::from_secs(60);
 /// The longest side of a field a picture is prepared for, and the most pixels (a 4K screen's,
-/// either way up). A wall with a bigger field gets the picture at this size and scales it.
+/// either way up). A screen with a bigger field gets the picture at this size and scales it.
 pub const FIELD_SIDE_MAX: u32 = 3840;
 pub const FIELD_PIXELS_MAX: u64 = 3840 * 2160;
-/// The smallest side of a field a wall may ask for.
+/// The smallest side of a field a screen may ask for.
 pub const FIELD_SIDE_MIN: u32 = 16;
 
-/// The field a picture is prepared for when a wall asks for `w` by `h`: the same, or past the
-/// limits the largest of its shape within them (the wall scales it up to its field). `None`
+/// The field a picture is prepared for when a screen asks for `w` by `h`: the same, or past the
+/// limits the largest of its shape within them (the screen scales it up to its field). `None`
 /// when a side is under [`FIELD_SIDE_MIN`].
 pub fn clamp_field(w: u32, h: u32) -> Option<(u32, u32)> {
     if w < FIELD_SIDE_MIN || h < FIELD_SIDE_MIN {
@@ -166,7 +166,7 @@ impl State {
     }
 }
 
-/// A picture prepared for a field: the JPEG a wall gets.
+/// A picture prepared for a field: the JPEG a screen gets.
 #[derive(Debug, Clone)]
 pub struct Ready {
     /// The cache's name for it: the same picture at the same size has the same name (an ETag).
@@ -229,7 +229,7 @@ pub struct Photos {
     /// picture up.
     fetching_immich: Semaphore,
     fetching_folder: Semaphore,
-    /// One picture decoded at a time (D44), whether prepared for a wall or decoded for the
+    /// One picture decoded at a time (D44), whether prepared for a screen or decoded for the
     /// hub's own drawing.
     decoding: Semaphore,
     decoded: Mutex<Decoded>,
@@ -242,7 +242,7 @@ pub struct Photos {
     decodes: AtomicU64,
 }
 
-/// A visit's key from a layout's rotation: walls on the same rotation share their visits.
+/// A visit's key from a layout's rotation: screens on the same rotation share their visits.
 pub fn fingerprint(layout: &vesper_types::Layout) -> u64 {
     use sha2::Digest;
     let json = serde_json::to_vec(&layout.rotation).unwrap_or_default();
@@ -446,8 +446,8 @@ impl Photos {
         .await;
     }
 
-    /// What the panel and the walls see (no address, no key, no file name). Read on every
-    /// wall's poll: it counts nothing photo by photo and takes no lock the cache's files are
+    /// What the panel and the screens see (no address, no key, no file name). Read on every
+    /// screen's poll: it counts nothing photo by photo and takes no lock the cache's files are
     /// read or written under.
     pub fn payload(&self) -> PhotosPayload {
         let st = lock(&self.state);
@@ -501,7 +501,7 @@ impl Photos {
         }
     }
 
-    /// The picture for `visit` (`None`: whichever was dealt last, for a held screen), prepared
+    /// The picture for `visit` (`None`: whichever was dealt last, for a held page), prepared
     /// for a `field` pixels big (clamped by [`clamp_field`]). `None` when there is none to show,
     /// or none of the pictures tried could be reached now.
     pub async fn photo(&self, visit: Option<Visit>, field: (u32, u32)) -> Option<Ready> {
@@ -509,7 +509,7 @@ impl Photos {
     }
 
     /// For the panel's previews: `visit`'s picture if it was dealt one, else the one a held
-    /// screen shows. Deals nothing (D46): a preview never takes a card a wall would show.
+    /// page shows. Deals nothing (D46): a preview never takes a card a screen would show.
     pub async fn looked_up(&self, visit: Option<Visit>, field: (u32, u32)) -> Option<Ready> {
         self.find(visit, field, false).await
     }
@@ -679,9 +679,9 @@ impl Photos {
         Ok(ready(jpeg))
     }
 
-    /// The picture for `visit`, decoded for the hub to draw (frame walls, mirrors, previews),
-    /// labelled `label` (the visit the renderer looks it up by). `deal`: a wall's own picture
-    /// (a frame wall, a mirror of one); else a preview's, looked up only.
+    /// The picture for `visit`, decoded for the hub to draw (picture frames, mirrors, previews),
+    /// labelled `label` (the visit the renderer looks it up by). `deal`: a screen's own picture
+    /// (a picture frame, a mirror of one); else a preview's, looked up only.
     pub async fn decoded(
         &self,
         visit: Option<Visit>,

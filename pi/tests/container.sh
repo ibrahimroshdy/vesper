@@ -48,7 +48,7 @@ echo "--- https"
 VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "https://192.168.1.10:7900" >"$OUT" 2>&1
 rc=$?
 rc_nonzero "refuses an https hub address" "$rc"
-contains "says why" "$OUT" "walls speak plain http"
+contains "says why" "$OUT" "screens speak plain http"
 
 echo "--- a desktop holds the screen"
 mkdir -p /tmp/fake
@@ -82,20 +82,20 @@ VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "$HUB" --name "Kitchen" >"$OUT" 2>&
 rc=$?
 rc_zero "exits zero" "$rc"
 for n in 1 2 3 4 5 6 7; do contains "printed step $n" "$OUT" "[$n/7]"; done
-contains "tells the owner to claim" "$OUT" "Open the panel, Walls, Claim"
-contains "prints what it would enable" "$OUT" "would run systemctl enable vesper-wall.service"
+contains "tells the owner to claim" "$OUT" "Open the panel, Screens, Claim"
+contains "prints what it would enable" "$OUT" "would run systemctl enable vesper-screen.service"
 # Run at the device's own keyboard, stopping the login prompt takes the installer's terminal
 # away: everything that must survive comes first (pi/tests/tty1.sh proves it on a real tty1).
-if grep -qF "disable --now getty" "$OUT"; then bad "leaves the login prompt to the wall's own start"; else ok "leaves the login prompt to the wall's own start"; fi
+if grep -qF "disable --now getty" "$OUT"; then bad "leaves the login prompt to the screen's own start"; else ok "leaves the login prompt to the screen's own start"; fi
 line() { grep -nF "systemctl $1" "$OUT" | head -n 1 | cut -d: -f1; }
-for first in "enable vesper-wall.service" "enable --now vesper-wall-update.timer"; do
+for first in "enable vesper-screen.service" "enable --now vesper-screen-update.timer"; do
   check "$first comes before the prompt goes" test "$(line "$first")" -lt "$(line "disable getty@tty1.service")"
 done
 check "binary runs" /usr/local/bin/vesper version
 check "user exists" id vesper
 check "state dir is 0700" sh -c "[ \"\$(stat -c %a /var/lib/vesper)\" = 700 ]"
 check "state dir owned by vesper" sh -c "[ \"\$(stat -c %U /var/lib/vesper)\" = vesper ]"
-U=/etc/systemd/system/vesper-wall.service
+U=/etc/systemd/system/vesper-screen.service
 contains "unit has hub" "$U" "--hub $HUB"
 contains "unit has state" "$U" "--state /var/lib/vesper"
 contains "unit has the test display" "$U" "--display png:/tmp/x"
@@ -105,8 +105,8 @@ contains "unit restarts always" "$U" "Restart=always"
 contains "unit's output goes to the journal" "$U" "StandardOutput=journal"
 contains "unit's errors go to the journal" "$U" "StandardError=journal"
 contains "unit frees tty1" "$U" "Conflicts=getty@tty1.service"
-check "update timer written" test -f /etc/systemd/system/vesper-wall-update.timer
-check "update helper is current" sh -c '/usr/local/bin/vesper-wall-update | grep -q "already current"'
+check "update timer written" test -f /etc/systemd/system/vesper-screen-update.timer
+check "update helper is current" sh -c '/usr/local/bin/vesper-screen-update | grep -q "already current"'
 echo "--- the unit's command reaches the hub"
 EXEC=$(sed -n 's/^ExecStart=//p' "$U")
 check "enrols against the hub" sh -c "$EXEC | grep -q ABCDEF"
@@ -118,7 +118,24 @@ rc_zero "idempotent" "$rc"
 contains "rewritten unit keeps the display" "$U" "--display png:/tmp/x"
 if grep -qF "suggest-name" "$U"; then bad "no stale name"; else ok "no stale name"; fi
 
-echo "--- a run on a claimed wall"
+echo "--- a run on a device set up before 0.7, when these units were called vesper-wall"
+old_units() {
+  for f in /etc/systemd/system/vesper-wall.service /etc/systemd/system/vesper-wall-update.service \
+    /etc/systemd/system/vesper-wall-update.timer /usr/local/bin/vesper-wall-update; do
+    echo old >"$f"
+  done
+}
+old_units
+echo a-key >/var/lib/vesper/key
+VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "$HUB" >"$OUT" 2>&1
+rc_zero "exits zero" "$?"
+contains "stops the old unit" "$OUT" "would run systemctl disable --now vesper-wall.service"
+absent "old unit removed" /etc/systemd/system/vesper-wall.service
+absent "old timer removed" /etc/systemd/system/vesper-wall-update.timer
+absent "old helper removed" /usr/local/bin/vesper-wall-update
+check "keeps the screen's key" grep -q a-key /var/lib/vesper/key
+
+echo "--- a run on a claimed screen"
 echo '{}' >/var/lib/vesper/layout.json
 VESPER_TEST_DISPLAY=png:/tmp/x sh "$I" --hub "$HUB" >"$OUT" 2>&1
 rc_zero "exits zero" "$?"
@@ -126,13 +143,16 @@ contains "says it is claimed already" "$OUT" "claimed already"
 if grep -qF "shows a claim code" "$OUT"; then bad "promises no claim code"; else ok "promises no claim code"; fi
 
 echo "--- uninstall"
+old_units
 sh "$I" --uninstall >"$OUT" 2>&1
 rc=$?
 rc_zero "exits zero" "$rc"
 absent "binary removed" /usr/local/bin/vesper
-absent "helper removed" /usr/local/bin/vesper-wall-update
+absent "helper removed" /usr/local/bin/vesper-screen-update
 absent "unit removed" "$U"
-absent "timer removed" /etc/systemd/system/vesper-wall-update.timer
+absent "timer removed" /etc/systemd/system/vesper-screen-update.timer
+absent "old unit removed" /etc/systemd/system/vesper-wall.service
+absent "old helper removed" /usr/local/bin/vesper-wall-update
 absent "state removed" /var/lib/vesper
 if id vesper >/dev/null 2>&1; then bad "user removed"; else ok "user removed"; fi
 contains "gives the console back" "$OUT" "enable getty@tty1.service"

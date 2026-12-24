@@ -6,7 +6,7 @@
  * It ends in an explicit Apply (the caller's button, `type="submit"` with `onSubmit`, so Enter
  * in a field presses it); `dirty` asks before throwing an edit away, whichever way out is taken.
  *
- * `closeOnBack={false}` for a sheet whose open state is the URL (`?screen=`): Back already
+ * `closeOnBack={false}` for a sheet whose open state is the URL (`?page=`): Back already
  * closes it.
  */
 import { type CSSProperties, useCallback, useEffect, useId, useRef } from "react";
@@ -46,7 +46,7 @@ export function Sheet({
   dirty?: boolean;
   /** "card": a centred question on a phone too. */
   variant?: "bottom" | "card";
-  /** From 768 px a wider card (48 rem): for a picture that must be big (fitting a screen). */
+  /** From 768 px a wider card (48 rem): for a picture that must be big (fitting a page). */
   wide?: boolean;
   /** Enter in a field, or the footer's submit button. */
   onSubmit?: () => void;

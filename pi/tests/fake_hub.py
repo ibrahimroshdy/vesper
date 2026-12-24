@@ -29,7 +29,7 @@ case "$1" in
     curl -fsS -X POST -H 'content-type: application/json' \\
       -d '{"key":"test","profile":{},"version":"0.0.0-test"}' "$hub/api/v1/enrol"
     echo
-    # On a console (the unit on tty1) stay up, as a wall does.
+    # On a console (the unit on tty1) stay up, as a screen does.
     if [ -t 0 ]; then exec sleep 100000; fi
     ;;
   *) echo "stub: unknown command $1" >&2; exit 2 ;;

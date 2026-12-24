@@ -12,8 +12,8 @@ export interface LiveImage {
 }
 
 /** Should the loop fetch now? */
-export const shouldPoll = (visible: boolean, onScreen: boolean, enabled: boolean) =>
-  enabled && visible && onScreen;
+export const shouldPoll = (visible: boolean, onPage: boolean, enabled: boolean) =>
+  enabled && visible && onPage;
 
 export function useLiveImage(
   fetcher: () => Promise<Blob>,
@@ -22,7 +22,7 @@ export function useLiveImage(
   const { everyMs = 1000, enabled = true, deps = [] } = opts;
   const [img, setImg] = useState<LiveImage>({ url: null, failed: false });
   const [el, setEl] = useState<Element | null>(null);
-  const [onScreen, setOnScreen] = useState(true);
+  const [onPage, setOnScreen] = useState(true);
   const [visible, setVisible] = useState(() => typeof document === "undefined" || document.visibilityState === "visible");
   const fetchRef = useRef(fetcher);
   fetchRef.current = fetcher;
@@ -41,7 +41,7 @@ export function useLiveImage(
   }, [el]);
 
   useEffect(() => {
-    if (!shouldPoll(visible, onScreen, enabled)) return;
+    if (!shouldPoll(visible, onPage, enabled)) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: string | null = null;
@@ -67,7 +67,7 @@ export function useLiveImage(
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, onScreen, enabled, everyMs, ...deps]);
+  }, [visible, onPage, enabled, everyMs, ...deps]);
 
   return { ...img, ref: setEl };
 }

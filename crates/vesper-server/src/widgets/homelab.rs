@@ -23,7 +23,7 @@ use vesper_types::{HomelabCheck, HomelabPayload, ProxmoxStatus};
 
 pub const FIXTURE_PROVENANCE: &str = "No Gatus connected";
 pub const LIVE_PROVENANCE: &str =
-    "Gatus checks; the proxmox block is a placeholder kept for older walls";
+    "Gatus checks; the proxmox block is a placeholder kept for older screens";
 
 #[derive(Deserialize)]
 struct GatusResult {
@@ -109,7 +109,7 @@ fn payload(provenance: &str, is_fixture: bool, checks: Vec<HomelabCheck>) -> Hom
     HomelabPayload {
         provenance: provenance.to_owned(),
         is_fixture,
-        // Never drawn; still sent for walls one release behind (see `HomelabPayload::proxmox`).
+        // Never drawn; still sent for screens one release behind (see `HomelabPayload::proxmox`).
         proxmox: Some(placeholder_proxmox()),
         summary: summarize(&checks).to_owned(),
         checks,

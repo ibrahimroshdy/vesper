@@ -1,14 +1,14 @@
-//! Messages (decisions W23 to W27): a short notice sent to some walls or every wall for a while,
+//! Messages (decisions W23 to W27): a short notice sent to some screens or every screen for a while,
 //! by the signed-in owner or by an automation holding the hub's message token.
 //!
-//! A wall gets the messages meant for it with its data, every poll, as the `messages` widget; it
-//! draws the newest over its screens and lets each go on its own clock. While messages are up
-//! the wall's rotation stands still (W24): each wall keeps `held_secs`, the time it has stood
+//! A screen gets the messages meant for it with its data, every poll, as the `messages` widget; it
+//! draws the newest over its pages and lets each go on its own clock. While messages are up
+//! the screen's rotation stands still (W24): each screen keeps `held_secs`, the time it has stood
 //! still under messages, counted up to `held_through`, so the rotation resumes exactly where it
 //! stopped. Overlapping messages hold it once: their times are merged into runs.
 //!
 //! The table holds the messages up and nothing more for long (W27). As soon as any message has
-//! ended (its time, the cap or an end), `settle` counts every wall up to now, the run still up
+//! ended (its time, the cap or an end), `settle` counts every screen up to now, the run still up
 //! included, remembering when that run began (`held_since`), and deletes every ended message. So
 //! a run that never ends (a 12-hour message sent every minute) keeps at most the 20 up, and what
 //! `settle` reads is bounded by them, never by history. `MESSAGE_ROWS_MAX` is a ceiling under it.
@@ -54,7 +54,7 @@ impl Sender {
     }
 }
 
-/// One wall a message names: by slug, by name (any case) or by id.
+/// One screen a message names: by slug, by name (any case) or by id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Name(String),
@@ -66,15 +66,15 @@ pub enum Target {
 pub struct NewMessage {
     pub text: String,
     pub title: Option<String>,
-    /// `None` or empty: every wall.
-    pub walls: Option<Vec<Target>>,
+    /// `None` or empty: every screen.
+    pub screens: Option<Vec<Target>>,
     pub secs: u64,
     pub sender: Sender,
 }
 
-/// A wall a message is shown on.
+/// A screen a message is shown on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct MessageWall {
+pub struct MessageScreen {
     pub slug: String,
     pub name: String,
 }
@@ -87,10 +87,10 @@ pub struct MessageInfo {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    /// Shown on every wall (one claimed while it is up too).
-    pub every_wall: bool,
-    /// The walls it names, by name; empty when it is for every wall.
-    pub walls: Vec<MessageWall>,
+    /// Shown on every screen (one claimed while it is up too).
+    pub every_screen: bool,
+    /// The screens it names, by name; empty when it is for every screen.
+    pub screens: Vec<MessageScreen>,
     pub sender: Sender,
     pub since: String,
     pub until: String,
@@ -100,8 +100,8 @@ pub struct MessageInfo {
     pub ended: Vec<i64>,
 }
 
-/// How long a wall's rotation has stood still under messages, for the panel's countdown (which
-/// works the wall's screen out from the clock, as the wall does): the seconds held under
+/// How long a screen's rotation has stood still under messages, for the panel's countdown (which
+/// works the screen's page out from the clock, as the screen does): the seconds held under
 /// messages that have ended, and the run of messages up now, from its start to when its last
 /// message ends.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -114,7 +114,7 @@ pub struct Hold {
     pub until: Option<String>,
 }
 
-/// Plain text as the wall draws it: trimmed, every run of spaces, tabs and line breaks one space.
+/// Plain text as the screen draws it: trimmed, every run of spaces, tabs and line breaks one space.
 fn squeeze(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -128,7 +128,7 @@ fn named(c: char) -> String {
     }
 }
 
-/// The characters of `s` the wall cannot draw, for an error: "it cannot draw 🚪 or ✓".
+/// The characters of `s` the screen cannot draw, for an error: "it cannot draw 🚪 or ✓".
 fn undrawable(key: &str, s: &str, what: &str) -> Result<()> {
     let missing = vesper_core::font::missing(s);
     if missing.is_empty() {
@@ -142,15 +142,15 @@ fn undrawable(key: &str, s: &str, what: &str) -> Result<()> {
     Err(StoreError::invalid(
         key,
         format!(
-            "the wall's font cannot draw {list} in {what}: it has Western European letters, digits \
+            "the screen's font cannot draw {list} in {what}: it has Western European letters, digits \
              and punctuation"
         ),
     ))
 }
 
 /// Check a message as sent: text required, at most `MESSAGE_TEXT_MAX` characters once trimmed
-/// and its spaces squeezed, only characters the wall draws; a title of at most
-/// `MESSAGE_TITLE_MAX` (empty is none) whose capitals the wall draws too; seconds from
+/// and its spaces squeezed, only characters the screen draws; a title of at most
+/// `MESSAGE_TITLE_MAX` (empty is none) whose capitals the screen draws too; seconds from
 /// `MESSAGE_SECS_MIN` to `MESSAGE_SECS_MAX` (60 when not given). The error names the field.
 pub fn check_message(
     text: &str,
@@ -179,7 +179,7 @@ pub fn check_message(
             ));
         }
         undrawable("title", t, "the title")?;
-        // The wall draws the title in capitals.
+        // The screen draws the title in capitals.
         undrawable("title", &t.to_uppercase(), "the title's capitals")?;
     }
     let secs = secs.unwrap_or(vesper_types::MESSAGE_SECS_DEFAULT);
@@ -192,16 +192,16 @@ pub fn check_message(
     Ok((text, title, secs))
 }
 
-/// A wall's message times that end after `through`, each from no earlier than `through`, by
+/// A screen's message times that end after `through`, each from no earlier than `through`, by
 /// start: `[start, end)` in unix seconds.
-fn intervals(c: &Connection, wall: i64, through: i64) -> Result<Vec<(i64, i64)>> {
+fn intervals(c: &Connection, screen: i64, through: i64) -> Result<Vec<(i64, i64)>> {
     let mut st = c.prepare_cached(
         "SELECT m.created_at, m.until FROM messages m
-         WHERE m.until > ?2 AND (m.every_wall = 1 OR EXISTS (
-             SELECT 1 FROM message_walls mw WHERE mw.message_id = m.id AND mw.wall_id = ?1))
+         WHERE m.until > ?2 AND (m.every_screen = 1 OR EXISTS (
+             SELECT 1 FROM message_screens mw WHERE mw.message_id = m.id AND mw.screen_id = ?1))
          ORDER BY m.created_at, m.id",
     )?;
-    let rows = st.query_map(params![wall, through], |r| {
+    let rows = st.query_map(params![screen, through], |r| {
         Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
     })?;
     let mut out = Vec::new();
@@ -216,7 +216,7 @@ fn intervals(c: &Connection, wall: i64, through: i64) -> Result<Vec<(i64, i64)>>
     Ok(out)
 }
 
-/// The run of messages up on a wall now.
+/// The run of messages up on a screen now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Run {
     /// When it began (the first of its messages came).
@@ -228,7 +228,7 @@ struct Run {
     until: i64,
 }
 
-/// A wall's hold worked out at `now`: the seconds counted up to `through` (runs that have ended,
+/// A screen's hold worked out at `now`: the seconds counted up to `through` (runs that have ended,
 /// and the run up now from `since` to `from`), and the run up now, if any.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Fold {
@@ -238,7 +238,7 @@ struct Fold {
 }
 
 impl Fold {
-    /// Seconds held before the run up now, as the wall's sum wants them (`heldSecs`).
+    /// Seconds held before the run up now, as the screen's sum wants them (`heldSecs`).
     fn before_run(&self) -> i64 {
         self.secs - self.run.map_or(0, |r| r.from - r.since)
     }
@@ -279,18 +279,18 @@ fn fold(iv: &[(i64, i64)], secs: i64, through: i64, since: Option<i64>, now: i64
     f
 }
 
-fn held(c: &Connection, wall: i64) -> Result<(i64, i64, Option<i64>)> {
+fn held(c: &Connection, screen: i64) -> Result<(i64, i64, Option<i64>)> {
     Ok(c.query_row(
-        "SELECT held_secs, held_through, held_since FROM walls WHERE id = ?1",
-        [wall],
+        "SELECT held_secs, held_through, held_since FROM screens WHERE id = ?1",
+        [screen],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?)
 }
 
-fn fold_of(c: &Connection, wall: i64, now: i64) -> Result<Fold> {
-    let (secs, through, since) = held(c, wall)?;
+fn fold_of(c: &Connection, screen: i64, now: i64) -> Result<Fold> {
+    let (secs, through, since) = held(c, screen)?;
     Ok(fold(
-        &intervals(c, wall, through)?,
+        &intervals(c, screen, through)?,
         secs,
         through,
         since,
@@ -298,9 +298,9 @@ fn fold_of(c: &Connection, wall: i64, now: i64) -> Result<Fold> {
     ))
 }
 
-/// A wall's hold at `now` (the panel's countdown).
-pub(crate) fn hold_of(c: &Connection, wall: i64, now: i64) -> Result<Hold> {
-    let f = fold_of(c, wall, now)?;
+/// A screen's hold at `now` (the panel's countdown).
+pub(crate) fn hold_of(c: &Connection, screen: i64, now: i64) -> Result<Hold> {
+    let f = fold_of(c, screen, now)?;
     Ok(Hold {
         secs: f.before_run(),
         since: f.run.map(|r| iso(r.since)),
@@ -308,7 +308,7 @@ pub(crate) fn hold_of(c: &Connection, wall: i64, now: i64) -> Result<Hold> {
     })
 }
 
-/// When any message has ended: count every wall's hold up to `now` (the run up now too, from
+/// When any message has ended: count every screen's hold up to `now` (the run up now too, from
 /// where it was counted to, remembering when it began), then delete every ended message, and
 /// any row past `MESSAGE_ROWS_MAX`. With nothing ended a poll costs one indexed count and two
 /// deletes that find nothing; otherwise it reads the messages up and the ones that just ended,
@@ -320,12 +320,12 @@ fn settle(c: &Connection, now: i64) -> Result<()> {
         |r| r.get(0),
     )?;
     if ended > 0 {
-        let walls: Vec<i64> = {
-            let mut st = c.prepare_cached("SELECT id FROM walls")?;
+        let screens: Vec<i64> = {
+            let mut st = c.prepare_cached("SELECT id FROM screens")?;
             let rows = st.query_map([], |r| r.get(0))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
-        for w in walls {
+        for w in screens {
             let (secs, through, since) = held(c, w)?;
             let f = fold(&intervals(c, w, through)?, secs, through, since, now);
             let (secs2, through2, since2) = match f.run {
@@ -334,17 +334,17 @@ fn settle(c: &Connection, now: i64) -> Result<()> {
             };
             if (secs2, through2, since2) != (secs, through, since) {
                 c.execute(
-                    "UPDATE walls SET held_secs = ?2, held_through = ?3, held_since = ?4 WHERE id = ?1",
+                    "UPDATE screens SET held_secs = ?2, held_through = ?3, held_since = ?4 WHERE id = ?1",
                     params![w, secs2, through2, since2],
                 )?;
             }
         }
-        // Every wall has counted every ended message: none is needed again.
+        // Every screen has counted every ended message: none is needed again.
         c.execute("DELETE FROM messages WHERE until <= ?1", [now])?;
     }
     c.execute(
-        "DELETE FROM messages WHERE every_wall = 0 AND NOT EXISTS (
-             SELECT 1 FROM message_walls mw WHERE mw.message_id = messages.id)",
+        "DELETE FROM messages WHERE every_screen = 0 AND NOT EXISTS (
+             SELECT 1 FROM message_screens mw WHERE mw.message_id = messages.id)",
         [],
     )?;
     c.execute(
@@ -355,41 +355,41 @@ fn settle(c: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// The walls a slug, name or id names: names are not unique, so a name is every wall called that.
-fn walls_of(c: &Connection, t: &Target) -> Result<Vec<i64>> {
+/// The screens a slug, name or id names: names are not unique, so a name is every screen called that.
+fn screens_of(c: &Connection, t: &Target) -> Result<Vec<i64>> {
     let of = |sql: &str, p: &dyn rusqlite::ToSql| -> Result<Vec<i64>> {
         let mut st = c.prepare_cached(sql)?;
         let rows = st.query_map([p], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     };
     match t {
-        Target::Id(id) => of("SELECT id FROM walls WHERE id = ?1", id),
+        Target::Id(id) => of("SELECT id FROM screens WHERE id = ?1", id),
         Target::Name(n) => {
             let n = n.trim();
-            let slug = of("SELECT id FROM walls WHERE slug = ?1", &n)?;
+            let slug = of("SELECT id FROM screens WHERE slug = ?1", &n)?;
             if !slug.is_empty() {
                 return Ok(slug);
             }
-            of("SELECT id FROM walls WHERE name = ?1 COLLATE NOCASE", &n)
+            of("SELECT id FROM screens WHERE name = ?1 COLLATE NOCASE", &n)
         }
     }
 }
 
 const INFO_SELECT: &str =
-    "SELECT id, text, title, every_wall, sender, created_at, until FROM messages";
+    "SELECT id, text, title, every_screen, sender, created_at, until FROM messages";
 
 fn info_row(c: &Connection, r: &rusqlite::Row) -> rusqlite::Result<MessageInfo> {
     let id: i64 = r.get(0)?;
     let every: bool = r.get::<_, i64>(3)? != 0;
-    let walls = if every {
+    let screens = if every {
         Vec::new()
     } else {
         let mut st = c.prepare_cached(
-            "SELECT w.slug, w.name FROM message_walls mw JOIN walls w ON w.id = mw.wall_id
+            "SELECT w.slug, w.name FROM message_screens mw JOIN screens w ON w.id = mw.screen_id
              WHERE mw.message_id = ?1 ORDER BY w.name COLLATE NOCASE",
         )?;
         let rows = st.query_map([id], |r| {
-            Ok(MessageWall {
+            Ok(MessageScreen {
                 slug: r.get(0)?,
                 name: r.get(1)?,
             })
@@ -400,8 +400,8 @@ fn info_row(c: &Connection, r: &rusqlite::Row) -> rusqlite::Result<MessageInfo> 
         id,
         text: r.get(1)?,
         title: r.get(2)?,
-        every_wall: every,
-        walls,
+        every_screen: every,
+        screens,
         sender: Sender::parse(&r.get::<_, String>(4)?),
         since: iso(r.get(5)?),
         until: iso(r.get(6)?),
@@ -418,24 +418,24 @@ fn active(c: &Connection, now: i64) -> Result<Vec<MessageInfo>> {
 }
 
 impl Store {
-    /// Send a message. Names that match no wall are refused, naming the first (`walls[2]`); none
-    /// is every wall. At most `MESSAGE_ACTIVE_MAX` are up at once: the oldest ends to make room.
+    /// Send a message. Names that match no screen are refused, naming the first (`screens[2]`); none
+    /// is every screen. At most `MESSAGE_ACTIVE_MAX` are up at once: the oldest ends to make room.
     pub fn send_message(&self, m: &NewMessage) -> Result<MessageInfo> {
         let now = self.now();
         self.with(|c| {
             let tx = c.transaction()?;
             settle(&tx, now)?;
             let mut ids: BTreeSet<i64> = BTreeSet::new();
-            for (i, t) in m.walls.iter().flatten().enumerate() {
+            for (i, t) in m.screens.iter().flatten().enumerate() {
                 let what = match t {
                     Target::Name(n) => format!("{n:?}"),
                     Target::Id(id) => format!("{id}"),
                 };
-                let of = walls_of(&tx, t)?;
+                let of = screens_of(&tx, t)?;
                 if of.is_empty() {
                     return Err(StoreError::invalid(
-                        format!("walls[{i}]"),
-                        format!("no wall called {what}"),
+                        format!("screens[{i}]"),
+                        format!("no screen called {what}"),
                     ));
                 }
                 ids.extend(of);
@@ -456,7 +456,7 @@ impl Store {
                 )?;
             }
             tx.execute(
-                "INSERT INTO messages (text, title, every_wall, sender, created_at, until) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO messages (text, title, every_screen, sender, created_at, until) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![
                     m.text,
                     m.title,
@@ -469,7 +469,7 @@ impl Store {
             let id = tx.last_insert_rowid();
             for w in &ids {
                 tx.execute(
-                    "INSERT INTO message_walls (message_id, wall_id) VALUES (?1, ?2)",
+                    "INSERT INTO message_screens (message_id, screen_id) VALUES (?1, ?2)",
                     params![id, w],
                 )?;
             }
@@ -529,23 +529,23 @@ impl Store {
         })
     }
 
-    /// The `messages` widget for a claimed wall: the messages up on it now, newest first, and its
-    /// hold. Sent with the wall's data every poll, even empty (an empty list is how the last
-    /// message going reaches a wall that is still showing it).
-    pub fn wall_messages(&self, wall: i64) -> Result<WidgetData<MessagesPayload>> {
+    /// The `messages` widget for a claimed screen: the messages up on it now, newest first, and its
+    /// hold. Sent with the screen's data every poll, even empty (an empty list is how the last
+    /// message going reaches a screen that is still showing it).
+    pub fn screen_messages(&self, screen: i64) -> Result<WidgetData<MessagesPayload>> {
         let now = self.now();
         self.with(|c| {
             let tx = c.transaction()?;
             settle(&tx, now)?;
-            let f = fold_of(&tx, wall, now)?;
+            let f = fold_of(&tx, screen, now)?;
             let items: Vec<MessageItem> = {
                 let mut st = tx.prepare_cached(
                     "SELECT m.id, m.text, m.title, m.created_at, m.until FROM messages m
-                     WHERE m.until > ?2 AND (m.every_wall = 1 OR EXISTS (
-                         SELECT 1 FROM message_walls mw WHERE mw.message_id = m.id AND mw.wall_id = ?1))
+                     WHERE m.until > ?2 AND (m.every_screen = 1 OR EXISTS (
+                         SELECT 1 FROM message_screens mw WHERE mw.message_id = m.id AND mw.screen_id = ?1))
                      ORDER BY m.created_at DESC, m.id DESC",
                 )?;
-                let rows = st.query_map(params![wall, now], |r| {
+                let rows = st.query_map(params![screen, now], |r| {
                     Ok(MessageItem {
                         id: r.get(0)?,
                         text: r.get(1)?,
@@ -557,7 +557,7 @@ impl Store {
                 rows.collect::<rusqlite::Result<_>>()?
             };
             tx.commit()?;
-            // Stable while nothing changes, so a still wall's picture keeps its tag.
+            // Stable while nothing changes, so a still screen's picture keeps its tag.
             let newest = items
                 .first()
                 .and_then(|i| vesper_core::timez::parse_iso(&i.since))
@@ -579,15 +579,15 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::screens::tests::claimed;
     use crate::store::testing;
-    use crate::store::walls::tests::claimed;
     use std::sync::atomic::Ordering;
 
-    fn send(s: &Store, text: &str, walls: Option<Vec<&str>>, secs: u64) -> MessageInfo {
+    fn send(s: &Store, text: &str, screens: Option<Vec<&str>>, secs: u64) -> MessageInfo {
         s.send_message(&NewMessage {
             text: text.into(),
             title: None,
-            walls: walls.map(|w| w.into_iter().map(|n| Target::Name(n.into())).collect()),
+            screens: screens.map(|w| w.into_iter().map(|n| Target::Name(n.into())).collect()),
             secs,
             sender: Sender::Panel,
         })
@@ -695,7 +695,7 @@ mod tests {
             .unwrap()
     }
 
-    /// The wall's rotation clock from its payload at `at`, as the wall works it out.
+    /// The screen's rotation clock from its payload at `at`, as the screen works it out.
     fn rotation(p: &MessagesPayload, at: i64) -> i64 {
         vesper_core::scene::message::rotation_now_of(p, at as f64) as i64
     }
@@ -733,7 +733,7 @@ mod tests {
             send(&s, "Build finished", None, MESSAGE_SECS_MAX);
             most = most.max(rows(&s));
             if i % 5 == 0 {
-                let p = s.wall_messages(k.id).unwrap().payload;
+                let p = s.screen_messages(k.id).unwrap().payload;
                 let now = t.load(Ordering::SeqCst);
                 assert_eq!(rotation(&p, now), start, "standing still at {now}");
                 assert_eq!(p.held_since, Some(iso(start)));
@@ -748,15 +748,15 @@ mod tests {
         let end = t.load(Ordering::SeqCst);
         assert_eq!(s.end_messages().unwrap(), MESSAGE_ACTIVE_MAX);
         assert_eq!(rows(&s), 0);
-        let p = s.wall_messages(k.id).unwrap().payload;
+        let p = s.screen_messages(k.id).unwrap().payload;
         assert_eq!((p.held_secs, p.held_since.clone()), (end - start, None));
         t.fetch_add(30, Ordering::SeqCst);
         assert_eq!(rotation(&p, t.load(Ordering::SeqCst)), start + 30);
     }
 
-    /// Messages of every length, overlapping or not, for one wall or both, some ended early or
-    /// by the cap, read at random moments: the wall's sum always equals the definition, on the
-    /// hub's clock and on the wall's own clock running past the last poll, nothing ended stays,
+    /// Messages of every length, overlapping or not, for one screen or both, some ended early or
+    /// by the cap, read at random moments: the screen's sum always equals the definition, on the
+    /// hub's clock and on the screen's own clock running past the last poll, nothing ended stays,
     /// and no id is given twice.
     #[test]
     fn the_hold_is_the_definition_whatever_comes_and_goes() {
@@ -795,19 +795,19 @@ mod tests {
                 }
                 _ => {}
             }
-            for (wall, kitchen) in [(k.id, true), (h.id, false)] {
+            for (screen, kitchen) in [(k.id, true), (h.id, false)] {
                 let iv: Vec<(i64, i64)> = times
                     .values()
                     .filter(|m| kitchen || !m.2)
                     .map(|m| (m.0, m.1))
                     .collect();
-                let p = s.wall_messages(wall).unwrap().payload;
+                let p = s.screen_messages(screen).unwrap().payload;
                 for ahead in [0, 7, 400, 2_000] {
                     let at = now + ahead;
                     assert_eq!(
                         rotation(&p, at),
                         by_definition(&iv, at),
-                        "wall {wall} at {now} + {ahead}"
+                        "screen {screen} at {now} + {ahead}"
                     );
                 }
             }
@@ -819,18 +819,18 @@ mod tests {
     }
 
     #[test]
-    fn a_wall_gets_the_messages_for_it_and_its_hold() {
+    fn a_screen_gets_the_messages_for_it_and_its_hold() {
         let (s, t) = testing::store();
         let k = claimed(&s, "ka", "Kitchen", "living-room");
         let o = claimed(&s, "ko", "Office", "living-room");
         let start = t.load(Ordering::SeqCst);
         let every = send(&s, "Everyone", None, 60);
-        assert!(every.every_wall && every.walls.is_empty());
+        assert!(every.every_screen && every.screens.is_empty());
         t.fetch_add(10, Ordering::SeqCst);
         let one = send(&s, "Just the office", Some(vec!["office"]), 30);
         assert_eq!(
-            one.walls,
-            vec![MessageWall {
+            one.screens,
+            vec![MessageScreen {
                 slug: "office".into(),
                 name: "Office".into()
             }]
@@ -838,27 +838,30 @@ mod tests {
         let ids = |w: &WidgetData<MessagesPayload>| -> Vec<i64> {
             w.payload.items.iter().map(|i| i.id).collect()
         };
-        assert_eq!(ids(&s.wall_messages(o.id).unwrap()), vec![one.id, every.id]);
-        let kw = s.wall_messages(k.id).unwrap();
+        assert_eq!(
+            ids(&s.screen_messages(o.id).unwrap()),
+            vec![one.id, every.id]
+        );
+        let kw = s.screen_messages(k.id).unwrap();
         assert_eq!(ids(&kw), vec![every.id]);
         assert_eq!(kw.payload.held_since, Some(iso(start)));
         assert_eq!(kw.payload.held_secs, 0);
-        // A minute on, both have ended: each wall counts its own run, once.
+        // A minute on, both have ended: each screen counts its own run, once.
         t.fetch_add(60, Ordering::SeqCst);
-        let kw = s.wall_messages(k.id).unwrap();
+        let kw = s.screen_messages(k.id).unwrap();
         assert!(kw.payload.items.is_empty());
         assert_eq!(
             (kw.payload.held_secs, kw.payload.held_since.clone()),
             (60, None)
         );
-        assert_eq!(s.wall_messages(o.id).unwrap().payload.held_secs, 60);
-        // Every wall has counted them: they are gone.
+        assert_eq!(s.screen_messages(o.id).unwrap().payload.held_secs, 60);
+        // Every screen has counted them: they are gone.
         let left: i64 = s
             .with(|c| Ok(c.query_row("SELECT COUNT(*) FROM messages", [], |r| r.get(0))?))
             .unwrap();
         assert_eq!(left, 0);
         assert_eq!(
-            s.wall(&k.slug).unwrap().hold,
+            s.screen(&k.slug).unwrap().hold,
             Hold {
                 secs: 60,
                 since: None,
@@ -873,12 +876,12 @@ mod tests {
         let k = claimed(&s, "ka", "Kitchen", "living-room");
         let m = send(&s, "Hi", None, 600);
         t.fetch_add(15, Ordering::SeqCst);
-        let hold = s.wall(&k.slug).unwrap().hold;
+        let hold = s.screen(&k.slug).unwrap().hold;
         assert_eq!(hold.until, Some(iso(t.load(Ordering::SeqCst) + 585)));
         s.end_message(m.id).unwrap();
         assert!(matches!(s.end_message(m.id), Err(StoreError::NotFound(_))));
         assert!(s.messages().unwrap().is_empty());
-        assert_eq!(s.wall_messages(k.id).unwrap().payload.held_secs, 15);
+        assert_eq!(s.screen_messages(k.id).unwrap().payload.held_secs, 15);
         send(&s, "One", None, 60);
         send(&s, "Two", Some(vec!["kitchen"]), 60);
         assert_eq!(s.end_messages().unwrap(), 2);
@@ -886,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    fn walls_are_named_by_slug_name_or_id_and_an_unknown_one_is_refused() {
+    fn screens_are_named_by_slug_name_or_id_and_an_unknown_one_is_refused() {
         let (s, _) = testing::store();
         let k = claimed(&s, "ka", "Kitchen", "living-room");
         claimed(&s, "kh", "Front hall", "living-room");
@@ -894,7 +897,7 @@ mod tests {
             .send_message(&NewMessage {
                 text: "Hi".into(),
                 title: Some("Hello".into()),
-                walls: Some(vec![
+                screens: Some(vec![
                     Target::Name("FRONT HALL".into()),
                     Target::Id(k.id),
                     Target::Name("kitchen".into()),
@@ -903,14 +906,14 @@ mod tests {
                 sender: Sender::Token,
             })
             .unwrap();
-        let names: Vec<&str> = m.walls.iter().map(|w| w.name.as_str()).collect();
+        let names: Vec<&str> = m.screens.iter().map(|w| w.name.as_str()).collect();
         assert_eq!(names, vec!["Front hall", "Kitchen"]);
         assert_eq!(m.sender, Sender::Token);
         let err = s
             .send_message(&NewMessage {
                 text: "Hi".into(),
                 title: None,
-                walls: Some(vec![
+                screens: Some(vec![
                     Target::Name("kitchen".into()),
                     Target::Name("garage".into()),
                 ]),
@@ -920,7 +923,7 @@ mod tests {
             .unwrap_err();
         match err {
             StoreError::Invalid { key, message } => {
-                assert_eq!(key, "walls[1]");
+                assert_eq!(key, "screens[1]");
                 assert!(message.contains("garage"), "{message}");
             }
             e => panic!("{e:?}"),
@@ -928,15 +931,15 @@ mod tests {
         assert_eq!(s.messages().unwrap().len(), 1, "nothing sent on a refusal");
     }
 
-    /// Names are not unique: "Kitchen" is every wall called that, its slug only the one.
+    /// Names are not unique: "Kitchen" is every screen called that, its slug only the one.
     #[test]
-    fn a_name_two_walls_share_reaches_both() {
+    fn a_name_two_screens_share_reaches_both() {
         let (s, _) = testing::store();
         claimed(&s, "ka", "Kitchen", "living-room");
         claimed(&s, "kb", "Kitchen", "living-room");
         let slugs = |n: &str| -> Vec<String> {
             let m = send(&s, "Dinner", Some(vec![n]), 60);
-            m.walls.into_iter().map(|w| w.slug).collect()
+            m.screens.into_iter().map(|w| w.slug).collect()
         };
         assert_eq!(slugs("Kitchen"), ["kitchen", "kitchen-2"]);
         assert_eq!(slugs("kitchen-2"), ["kitchen-2"]);
@@ -962,12 +965,12 @@ mod tests {
     }
 
     #[test]
-    fn a_forgotten_wall_takes_its_own_messages_with_it() {
+    fn a_forgotten_screen_takes_its_own_messages_with_it() {
         let (s, t) = testing::store();
         let k = claimed(&s, "ka", "Kitchen", "living-room");
         send(&s, "Only here", Some(vec!["kitchen"]), 60);
         s.forget(&k.slug).unwrap();
-        // A message for no wall at all goes as soon as any message has ended.
+        // A message for no screen at all goes as soon as any message has ended.
         send(&s, "Brief", None, 5);
         t.fetch_add(5, Ordering::SeqCst);
         assert!(s.messages().unwrap().is_empty());
@@ -1001,7 +1004,7 @@ mod tests {
         let up = s.messages().unwrap();
         assert_eq!(up.iter().map(|m| m.id).collect::<Vec<_>>(), vec![m.id]);
         assert_eq!(
-            s.wall_messages(k.id).unwrap().payload.items[0].text,
+            s.screen_messages(k.id).unwrap().payload.items[0].text,
             "Still here"
         );
         drop(s);

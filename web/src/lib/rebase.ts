@@ -5,7 +5,7 @@
  * option changed in both places is the one just chosen here.
  */
 import type { Catalog, Layout, WidgetSpec } from "../api/types";
-import { resolveScreen } from "./widgets";
+import { resolvePage } from "./widgets";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -36,15 +36,15 @@ export function rebase(cat: Catalog, base: Layout, mine: Layout, theirs: Layout)
     if (Object.keys(bar).length) out.bar = bar;
     else delete out.bar;
   }
-  if (same(mine.screens, base.screens)) return out;
-  out.screens = { ...theirs.screens };
-  for (const [id, screen] of Object.entries(mine.screens ?? {})) {
-    const there = resolveScreen(theirs, cat, id);
+  if (same(mine.pages, base.pages)) return out;
+  out.pages = { ...theirs.pages };
+  for (const [id, page] of Object.entries(mine.pages ?? {})) {
+    const there = resolvePage(theirs, cat, id);
     if (!there) continue; // Deleted meanwhile: it stays deleted.
-    const before = resolveScreen(base, cat, id);
-    const regions = { ...(theirs.screens?.[id]?.regions ?? {}) };
+    const before = resolvePage(base, cat, id);
+    const regions = { ...(theirs.pages?.[id]?.regions ?? {}) };
     let changed = false;
-    for (const [region, spec] of Object.entries(screen.regions)) {
+    for (const [region, spec] of Object.entries(page.regions)) {
       const was = before?.regions.find((r) => r.region.id === region)?.spec;
       if (same(spec, was)) continue;
       const now = there.regions.find((r) => r.region.id === region)?.spec;
@@ -53,7 +53,7 @@ export function rebase(cat: Catalog, base: Layout, mine: Layout, theirs: Layout)
       regions[region] = was && now && now.kind === was.kind && spec.kind === was.kind ? merged(was, spec, now) : spec;
       changed = true;
     }
-    if (changed) out.screens[id] = { ...theirs.screens?.[id], regions };
+    if (changed) out.pages[id] = { ...theirs.pages?.[id], regions };
   }
   return out;
 }

@@ -3,7 +3,7 @@ title: History
 description: Every change as a before and after picture, grouped by day; restore, snapshot or template any of them.
 ---
 
-Every change is a version: the screen it changed, before and after, the changed area outlined on
+Every change is a version: the page it changed, before and after, the changed area outlined on
 the after. Newest first, grouped by day.
 
 <div class="vd-pair">

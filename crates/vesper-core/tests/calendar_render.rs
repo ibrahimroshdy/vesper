@@ -1,4 +1,4 @@
-//! Your calendar on the wall (spec 2026-11-12-vesper-your-calendar): the sun rhythm, the rhythm
+//! Your calendar on the screen (spec 2026-11-12-vesper-your-calendar): the sun rhythm, the rhythm
 //! off, the holidays on AHEAD, NOW's "Today" line, the countdown and "Closed today" on the
 //! boards. At day, dusk, night and deep, on every display-fit panel at 100, 115 and 130 %: no
 //! text under 22 units, every pairing clear of its contrast floor, every string inside its region
@@ -8,9 +8,9 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use vesper_core::gfx::Stage;
 use vesper_core::palette::Palette;
-use vesper_core::scene::{Model, Renderer, Screen};
+use vesper_core::scene::{Model, Page, Renderer};
 use vesper_core::widgets::{placements, placements_on};
-use vesper_types::{Layout, Rhythm, ScreenSpec, WidgetSet, WidgetSpec};
+use vesper_types::{Layout, PageSpec, Rhythm, WidgetSet, WidgetSpec};
 
 fn live() -> WidgetSet {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/live");
@@ -87,9 +87,9 @@ fn rhythm(r: Rhythm) -> Layout {
 /// A layout whose NOW card shows the countdown (the next holiday) instead of the weather.
 fn countdown_on_now() -> Layout {
     let mut l = Layout::default();
-    l.screens.insert(
+    l.pages.insert(
         "now".into(),
-        ScreenSpec {
+        PageSpec {
             regions: [(
                 "card1".to_string(),
                 WidgetSpec {
@@ -103,12 +103,12 @@ fn countdown_on_now() -> Layout {
     l
 }
 
-/// The text one screen draws, and everything wrong with it.
+/// The text one page draws, and everything wrong with it.
 fn render_problems(
     r: &mut Renderer,
     l: &Layout,
     w: &WidgetSet,
-    screen: Screen,
+    page: Page,
     (pw, ph, scale): (u32, u32, f32),
     at: &str,
 ) -> (Vec<String>, Vec<String>) {
@@ -119,14 +119,14 @@ fn render_problems(
         let el = vesper_core::astro::solar_elevation((t(iso) / 60.0).floor() * 60.0, 30.05, 31.23);
         let mut m = Model::new(t(iso), l, w);
         m.rev = 1;
-        m.pin = Some(screen);
+        m.pin = Some(page);
         r.reset_min_text();
         r.render(&m);
         let tag = format!("{at} {pw}x{ph} {}% {when}", scale * 100.0);
         if r.min_text_size() < 22.0 {
             bad.push(format!("{tag}: text at {}", r.min_text_size()));
         }
-        let placed = placements_on(l, screen, st.w, st.h);
+        let placed = placements_on(l, page, st.w, st.h);
         for b in r.drawn_boxes() {
             if b.text.trim().is_empty() {
                 continue;
@@ -171,30 +171,30 @@ fn render_problems(
     (bad, texts)
 }
 
-fn cases() -> Vec<(&'static str, Layout, Screen)> {
+fn cases() -> Vec<(&'static str, Layout, Page)> {
     vec![
-        ("sun now", rhythm(Rhythm::Sun), Screen::Now),
-        ("sun sky", rhythm(Rhythm::Sun), Screen::Sky),
-        ("off now", rhythm(Rhythm::Off), Screen::Now),
-        ("off sky", rhythm(Rhythm::Off), Screen::Sky),
-        ("holidays now", Layout::default(), Screen::Now),
-        ("holidays ahead", Layout::default(), Screen::Ahead),
-        ("holidays markets", Layout::default(), Screen::Markets),
-        ("holidays money", Layout::default(), Screen::Money),
-        ("countdown now", countdown_on_now(), Screen::Now),
+        ("sun now", rhythm(Rhythm::Sun), Page::Now),
+        ("sun sky", rhythm(Rhythm::Sun), Page::Sky),
+        ("off now", rhythm(Rhythm::Off), Page::Now),
+        ("off sky", rhythm(Rhythm::Off), Page::Sky),
+        ("holidays now", Layout::default(), Page::Now),
+        ("holidays ahead", Layout::default(), Page::Ahead),
+        ("holidays markets", Layout::default(), Page::Markets),
+        ("holidays money", Layout::default(), Page::Money),
+        ("countdown now", countdown_on_now(), Page::Now),
     ]
 }
 
 #[test]
-fn every_calendar_screen_reads_at_every_hour_size_and_text_scale() {
+fn every_calendar_page_reads_at_every_hour_size_and_text_scale() {
     let w = with_holidays();
     let mut bad = Vec::new();
     for scale in [1.0f32, 1.15, 1.3] {
         for (pw, ph) in PANELS {
             let mut r = Renderer::with_scale(pw, ph, scale);
             r.record_text(true);
-            for (name, l, screen) in cases() {
-                bad.extend(render_problems(&mut r, &l, &w, screen, (pw, ph, scale), name).0);
+            for (name, l, page) in cases() {
+                bad.extend(render_problems(&mut r, &l, &w, page, (pw, ph, scale), name).0);
             }
         }
     }
@@ -208,12 +208,12 @@ fn every_calendar_screen_reads_at_every_hour_size_and_text_scale() {
     );
 }
 
-fn texts(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str) -> Vec<String> {
+fn texts(l: &Layout, w: &WidgetSet, page: Page, iso: &str) -> Vec<String> {
     let mut r = Renderer::new(1280, 800);
     r.record_text(true);
     let mut m = Model::new(t(iso), l, w);
     m.rev = 1;
-    m.pin = Some(screen);
+    m.pin = Some(page);
     r.render(&m);
     r.drawn_boxes().iter().map(|b| b.text.clone()).collect()
 }
@@ -223,7 +223,7 @@ fn the_sun_rhythm_shows_the_suns_day_where_the_prayers_were() {
     let w = live();
     let l = rhythm(Rhythm::Sun);
     // 11:30 in Cairo: the next is the golden hour, and the sun is up.
-    let now = texts(&l, &w, Screen::Now, "2026-10-22T09:30:17Z");
+    let now = texts(&l, &w, Page::Now, "2026-10-22T09:30:17Z");
     assert!(now.contains(&"SUN".to_string()), "{now:?}");
     assert!(now.contains(&"Golden hour".to_string()), "{now:?}");
     assert!(
@@ -231,7 +231,7 @@ fn the_sun_rhythm_shows_the_suns_day_where_the_prayers_were() {
         "{now:?}"
     );
     assert!(!now.iter().any(|s| s == "NEXT PRAYER"), "{now:?}");
-    let sky = texts(&l, &w, Screen::Sky, "2026-10-22T09:30:17Z");
+    let sky = texts(&l, &w, Page::Sky, "2026-10-22T09:30:17Z");
     for name in ["Dawn", "Sunrise", "Golden hour", "Sunset", "Dusk"] {
         assert!(sky.contains(&name.to_string()), "{name} on SKY: {sky:?}");
     }
@@ -240,19 +240,19 @@ fn the_sun_rhythm_shows_the_suns_day_where_the_prayers_were() {
         "{sky:?}"
     );
     // At night it counts to tomorrow's sunrise.
-    let night = texts(&l, &w, Screen::Now, "2026-10-22T21:05:09Z");
+    let night = texts(&l, &w, Page::Now, "2026-10-22T21:05:09Z");
     assert!(night.contains(&"Sunrise".to_string()), "{night:?}");
     assert!(night.iter().any(|s| s.starts_with("in ")), "{night:?}");
     // The Hijri line follows the rhythm: off with the sun.
     assert!(!now.iter().any(|s| s.ends_with(" AH")), "{now:?}");
-    let prayer = texts(&Layout::default(), &w, Screen::Now, "2026-10-22T09:30:17Z");
+    let prayer = texts(&Layout::default(), &w, Page::Now, "2026-10-22T09:30:17Z");
     assert!(prayer.iter().any(|s| s.ends_with(" AH")), "{prayer:?}");
 }
 
 #[test]
 fn the_rhythm_off_shows_the_owners_pick_in_the_prayer_cards_place() {
     let l = rhythm(Rhythm::Off);
-    let now = placements(&l, Screen::Now);
+    let now = placements(&l, Page::Now);
     let kinds: Vec<&str> = now.iter().map(|p| p.widget.kind()).collect();
     assert_eq!(
         kinds,
@@ -265,23 +265,23 @@ fn the_rhythm_off_shows_the_owners_pick_in_the_prayer_cards_place() {
             "moon"
         ]
     );
-    let sky: Vec<&str> = placements(&l, Screen::Sky)
+    let sky: Vec<&str> = placements(&l, Page::Sky)
         .iter()
         .map(|p| p.widget.kind())
         .collect();
-    // The defaults never repeat a widget the screen already has.
+    // The defaults never repeat a widget the page already has.
     assert_eq!(sky, ["sun-arc", "sun-bar", "moon", "countdown", "events"]);
     let mut l = rhythm(Rhythm::Off);
     l.calendar.instead.now = "moon".into();
-    let kinds: Vec<&str> = placements(&l, Screen::Now)
+    let kinds: Vec<&str> = placements(&l, Page::Now)
         .iter()
         .map(|p| p.widget.kind())
         .collect();
     assert_eq!(kinds[4], "moon");
-    // Nothing says prayer on either screen.
+    // Nothing says prayer on either page.
     let w = live();
-    for screen in [Screen::Now, Screen::Sky] {
-        let s = texts(&rhythm(Rhythm::Off), &w, screen, "2026-10-22T09:30:17Z");
+    for page in [Page::Now, Page::Sky] {
+        let s = texts(&rhythm(Rhythm::Off), &w, page, "2026-10-22T09:30:17Z");
         assert!(
             !s.iter().any(|x| x.contains("PRAYER") || x == "Fajr"),
             "{s:?}"
@@ -293,13 +293,13 @@ fn the_rhythm_off_shows_the_owners_pick_in_the_prayer_cards_place() {
 fn holidays_show_on_now_ahead_the_countdown_and_the_boards() {
     let w = with_holidays();
     let l = Layout::default();
-    let now = texts(&l, &w, Screen::Now, "2026-10-22T09:30:17Z");
+    let now = texts(&l, &w, Page::Now, "2026-10-22T09:30:17Z");
     assert!(
         now.iter()
             .any(|s| s == "Today: Revolution and Independence Remembrance Day"),
         "{now:?}"
     );
-    let ahead = texts(&l, &w, Screen::Ahead, "2026-10-22T09:30:17Z");
+    let ahead = texts(&l, &w, Page::Ahead, "2026-10-22T09:30:17Z");
     assert!(ahead.iter().any(|s| s == "Mawlid an-Nabi"), "{ahead:?}");
     assert!(ahead.iter().any(|s| s == "NYSE closed"), "{ahead:?}");
     assert!(ahead.iter().any(|s| s.contains("expected")), "{ahead:?}");
@@ -307,15 +307,15 @@ fn holidays_show_on_now_ahead_the_countdown_and_the_boards() {
         ahead.iter().any(|s| s == "TODAY"),
         "a holiday begun yesterday is today's: {ahead:?}"
     );
-    let count = texts(&countdown_on_now(), &w, Screen::Now, "2026-10-22T09:30:17Z");
+    let count = texts(&countdown_on_now(), &w, Page::Now, "2026-10-22T09:30:17Z");
     assert!(count.iter().any(|s| s == "COMING UP"), "{count:?}");
-    let markets = texts(&l, &w, Screen::Markets, "2026-10-22T15:30:17Z");
+    let markets = texts(&l, &w, Page::Markets, "2026-10-22T15:30:17Z");
     assert!(markets.iter().any(|s| s == "Closed today"), "{markets:?}");
     assert!(
         markets.iter().any(|s| s == "Thanksgiving Day"),
         "{markets:?}"
     );
-    let money = texts(&l, &w, Screen::Money, "2026-10-22T09:30:17Z");
+    let money = texts(&l, &w, Page::Money, "2026-10-22T09:30:17Z");
     assert!(
         money.iter().any(|s| s == "Closed today"),
         "EGX30: {money:?}"
@@ -324,15 +324,15 @@ fn holidays_show_on_now_ahead_the_countdown_and_the_boards() {
     // Market closures off: the price again.
     let mut quiet = Layout::default();
     quiet.calendar.holidays.markets = false;
-    let markets = texts(&quiet, &w, Screen::Markets, "2026-10-22T15:30:17Z");
+    let markets = texts(&quiet, &w, Page::Markets, "2026-10-22T15:30:17Z");
     assert!(!markets.iter().any(|s| s == "Closed today"), "{markets:?}");
 }
 
 #[test]
-fn without_holidays_data_the_default_wall_draws_as_it_did() {
+fn without_holidays_data_the_default_screen_draws_as_it_did() {
     // The golden frames hold this; here the words: nothing about holidays when there are none.
     let w = live();
-    let now = texts(&Layout::default(), &w, Screen::Now, "2026-10-22T09:30:17Z");
+    let now = texts(&Layout::default(), &w, Page::Now, "2026-10-22T09:30:17Z");
     assert!(!now.iter().any(|s| s.starts_with("Today:")), "{now:?}");
     assert!(now.contains(&"NEXT PRAYER".to_string()));
 }

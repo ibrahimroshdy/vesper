@@ -1,9 +1,9 @@
-//! Photos between the hub and its walls (decisions D41 to D47, W31): the picture a drawing wall
+//! Photos between the hub and its screens (decisions D41 to D47, W31): the picture a installed screen
 //! asks for, prepared at its photo field's size, and the photos the hub draws into the pictures
-//! it makes itself (frame walls, the panel's mirrors and previews).
+//! it makes itself (picture frames, the panel's mirrors and previews).
 
 use super::{blocking, hub, ApiError, ApiResult, Pic};
-use crate::auth::Wall;
+use crate::auth::Screen;
 use crate::photos::{self as service, fingerprint};
 use crate::routes::AppState;
 use axum::extract::{Query, State};
@@ -15,7 +15,7 @@ use vesper_core::photo::{panel_field_px, ANY};
 use vesper_core::scene::{photo_visits, Link, Model, PhotoVisits};
 use vesper_types::{WidgetData, WidgetSet};
 
-/// The header carrying a photo's day taken (`YYYY-MM-DD`), for a wall's caption.
+/// The header carrying a photo's day taken (`YYYY-MM-DD`), for a screen's caption.
 pub const TAKEN_HEADER: &str = "x-vesper-photo-taken";
 
 /// The `photos` widget, when the hub shows photos.
@@ -32,8 +32,8 @@ fn visits(p: &Pic, widgets: &WidgetSet) -> PhotoVisits {
 }
 
 /// Put into `p` the photos it draws, prepared at its photo field's size and decoded. A still
-/// picture is drawn settled on its screen, so it looks its photo up as [`ANY`]. A preview deals
-/// no photo: it shows the one its visit was dealt, else the one a held screen shows.
+/// picture is drawn settled on its page, so it looks its photo up as [`ANY`]. A preview deals
+/// no photo: it shows the one its visit was dealt, else the one a held page shows.
 pub(super) async fn fill(s: &AppState, p: &mut Pic, widgets: &WidgetSet) {
     let Some(photos) = s.hub.as_ref().and_then(|h| h.photos.clone()) else {
         return;
@@ -58,7 +58,7 @@ pub(super) async fn fill(s: &AppState, p: &mut Pic, widgets: &WidgetSet) {
     }
 }
 
-/// Prepare the next photo `p`'s wall will show, in the background, so it is ready on its turn.
+/// Prepare the next photo `p`'s screen will show, in the background, so it is ready on its turn.
 pub(super) fn warm_next(s: &AppState, p: &Pic, widgets: &WidgetSet) {
     let Some(photos) = s.hub.as_ref().and_then(|h| h.photos.clone()) else {
         return;
@@ -75,21 +75,21 @@ pub(super) fn warm_next(s: &AppState, p: &Pic, widgets: &WidgetSet) {
 
 #[derive(Deserialize)]
 pub(super) struct PhotoQuery {
-    /// The rotation slot (`Schedule::index`); absent for a screen held on the photos.
+    /// The rotation slot (`Schedule::index`); absent for a page held on the photos.
     visit: Option<i64>,
     w: u32,
     h: u32,
 }
 
-/// A wall's photo for `visit`, prepared at its photo field's `w` by `h` pixels (past 3840 a
-/// side or a 4K screen's pixels, the largest of that shape within them, which the wall scales
+/// A screen's photo for `visit`, prepared at its photo field's `w` by `h` pixels (past 3840 a
+/// side or a 4K screen's pixels, the largest of that shape within them, which the screen scales
 /// up): a JPEG with an ETag (the same picture again is a 304 with no body) and
 /// `X-Vesper-Photo-Taken` when its day is known. 204 when there is no photo to show now (none
-/// listed, or none that can be fetched this minute): the wall says so on the screen rather than
+/// listed, or none that can be fetched this minute): the screen says so on the page rather than
 /// leaving it blank.
-pub(super) async fn wall_photo(
+pub(super) async fn screen_photo(
     State(s): State<AppState>,
-    Wall(w): Wall,
+    Screen(w): Screen,
     Query(q): Query<PhotoQuery>,
     headers: HeaderMap,
 ) -> ApiResult<Response> {
@@ -110,7 +110,7 @@ pub(super) async fn wall_photo(
         ));
     };
     let layout = blocking(&hub(&s)?.store, move |st| {
-        Ok(st.wall_render(None, Some(w.id))?.layout)
+        Ok(st.screen_render(None, Some(w.id))?.layout)
     })
     .await?;
     let visit = q.visit.map(|v| (fingerprint(&layout), v));

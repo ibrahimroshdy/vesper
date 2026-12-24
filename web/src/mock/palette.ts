@@ -1,5 +1,5 @@
 /**
- * The wall's day and night colours as the mock draws them, read from tokens.css (generated from
+ * The screen's day and night colours as the mock draws them, read from tokens.css (generated from
  * palette.rs), so a mock picture and the panel never disagree about a colour. Node only.
  */
 import { readFileSync } from "node:fs";

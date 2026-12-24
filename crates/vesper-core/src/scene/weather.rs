@@ -3,7 +3,7 @@
 
 use super::icons::{self, weather_label};
 use super::now::{lines_of, notice, title};
-use super::{stack, Ctx, Row, Screen, NO_PLACE};
+use super::{stack, Ctx, Page, Row, NO_PLACE};
 use crate::font::{Anchor, Face};
 use crate::format;
 use crate::palette::Rgb;
@@ -14,7 +14,7 @@ use vesper_types::{
     WindUnit,
 };
 
-/// The weather a widget draws, for the layout's place (one per wall), or what to say instead.
+/// The weather a widget draws, for the layout's place (one per screen), or what to say instead.
 fn weather<'a>(cx: &Ctx<'a>) -> Result<&'a WidgetData<WeatherPayload>, String> {
     cx.weather_at(cx.m.layout.home.as_ref())
         .map_err(|e| match e {
@@ -156,7 +156,7 @@ impl Widget for WeatherNow {
             OptionSpec::toggle("condition", "Condition", true),
         ]
     }
-    fn needs(&self, _o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         weather_key(l, l.units)
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
@@ -490,7 +490,7 @@ impl Widget for WeatherTiles {
             .inherit("units.rain"),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         weather_key(l, units_of(o, l))
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
@@ -673,7 +673,7 @@ impl Widget for Weather24h {
             OptionSpec::count("labelEvery", "Labels", 3, 1, 6).presets(&[1, 2, 3, 4, 6]),
         ]
     }
-    fn needs(&self, _o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         weather_key(l, l.units)
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {

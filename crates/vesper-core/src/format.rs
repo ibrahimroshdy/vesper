@@ -1,5 +1,5 @@
 //! Dates, times and temperatures as a layout's `Formats` asks for them. The defaults (day month
-//! year, 24-hour, Celsius) print exactly the strings the wall printed before layouts existed.
+//! year, 24-hour, Celsius) print exactly the strings the screen printed before layouts existed.
 
 use crate::timez::{Local, MONTHS, WEEKDAYS};
 use vesper_types::{ClockFormat, DateFormat, Formats, MeridiemCase, TempUnit, WeekdayStyle};

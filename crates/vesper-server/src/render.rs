@@ -1,9 +1,9 @@
-//! Pictures of a wall drawn on the hub with the wall's own renderer (vesper-core is pure, so the
-//! same layout, data and instant give the same pixels the wall shows): the panel's mirror, the
-//! draft preview, a version's picture, and finished frames for frame walls (e-paper, a browser).
+//! Pictures of a screen drawn on the hub with the screen's own renderer (vesper-core is pure, so the
+//! same layout, data and instant give the same pixels the screen shows): the panel's mirror, the
+//! draft preview, a version's picture, and finished frames for picture frames (e-paper, a browser).
 //!
-//! A frame wall gets its display's colour depth: grey, black and white by luminance, black,
-//! white and red, or RGB565 levels. A still display (`animated: false`) gets the settled screen
+//! A picture frame gets its display's colour depth: grey, black and white by luminance, black,
+//! white and red, or RGB565 levels. A still display (`animated: false`) gets the settled page
 //! and no seconds, so its picture changes once a minute at most.
 
 use crate::cache::Registry;
@@ -11,12 +11,12 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use vesper_core::panel::{Fit, Panel};
-use vesper_core::scene::{schedule, Card, Link, Model, Screen};
+use vesper_core::scene::{schedule, Card, Link, Model, Page};
 use vesper_types::{Depth, Layout, WidgetData, WidgetSet};
 
-/// The panel's pictures fit in this (the wall's design canvas).
+/// The panel's pictures fit in this (the screen's design canvas).
 pub const MIRROR_MAX: (u32, u32) = (1280, 800);
-/// Frames for frame walls fit in this; a bigger display scales the frame up itself. A renderer
+/// Frames for picture frames fit in this; a bigger display scales the frame up itself. A renderer
 /// holds four canvases, so this bounds the hub's memory (about 37 MB at the cap).
 pub const FRAME_MAX: (u32, u32) = (1920, 1200);
 
@@ -43,14 +43,14 @@ pub fn frame_cap(size: (u32, u32)) -> (u32, u32) {
     }
 }
 
-/// A frame wall's picture: the pixels it reported (`screen`) at the owner's picture size, within
+/// A picture frame's picture: the pixels it reported (`page`) at the owner's picture size, within
 /// the cap for its shape. Always the screen's shape, so the picture fills it exactly.
-pub fn frame_size(screen: (u32, u32), size: vesper_types::RenderSize) -> (u32, u32) {
-    let want = size.apply(screen);
+pub fn frame_size(page: (u32, u32), size: vesper_types::RenderSize) -> (u32, u32) {
+    let want = size.apply(page);
     fit(want, frame_cap(want))
 }
 
-/// The default set every wall without data of its own draws from: the registry's last reads.
+/// The default set every screen without data of its own draws from: the registry's last reads.
 pub fn widget_set(reg: &Registry) -> WidgetSet {
     widget_set_of(&reg.snapshot())
 }
@@ -234,20 +234,20 @@ pub struct Shot<'a> {
     pub size: (u32, u32),
     /// Unix seconds.
     pub now: f64,
-    /// Hold this screen; `None` follows the rotation.
-    pub pin: Option<Screen>,
+    /// Hold this page; `None` follows the rotation.
+    pub pin: Option<Page>,
     /// Slides and seconds; off for still displays.
     pub animated: bool,
     pub depth: Depth,
     pub version: &'a str,
-    /// Draw this card instead of the screens: a waiting wall's claim code, or its name while the
+    /// Draw this card instead of the pages: a waiting screen's claim code, or its name while the
     /// panel's Identify lasts.
     pub card: Option<Card<'a>>,
-    /// The wall's edges, text size and turn (`Fit::default()` for a layout's own picture).
+    /// The screen's edges, text size and turn (`Fit::default()` for a layout's own picture).
     pub fit: Fit,
-    /// The wall's name, for a top bar that shows it; `None` for a layout's own picture.
-    pub wall: Option<&'a str>,
-    /// The photos its photo screens draw (`Model::photos`); empty for none.
+    /// The screen's name, for a top bar that shows it; `None` for a layout's own picture.
+    pub screen: Option<&'a str>,
+    /// The photos its photo pages draw (`Model::photos`); empty for none.
     pub photos: &'a [vesper_core::photo::Photo],
 }
 
@@ -289,7 +289,7 @@ impl CardText {
     }
 }
 
-/// The most pixels the kept renderers may add up to: a frame wall's at the cap and the panel's
+/// The most pixels the kept renderers may add up to: a picture frame's at the cap and the panel's
 /// mirror (about 53 MB at four canvases of 4 bytes a pixel). Measured on 2026-11-11 the hub was
 /// 37 to 47 MiB with one of each kept, under its 192 MiB limit.
 pub const KEEP_PIXELS: u64 =
@@ -299,13 +299,13 @@ pub const KEEP_PIXELS: u64 =
 /// Pictures are drawn one at a time under one lock, so a burst of requests (a mirror, thumbnails,
 /// previews) waits its turn instead of each allocating a renderer of tens of MB, which
 /// OOM-killed the hub at its 192Mi limit on 2026-11-13. One renderer is kept per size, the most
-/// recently used, within `KEEP_PIXELS`: the mirror and a browser wall's frames, two sizes, no
+/// recently used, within `KEEP_PIXELS`: the mirror and a browser screen's frames, two sizes, no
 /// longer throw each other's renderer away on every request.
 #[derive(Default)]
 pub struct Frames {
     /// Kept renderers, least recently used first.
     idle: Mutex<Vec<Panel>>,
-    /// Each picture gets a fresh revision, so a kept renderer never reuses a cached screen
+    /// Each picture gets a fresh revision, so a kept renderer never reuses a cached page
     /// drawn for another layout.
     rev: AtomicU64,
     /// Renderers at work now, and the most there have ever been at once (a test reads it).
@@ -321,22 +321,22 @@ pub struct Frames {
 fn model_of<'a>(shot: &Shot<'a>) -> Model<'a> {
     let mut m = Model::new(shot.now, shot.layout, shot.widgets);
     m.version = Some(shot.version);
-    m.wall = shot.wall;
+    m.screen = shot.screen;
     m.link = Link::Live;
     m.pin = shot.pin;
     m.card = shot.card;
     m.photos = shot.photos;
     if !shot.animated && m.pin.is_none() {
-        // The settled screen: whatever the rotation is on, at rest.
-        m.pin = Some(schedule(&m).screen);
+        // The settled page: whatever the rotation is on, at rest.
+        m.pin = Some(schedule(&m).page);
     }
     m
 }
 
 /// A still picture's ETag from what it is drawn from, before drawing it, so an unchanged picture
 /// is answered with a 304 and costs no render: the layout, the data (without the clock widget,
-/// which is read every second and never drawn from), the minute, the screen the rotation is on,
-/// the size, depth, card, edges, wall name and version. `None` for an animated picture: its
+/// which is read every second and never drawn from), the minute, the page the rotation is on,
+/// the size, depth, card, edges, screen name and version. `None` for an animated picture: its
 /// seconds and slides move with every frame.
 pub fn still_etag(shot: &Shot) -> Option<String> {
     use sha2::Digest;
@@ -357,7 +357,7 @@ pub fn still_etag(shot: &Shot) -> Option<String> {
             shot.depth,
             shot.card,
             shot.fit,
-            shot.wall,
+            shot.screen,
             shot.version,
             shot.photos,
         )
@@ -400,8 +400,8 @@ impl Frames {
         encode(&rgba, shot.size.0, shot.size.1, shot.depth)
     }
 
-    /// The picture as opaque RGBA at `shot.size`, before any depth is applied: the wall's
-    /// screens in its safe area at its text size, the margin black, turned when `shot.fit` says.
+    /// The picture as opaque RGBA at `shot.size`, before any depth is applied: the screen's
+    /// pages in its safe area at its text size, the margin black, turned when `shot.fit` says.
     pub fn rgba(&self, shot: &Shot) -> Vec<u8> {
         let (w, h) = shot.size;
         let started = std::time::Instant::now();
@@ -634,7 +634,7 @@ pub(crate) mod tests {
         assert!(covers(&r[0], 640, 400) && covers(&r[0], 643, 403), "{r:?}");
     }
 
-    /// The live payloads the wall was built on.
+    /// The live payloads the screen was built on.
     fn live() -> WidgetSet {
         let mut set = WidgetSet::default();
         for json in [
@@ -663,7 +663,7 @@ pub(crate) mod tests {
             version: "v0.0.0",
             card: None,
             fit: Fit::default(),
-            wall: Some("Hall"),
+            screen: Some("Hall"),
             photos: &[],
         }
     }
@@ -671,7 +671,7 @@ pub(crate) mod tests {
     /// A still frame's tag is worked out from what it is drawn from, before drawing: the same
     /// tag is always the same picture (a cached answer is never wrong), and across a rotation
     /// many instants share one (an unchanged picture costs no drawing). The clock widget, read
-    /// every second, is not part of it: the wall never draws from it.
+    /// every second, is not part of it: the screen never draws from it.
     #[test]
     fn a_still_frames_tag_is_the_same_only_for_the_same_picture() {
         let layout = Layout::default();
@@ -732,7 +732,7 @@ pub(crate) mod tests {
         assert_eq!(still_etag(&moving), None);
     }
 
-    /// The mirror and a browser wall's frames are of different sizes: both renderers are kept,
+    /// The mirror and a browser screen's frames are of different sizes: both renderers are kept,
     /// within the pixel budget, instead of one being thrown away for the other on every request.
     #[test]
     fn renderers_of_two_sizes_are_kept_within_the_budget() {
@@ -769,7 +769,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_frame_keeps_its_screens_shape_upright_or_not() {
+    fn a_frame_keeps_its_pages_shape_upright_or_not() {
         use vesper_types::RenderSize as R;
         assert_eq!(frame_size((3840, 2160), R::Match), (1920, 1080));
         assert_eq!(frame_size((2160, 3840), R::Match), (1080, 1920));
@@ -824,13 +824,13 @@ pub(crate) mod tests {
             widgets: &w,
             size: (400, 250),
             now,
-            pin: Some(Screen::Now),
+            pin: Some(Page::Now),
             animated: false,
             depth: Depth::Gray,
             version: "test",
             card: None,
             fit: Fit::default(),
-            wall: None,
+            screen: None,
             photos: &[],
         };
         let t0 = 1_794_398_700.0; // on the minute
@@ -860,13 +860,13 @@ pub(crate) mod tests {
                         widgets: &w,
                         size: (1600 + 40 * i, 1000 + 25 * i),
                         now: 1_794_398_700.0,
-                        pin: Some(Screen::Now),
+                        pin: Some(Page::Now),
                         animated: false,
                         depth: Depth::Rgb,
                         version: "test",
                         card: None,
                         fit: Fit::default(),
-                        wall: None,
+                        screen: None,
                         photos: &[],
                     };
                     start.wait();

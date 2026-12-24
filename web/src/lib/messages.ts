@@ -1,5 +1,5 @@
 /**
- * Messages in words (D39): how long one has left, which walls it is on, how long the text is
+ * Messages in words (D39): how long one has left, which screens it is on, how long the text is
  * as the hub counts it. The hub checks everything again; this only says it early.
  */
 import { MESSAGE_TEXT_MAX, MESSAGE_TITLE_MAX, type MessageInfo } from "../api/types";
@@ -12,7 +12,7 @@ export const DURATIONS: { secs: number; label: string }[] = [
   { secs: 3600, label: "1 h" },
 ];
 
-/** As the wall draws it: trimmed, every run of spaces and line breaks one space. */
+/** As the screen draws it: trimmed, every run of spaces and line breaks one space. */
 export const squeeze = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
 
 /** Characters as the hub counts them: code points, after squeezing. */
@@ -39,23 +39,23 @@ export function leftWords(until: string, now = Date.now()): string {
   return m ? `${h} h ${m} min left` : `${h} h left`;
 }
 
-/** `Every wall`, `Kitchen`, `Kitchen and Office`, `Kitchen, Office and Hall`. */
-export function wallsWords(m: Pick<MessageInfo, "everyWall" | "walls">): string {
-  if (m.everyWall) return "Every wall";
-  const names = m.walls.map((w) => w.name);
-  if (names.length <= 1) return names[0] ?? "No wall";
+/** `Every screen`, `Kitchen`, `Kitchen and Office`, `Kitchen, Office and Hall`. */
+export function screensWords(m: Pick<MessageInfo, "everyScreen" | "screens">): string {
+  if (m.everyScreen) return "Every screen";
+  const names = m.screens.map((w) => w.name);
+  if (names.length <= 1) return names[0] ?? "No screen";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /** One line under a message in the list: where, who sent it, how long it has. */
 export function messageLine(m: MessageInfo, now = Date.now()): string {
   const from = m.sender === "token" ? "sent with the token" : "sent here";
-  return `${wallsWords(m)}, ${from}, ${leftWords(m.until, now)}`;
+  return `${screensWords(m)}, ${from}, ${leftWords(m.until, now)}`;
 }
 
 /** The hub's answer to a send, in one line for the toast. */
 export function sentWords(m: MessageInfo): string {
-  const to = m.everyWall ? "every wall" : wallsWords(m);
+  const to = m.everyScreen ? "every screen" : screensWords(m);
   const ended = m.ended?.length ?? 0;
   return ended
     ? `Sent to ${to}. The oldest message ended to make room`

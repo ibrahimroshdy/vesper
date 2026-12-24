@@ -3,9 +3,9 @@
 //! `/notices.txt`.
 //!
 //! `/` depends on the hub: with `DATA_DIR` set it is the panel (embedded, see [`crate::panel`]),
-//! with every other non-API path falling back to it; without, it is the live wall in a browser,
+//! with every other non-API path falling back to it; without, it is the live screen in a browser,
 //! as before, also at `/mirror`, its pictures from `/frame.png`, drawn off the async thread. With
-//! the hub on, `/mirror` sends the browser to the browser wall at `/display` and `/frame.png` is
+//! the hub on, `/mirror` sends the browser to the browser screen at `/display` and `/frame.png` is
 //! gone: every picture the hub draws goes through its own renderers. The documentation is at
 //! `/docs` either way (embedded, see [`crate::docs`]), and so are the licence and the notices
 //! (see [`crate::notices`]).
@@ -57,7 +57,7 @@ pub fn run(config: PathBuf, port: u16) -> Result<()> {
             "vesper serve: listening on {} (version {version})",
             listener.local_addr()?
         );
-        // The peer address feeds the login throttle and a wall's address in the panel.
+        // The peer address feeds the login throttle and a screen's address in the panel.
         let app = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
         let stop = std::sync::Arc::new(tokio::sync::Notify::new());
         let told = stop.clone();
@@ -155,23 +155,23 @@ async fn metrics(State(x): State<Extra>) -> Response {
         .unwrap_or(0.0);
     let widgets = x.state.snapshot();
     let sha = std::env::var("GIT_SHA").unwrap_or_else(|_| "dev".into());
-    // With the hub on: every wall, and the hub's pictures.
-    let (walls, frames, messages) = match &x.state.hub {
+    // With the hub on: every screen, and the hub's pictures.
+    let (screens, frames, messages) = match &x.state.hub {
         Some(h) => {
-            let walls = vesper_server::hub_routes::blocking(&h.store, |st| st.all_walls())
+            let screens = vesper_server::hub_routes::blocking(&h.store, |st| st.all_screens())
                 .await
                 .unwrap_or_default();
             let frames = crate::metrics::FrameInputs {
                 drawn: h.frames.drawn() as u64,
                 draw_seconds: h.frames.draw_seconds(),
             };
-            (Some(walls), Some(frames), Some(h.messages_sent.totals()))
+            (Some(screens), Some(frames), Some(h.messages_sent.totals()))
         }
         None => (None, None, None),
     };
-    let wall_inputs: Option<Vec<crate::metrics::WallInputs>> = walls.as_ref().map(|ws| {
+    let screen_inputs: Option<Vec<crate::metrics::ScreenInputs>> = screens.as_ref().map(|ws| {
         ws.iter()
-            .map(|w| crate::metrics::WallInputs {
+            .map(|w| crate::metrics::ScreenInputs {
                 slug: &w.slug,
                 online: w.online,
                 last_seen: w
@@ -197,7 +197,7 @@ async fn metrics(State(x): State<Extra>) -> Response {
                 last_success,
                 failures,
             }),
-        walls: wall_inputs.as_deref(),
+        screens: screen_inputs.as_deref(),
         frames,
         messages,
     });
@@ -211,7 +211,7 @@ async fn metrics(State(x): State<Extra>) -> Response {
         .into_response()
 }
 
-/// A browser view of the wall: the live frame, swapped in once a second (`/mirror`, and `/`
+/// A browser view of the screen: the live frame, swapped in once a second (`/mirror`, and `/`
 /// without the hub).
 async fn index() -> Response {
     const PAGE: &str = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Vesper</title><link rel=icon href=/favicon.svg type=image/svg+xml>\
@@ -227,18 +227,18 @@ async fn index() -> Response {
         .into_response()
 }
 
-/// With the hub on, the old wall in a browser is the browser wall.
+/// With the hub on, the old screen in a browser is the browser screen.
 async fn to_display() -> axum::response::Redirect {
     axum::response::Redirect::temporary("/display")
 }
 
-/// With the hub on, every picture goes through the hub's renderers: a browser wall at
-/// `/display`, the panel's mirror for a wall.
+/// With the hub on, every picture goes through the hub's renderers: a browser screen at
+/// `/display`, the panel's mirror for a screen.
 async fn frame_gone() -> Response {
     (
         StatusCode::GONE,
         [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-        "This hub draws each wall's own pictures: open /display in a browser for a wall, or a wall's mirror in the panel.\n",
+        "This hub draws each screen's own pictures: open /display in a browser for a screen, or a screen's mirror in the panel.\n",
     )
         .into_response()
 }
@@ -255,9 +255,9 @@ async fn favicon() -> Response {
         .into_response()
 }
 
-/// The wall as it is right now, rendered server-side from the same snapshot the kiosk reads.
+/// The screen as it is right now, rendered server-side from the same snapshot the kiosk reads.
 async fn frame_png(State(x): State<Extra>, uri: axum::http::Uri) -> Response {
-    // ?screen=homelab pins a screen; no query = the live rotation.
+    // ?page=homelab pins a page; no query = the live rotation.
     let theme = uri
         .query()
         .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("theme=")))
@@ -265,8 +265,8 @@ async fn frame_png(State(x): State<Extra>, uri: axum::http::Uri) -> Response {
         .unwrap_or_default();
     let pin = uri
         .query()
-        .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("screen=")))
-        .and_then(vesper_core::scene::Screen::parse);
+        .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("page=")))
+        .and_then(vesper_core::scene::Page::parse);
     let mut set = WidgetSet::default();
     for w in x.state.snapshot() {
         if let Ok(v) = serde_json::to_value(&w) {
@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn without_the_hub_slash_is_the_live_wall_as_before() {
+    async fn without_the_hub_slash_is_the_live_screen_as_before() {
         let app = app(
             state(false),
             crate::panel::tests::TABLE,
@@ -404,7 +404,7 @@ mod tests {
             assert_eq!(s, StatusCode::OK, "{p}");
             assert!(b.contains("/frame.png"), "{p}: {b}");
         }
-        let (s, _, _) = get(&app, "/walls").await;
+        let (s, _, _) = get(&app, "/screens").await;
         assert_eq!(
             s,
             StatusCode::NOT_FOUND,
@@ -415,7 +415,7 @@ mod tests {
             .clone()
             .oneshot(
                 Request::builder()
-                    .uri("/frame.png?screen=now")
+                    .uri("/frame.png?page=now")
                     .body(Body::empty())
                     .unwrap(),
             )
@@ -428,13 +428,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn with_the_hub_slash_is_the_panel_and_the_wall_moves_to_mirror() {
+    async fn with_the_hub_slash_is_the_panel_and_the_screen_moves_to_mirror() {
         let app = app(
             state(true),
             crate::panel::tests::TABLE,
             crate::docs::tests::TABLE,
         );
-        for p in ["/", "/walls", "/walls/kitchen/mirror"] {
+        for p in ["/", "/screens", "/screens/kitchen/mirror"] {
             let (s, ct, b) = get(&app, p).await;
             assert_eq!(
                 (s, b.as_str()),
@@ -443,8 +443,8 @@ mod tests {
             );
             assert_eq!(ct, "text/html; charset=utf-8");
         }
-        // The old wall in a browser draws outside the hub's renderers: with the hub on, the
-        // browser wall at /display replaces it.
+        // The old screen in a browser draws outside the hub's renderers: with the hub on, the
+        // browser screen at /display replaces it.
         let r = app
             .clone()
             .oneshot(
@@ -460,7 +460,7 @@ mod tests {
         let (s, _, b) = get(&app, "/frame.png").await;
         assert_eq!(s, StatusCode::GONE);
         assert!(b.contains("/display"), "{b}");
-        // A browser wall's page is the hub's own, not the panel (it must run on old TVs).
+        // A browser screen's page is the hub's own, not the panel (it must run on old TVs).
         for p in ["/display", "/display/"] {
             let (s, ct, b) = get(&app, p).await;
             assert_eq!(
@@ -468,7 +468,7 @@ mod tests {
                 (StatusCode::OK, "text/html; charset=utf-8"),
                 "{p}"
             );
-            assert!(b.contains("/display/wall.js"), "{p}: {b}");
+            assert!(b.contains("/display/display.js"), "{p}: {b}");
         }
         let (s, ct, _) = get(&app, "/assets/index-AbC123.js").await;
         assert_eq!(
@@ -490,9 +490,9 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
     }
 
-    /// With the hub on, /metrics names each wall by its slug and counts the hub's pictures.
+    /// With the hub on, /metrics names each screen by its slug and counts the hub's pictures.
     #[tokio::test]
-    async fn metrics_tell_each_wall_and_the_pictures_with_the_hub_on() {
+    async fn metrics_tell_each_screen_and_the_pictures_with_the_hub_on() {
         let store = Store::open_memory().unwrap();
         store.seed(&vesper_types::Layout::default()).unwrap();
         let profile = vesper_types::Profile {
@@ -504,7 +504,7 @@ mod tests {
         };
         let vesper_server::store::Enrolled::Pending { code } = store
             .enrol(
-                &vesper_server::keys::hash("a-wall-key-aaaaaaaaaaaa"),
+                &vesper_server::keys::hash("a-screen-key-aaaaaaaaaaaa"),
                 &profile,
                 "",
                 None,
@@ -522,9 +522,9 @@ mod tests {
         let (s, _, b) = get(&hub_app, "/metrics").await;
         assert_eq!(s, StatusCode::OK);
         for want in [
-            "vesper_wall_up{wall=\"kitchen\"} 0",
-            "vesper_wall_last_seen_seconds{wall=\"kitchen\"} -1",
-            "vesper_wall_layout_rev{wall=\"kitchen\"} 1",
+            "vesper_screen_up{screen=\"kitchen\"} 0",
+            "vesper_screen_last_seen_seconds{screen=\"kitchen\"} -1",
+            "vesper_screen_layout_rev{screen=\"kitchen\"} 1",
             "vesper_frames_drawn_total 0",
         ] {
             assert!(b.contains(want), "{want:?} not in {b}");
@@ -535,7 +535,7 @@ mod tests {
             crate::docs::tests::TABLE,
         );
         let (_, _, b) = get(&plain, "/metrics").await;
-        assert!(!b.contains("vesper_wall_up"), "no hub, no walls: {b}");
+        assert!(!b.contains("vesper_screen_up"), "no hub, no screens: {b}");
     }
 
     /// Answers every GET with one calendar.
@@ -661,7 +661,7 @@ mod tests {
             let (s, _, _) = get(&app, "/docs").await;
             assert_eq!(s, StatusCode::PERMANENT_REDIRECT, "hub {hub}");
             // A docs path the site does not have is the site's 404, never the panel.
-            let (s, _, b) = get(&app, "/docs/walls/").await;
+            let (s, _, b) = get(&app, "/docs/screens/").await;
             assert_eq!(
                 (s, b.as_str()),
                 (StatusCode::NOT_FOUND, "<!doctype html>lost")

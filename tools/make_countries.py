@@ -35,7 +35,7 @@ def degrees(iso6709):
     a, lat, b, lon = re.fullmatch(r"([+-])(\d{4}|\d{6})([+-])(\d{5}|\d{7})", iso6709).groups()
     return one(a, lat, 2), one(b, lon, 3)
 
-# The tz names sort well but read oddly on a wall ("Britain (UK)"): the usual English name instead.
+# The tz names sort well but read oddly on a screen ("Britain (UK)"): the usual English name instead.
 USUAL = {
     "AS": "American Samoa", "CD": "DR Congo", "CG": "Congo", "GB": "United Kingdom",
     "KP": "North Korea", "KR": "South Korea", "MF": "Saint Martin", "MM": "Myanmar",

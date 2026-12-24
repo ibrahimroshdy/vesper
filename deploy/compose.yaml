@@ -2,13 +2,13 @@
 #
 #   cp .env.example .env
 #
-# Fill in the version, the wall address and the hash there, then:
+# Fill in the version, the screen address and the hash there, then:
 #
 #   docker compose up -d
 #
 # The image runs as uid 1000 and keeps everything in /data (the SQLite database) and /backups (the
 # nightly copies); the named volumes below take that ownership from the image. The panel and the
-# docs are at http://<this machine>:7900/; walls reach the hub at the same address, plain HTTP.
+# docs are at http://<this machine>:7900/; screens reach the hub at the same address, plain HTTP.
 # Behind a TLS proxy, set VESPER_COOKIE_SECURE, VESPER_PANEL_URL and VESPER_TRUSTED_PROXIES (the
 # docs' Behind a reverse proxy page). The image has no shell, so there is no healthcheck inside it: probe
 # /api/v1/health from outside.
@@ -22,12 +22,12 @@ services:
     ports:
       - "7900:8080"
     environment:
-      # How walls reach the hub: this machine's LAN address and the port above.
-      VESPER_WALL_URL: ${VESPER_WALL_URL:?set VESPER_WALL_URL in .env, such as http://192.168.1.10:7900}
+      # How screens reach the hub: this machine's LAN address and the port above.
+      VESPER_HUB_URL: ${VESPER_HUB_URL:?set VESPER_HUB_URL in .env, such as http://192.168.1.10:7900}
       # From `docker run --rm -it ghcr.io/ibrahimroshdy/vesper:<version> hash-password`. Empty:
-      # sign-in answers 503 and walls still work.
+      # sign-in answers 503 and screens still work.
       VESPER_PASSWORD_HASH: ${VESPER_PASSWORD_HASH:-}
-      # The token that may send messages to the walls, from `openssl rand -hex 32`. Empty: only
+      # The token that may send messages to the screens, from `openssl rand -hex 32`. Empty: only
       # the panel sends them (the docs' Messages page).
       VESPER_MESSAGE_TOKEN: ${VESPER_MESSAGE_TOKEN:-}
       # VESPER_COOKIE_SECURE: "1"

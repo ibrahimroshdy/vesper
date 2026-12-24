@@ -15,14 +15,14 @@ pub struct Place {
 pub(crate) const ZONES: &str = include_str!("../assets/zone-countries.tsv");
 
 /// The city a zone is named for, where the tz database puts it; `None` for a zone that is no
-/// city's (UTC, `Etc/GMT+3`) or an old alias. A zone is shared by many cities, so the wall never
+/// city's (UTC, `Etc/GMT+3`) or an old alias. A zone is shared by many cities, so the screen never
 /// guesses which one a person means: the 2026-10-18 amendment's CALGARY, SF and ATLANTA were one
 /// owner's cities and wrong for everyone else in those zones (superseded 2026-12-06). A layout
 /// that wants its own city sets its place.
 pub fn place_for_zone(zone: &str) -> Option<Place> {
     let p = |label, lat, lon| Some(Place { label, lat, lon });
     match zone {
-        // The first sixteen keep the coordinates every wall has drawn them at.
+        // The first sixteen keep the coordinates every screen has drawn them at.
         "Africa/Cairo" => p("CAIRO", 30.05, 31.23),
         "America/Edmonton" => p("EDMONTON", 53.55, -113.47),
         "America/Toronto" => p("TORONTO", 43.65, -79.38),

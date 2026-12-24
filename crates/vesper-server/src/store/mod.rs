@@ -1,31 +1,34 @@
-//! The hub's store: walls, layouts, versions, snapshots, templates and sessions in one SQLite
+//! The hub's store: screens, layouts, versions, snapshots, templates and sessions in one SQLite
 //! file (`$DATA_DIR/vesper.db`).
 //!
 //! One connection behind a mutex, WAL, foreign keys on. Every call is synchronous and short;
 //! async handlers call it inside `spawn_blocking`. Every change to a layout writes a whole copy
 //! of it as a new version, so undo, history and restore all read one table.
 
+mod agents;
 mod calendars;
 mod layouts;
 mod messages;
+mod screens;
 mod sessions;
 mod summary;
 mod transfer;
-mod walls;
 
+pub use agents::{Agent, AgentKey, MAX_AGENT_KEYS};
 pub use calendars::{AccountRow, ConfigFeeds, NewCalendar, PanelFeed, PanelSource, Seal};
 pub use layouts::{
     LayoutFrom, LayoutInfo, LayoutItem, LayoutRef, Saved, SnapshotItem, TemplateFrom, TemplateItem,
     VersionFilter, VersionItem, BUILTIN_TEMPLATE,
 };
 pub use messages::{check_message, Hold, MessageInfo, NewMessage, Sender, Target};
+pub use screens::{
+    Enrolled, PendingItem, ScreenAuth, ScreenFilter, ScreenRender, ScreenSummary, Status,
+    MAX_PENDING,
+};
 pub use sessions::{SessionItem, Throttle};
 pub use summary::summarize;
 pub use transfer::ExportFile;
 pub use transfer::ImportReport;
-pub use walls::{
-    Enrolled, PendingItem, Status, WallAuth, WallFilter, WallRender, WallSummary, MAX_PENDING,
-};
 
 use rusqlite::{Connection, OptionalExtension};
 use std::path::Path;
@@ -112,6 +115,27 @@ fn migrations() -> Vec<String> {
     out
 }
 
+/// The migration that renames what is there (walls to screens). The others only add, and an older
+/// release opens what they left; after this one it cannot.
+const RENAMES: i64 = 5;
+
+/// Copy the database beside itself before migration `n`, as `vesper.db.before-5`: what the release
+/// before can open again. A copy already there is the first try's, and stays. One that cannot be
+/// made is said in the log: the migration loses nothing, only the way back.
+fn keep_a_copy(c: &Connection, n: i64) {
+    let Some(path) = c.path().filter(|p| !p.is_empty()) else {
+        return;
+    };
+    let to = format!("{path}.before-{n}");
+    if Path::new(&to).exists() {
+        return;
+    }
+    match c.execute("VACUUM INTO ?1", [&to]) {
+        Ok(_) => crate::log::info!("the database as the last release left it is kept at {to}"),
+        Err(e) => crate::log::warn_!("could not keep a copy of the database at {to}: {e}"),
+    }
+}
+
 fn system_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -176,6 +200,9 @@ impl Store {
                 if n <= have {
                     continue;
                 }
+                if n == RENAMES && have > 0 {
+                    keep_a_copy(c, n);
+                }
                 let tx = c.transaction()?;
                 tx.execute_batch(&sql)?;
                 tx.execute_batch(&format!("PRAGMA user_version = {n}"))?;
@@ -190,7 +217,7 @@ impl Store {
         self.with(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?))
     }
 
-    /// On an empty database only: the built-in template "Vesper default" (today's wall) and the
+    /// On an empty database only: the built-in template "Vesper default" (today's screen) and the
     /// layout "Living room" made from the config. Returns whether it seeded.
     pub fn seed(&self, living_room: &Layout) -> Result<bool> {
         self.seed_with(&Layout::default(), living_room)
@@ -248,7 +275,7 @@ pub(crate) fn layout_from_json(s: &str) -> Result<Layout> {
 }
 
 /// A slug from a free-text name: lowercase ASCII letters and digits joined by single hyphens.
-/// "Mum's wall" is `mum-s-wall`; a name with nothing usable falls back to `fallback`.
+/// "Mum's screen" is `mum-s-screen`; a name with nothing usable falls back to `fallback`.
 pub fn slugify(name: &str, fallback: &str) -> String {
     let mut out = String::new();
     for ch in name.chars().flat_map(char::to_lowercase) {
@@ -346,30 +373,91 @@ mod tests {
     #[test]
     fn migrations_are_read_in_order_from_schema_sql() {
         let m = migrations();
-        assert_eq!(m.len(), 4);
+        assert_eq!(m.len(), 6);
         assert!(m[0].contains("CREATE TABLE layouts"));
         assert!(m[1].contains("display_settings_json"));
         assert!(m[2].contains("CREATE TABLE messages"));
         assert!(m[3].contains("CREATE TABLE calendar_feeds"));
+        assert!(m[4].contains("RENAME TO screens"));
+    }
+
+    /// A database as an older release left it: the first `n` migrations.
+    fn older_db(path: &Path, n: usize) -> Connection {
+        let c = Connection::open(path).unwrap();
+        for sql in migrations().into_iter().take(n) {
+            c.execute_batch(&sql).unwrap();
+        }
+        c.execute_batch(&format!("PRAGMA user_version = {n}"))
+            .unwrap();
+        c
     }
 
     #[test]
     fn a_hub_from_before_the_panel_calendars_keeps_its_data_and_gains_their_tables() {
         let path = temp_db("from-3");
-        let s = Store::open(&path).unwrap();
-        s.seed(&Layout::default()).unwrap();
-        // Back to what 0.4.0 left: version 3, no calendar tables.
-        s.with(|c| {
-            Ok(c.execute_batch(
-                "DROP TABLE calendar_feeds; DROP TABLE calendar_accounts; DROP TABLE had_calendar; PRAGMA user_version = 3;",
-            )?)
-        })
+        let c = older_db(&path, 3);
+        c.execute_batch(
+            "INSERT INTO layouts (id, slug, name, updated_at) VALUES (1, 'hall', 'Hall', 0);",
+        )
         .unwrap();
-        drop(s);
+        drop(c);
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.user_version().unwrap(), 4);
+        assert_eq!(s.user_version().unwrap(), migrations().len() as i64);
         assert_eq!(s.layouts(None, None).unwrap().1, 1, "the data survived");
         assert!(s.calendar_feeds().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// What 0.6 called walls (`walls`, `rotation[].screen`) is read as screens and pages, and the
+    /// file as 0.6 left it is kept beside it, for going back.
+    #[test]
+    fn a_hub_from_0_6_keeps_its_screens_layouts_and_messages() {
+        let path = temp_db("from-4");
+        let c = older_db(&path, 4);
+        let layout = include_str!("../../../../fixtures/layouts/2026-12-06-default.json");
+        c.execute_batch(
+            "INSERT INTO layouts (id, slug, name, rev, current_version_id, updated_at)
+             VALUES (1, 'hall', 'Hall', 3, 7, 5);",
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO versions (id, layout_id, rev, layout_json, summary, created_at)
+             VALUES (7, 1, 3, ?1, 'first', 5)",
+            [layout],
+        )
+        .unwrap();
+        c.execute_batch(
+            r#"INSERT INTO walls (id, slug, name, key_hash, layout_id, profile_json, claimed_at,
+                 last_seen_at, last_heartbeat_json)
+               VALUES (4, 'kitchen', 'Kitchen', 'h', 1,
+                 '{"width":1920,"height":1080,"depth":"rgb","refreshSecs":1,"animated":true}', 5, 6,
+                 '{"version":"v0.6.6","screen":"weather","screenSince":"2026-12-24T10:00:00Z","rev":3,"width":1920,"height":1080,"uptimeSecs":9}');
+               INSERT INTO messages (id, text, every_wall, sender, created_at, until)
+               VALUES (2, 'Dinner', 0, 'panel', 5, 99999999999);
+               INSERT INTO message_walls (message_id, wall_id) VALUES (2, 4);
+               INSERT INTO pending_walls (key_hash, code, profile_json, first_seen_at, last_seen_at)
+               VALUES ('p', 'KQ7DXM', '{"width":1,"height":1,"depth":"bw","refreshSecs":60,"animated":false}', 5, 5);"#,
+        )
+        .unwrap();
+        drop(c);
+
+        let s = Store::open(&path).unwrap();
+        let screen = s.screen("kitchen").unwrap();
+        assert_eq!((screen.id, screen.name.as_str()), (4, "Kitchen"));
+        assert_eq!(screen.page.as_deref(), Some("weather"));
+        assert_eq!(screen.page_since.as_deref(), Some("2026-12-24T10:00:00Z"));
+        let l = s.layout("hall").unwrap().layout;
+        assert_eq!(l.rotation[0].page, "now");
+        let m = s.messages().unwrap();
+        assert_eq!(m[0].text, "Dinner");
+        assert_eq!(m[0].screens[0].slug, "kitchen");
+
+        let kept = path.with_file_name("vesper.db.before-5");
+        let old = Connection::open(&kept).unwrap();
+        let n: i64 = old
+            .query_row("SELECT count(*) FROM walls", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1, "0.6 can open what it left");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
@@ -431,11 +519,11 @@ mod tests {
 
     #[test]
     fn slugs_are_lowercase_words_joined_by_hyphens() {
-        assert_eq!(slugify("Kitchen", "wall"), "kitchen");
-        assert_eq!(slugify("Mum's wall", "wall"), "mum-s-wall");
-        assert_eq!(slugify("  Desk 2!! ", "wall"), "desk-2");
-        assert_eq!(slugify("Küche", "wall"), "k-che");
-        assert_eq!(slugify("!!!", "wall"), "wall");
+        assert_eq!(slugify("Kitchen", "screen"), "kitchen");
+        assert_eq!(slugify("Mum's screen", "screen"), "mum-s-screen");
+        assert_eq!(slugify("  Desk 2!! ", "screen"), "desk-2");
+        assert_eq!(slugify("Küche", "screen"), "k-che");
+        assert_eq!(slugify("!!!", "screen"), "screen");
     }
 
     #[test]

@@ -4,10 +4,10 @@
  * No middle dots, no ellipsis; an arrow reads "from, to".
  */
 import type { Catalog, Layout, OptionSpec, Place, Slot } from "../api/types";
-import { screenName } from "../api/types";
+import { pageName } from "../api/types";
 import { calendarChanges } from "./calendar";
 import { formatsOf } from "./datetime";
-import { placeNames, resolveScreen, valueOn } from "./widgets";
+import { placeNames, resolvePage, valueOn } from "./widgets";
 
 const DATE_WORDS: Record<string, string> = {
   "weekday-day-month": "weekday, day, month",
@@ -19,7 +19,7 @@ const DATE_WORDS: Record<string, string> = {
   "day-month-dot": "day.month.year",
 };
 
-function moved(before: string[], after: string[], screenName: (id: string) => string): string | null {
+function moved(before: string[], after: string[], pageName: (id: string) => string): string | null {
   if (before.length !== after.length || before.join() === after.join()) return null;
   for (const x of after) {
     const a = before.filter((s) => s !== x);
@@ -28,8 +28,8 @@ function moved(before: string[], after: string[], screenName: (id: string) => st
       const at = after.indexOf(x);
       const next = after[at + 1];
       return next
-        ? `${screenName(x)} moved before ${screenName(next)}`
-        : `${screenName(x)} moved to the end`;
+        ? `${pageName(x)} moved before ${pageName(next)}`
+        : `${pageName(x)} moved to the end`;
     }
   }
   return "Rotation order changed";
@@ -46,36 +46,36 @@ function list(name: string, before: string[], after: string[]): string[] {
   return out;
 }
 
-/** A screen's name in a line: a custom one's own name, a built-in one in capitals. */
+/** A page's name in a line: a custom one's own name, a built-in one in capitals. */
 function namer(a: Layout, b: Layout) {
   const custom = new Map([...(a.custom ?? []), ...(b.custom ?? [])].map((c) => [c.id, c.name]));
-  return (id: string) => custom.get(id) ?? screenName(id);
+  return (id: string) => custom.get(id) ?? pageName(id);
 }
 
 export function changes(a: Layout, b: Layout, cat?: Catalog): string[] {
   const out: string[] = [];
-  const screenName = namer(a, b);
+  const pageName = namer(a, b);
   const added = new Set((b.custom ?? []).filter((c) => !(a.custom ?? []).some((x) => x.id === c.id)).map((c) => c.id));
   const removed = new Set((a.custom ?? []).filter((c) => !(b.custom ?? []).some((x) => x.id === c.id)).map((c) => c.id));
-  for (const id of added) out.push(`New screen ${screenName(id)}`);
-  for (const id of removed) out.push(`${screenName(id)} removed`);
+  for (const id of added) out.push(`New page ${pageName(id)}`);
+  for (const id of removed) out.push(`${pageName(id)} removed`);
   for (const c of b.custom ?? []) {
     const o = (a.custom ?? []).find((x) => x.id === c.id);
     if (o && o.name !== c.name) out.push(`${o.name} renamed ${c.name}`);
   }
   const order = moved(
-    a.rotation.map((s) => s.screen).filter((s) => !removed.has(s)),
-    b.rotation.map((s) => s.screen).filter((s) => !added.has(s)),
-    screenName,
+    a.rotation.map((s) => s.page).filter((s) => !removed.has(s)),
+    b.rotation.map((s) => s.page).filter((s) => !added.has(s)),
+    pageName,
   );
   if (order) out.push(order);
 
-  const old = new Map<string, Slot>(a.rotation.map((s) => [s.screen, s]));
+  const old = new Map<string, Slot>(a.rotation.map((s) => [s.page, s]));
   for (const s of b.rotation) {
-    const o = old.get(s.screen);
-    const n = screenName(s.screen);
+    const o = old.get(s.page);
+    const n = pageName(s.page);
     if (!o) {
-      if (!added.has(s.screen)) out.push(`${n} added`);
+      if (!added.has(s.page)) out.push(`${n} added`);
       continue;
     }
     if (o.enabled !== s.enabled) out.push(`${n} ${s.enabled ? "on" : "off"}`);
@@ -84,7 +84,7 @@ export function changes(a: Layout, b: Layout, cat?: Catalog): string[] {
       out.push(s.colour ? `${n} wears ${s.colour}` : `${n} back to its own colour`);
   }
   for (const o of a.rotation)
-    if (!b.rotation.some((s) => s.screen === o.screen) && !removed.has(o.screen)) out.push(`${screenName(o.screen)} removed`);
+    if (!b.rotation.some((s) => s.page === o.page) && !removed.has(o.page)) out.push(`${pageName(o.page)} removed`);
 
   if (a.theme !== b.theme)
     out.push(b.theme === "auto" ? "Theme follows the sun" : `Theme pinned to ${b.theme}`);
@@ -114,7 +114,7 @@ export function changes(a: Layout, b: Layout, cat?: Catalog): string[] {
   if (a.units && b.units && a.units.wind !== b.units.wind) out.push(`Wind in ${b.units.wind === "kmh" ? "km/h" : "mph"}`);
   if (a.units && b.units && a.units.rain !== b.units.rain) out.push(`Rain in ${b.units.rain === "in" ? "inches" : b.units.rain}`);
   out.push(...calendarChanges(a, b, cat));
-  out.push(...widgetChanges(a, b, cat, screenName, added, removed));
+  out.push(...widgetChanges(a, b, cat, pageName, added, removed));
   return out;
 }
 
@@ -165,20 +165,20 @@ function optionLine(o: OptionSpec, x: unknown, y: unknown): string | null {
   }
 }
 
-function widgetChanges(a: Layout, b: Layout, cat: Catalog | undefined, screenName: (id: string) => string, added: Set<string>, removed: Set<string>): string[] {
+function widgetChanges(a: Layout, b: Layout, cat: Catalog | undefined, pageName: (id: string) => string, added: Set<string>, removed: Set<string>): string[] {
   const out: string[] = [];
-  const ids = [...new Set([...Object.keys(a.screens ?? {}), ...Object.keys(b.screens ?? {})])].filter((id) => !added.has(id) && !removed.has(id));
+  const ids = [...new Set([...Object.keys(a.pages ?? {}), ...Object.keys(b.pages ?? {})])].filter((id) => !added.has(id) && !removed.has(id));
   for (const id of ids) {
-    const n = screenName(id);
+    const n = pageName(id);
     if (!cat) {
-      const ra = a.screens?.[id]?.regions ?? {};
-      const rb = b.screens?.[id]?.regions ?? {};
+      const ra = a.pages?.[id]?.regions ?? {};
+      const rb = b.pages?.[id]?.regions ?? {};
       for (const r of new Set([...Object.keys(ra), ...Object.keys(rb)]))
         if (JSON.stringify(ra[r]) !== JSON.stringify(rb[r])) out.push(`${n}: ${r} changed`);
       continue;
     }
-    const sa = resolveScreen(a, cat, id);
-    const sb = resolveScreen(b, cat, id);
+    const sa = resolvePage(a, cat, id);
+    const sb = resolvePage(b, cat, id);
     if (!sa || !sb) continue;
     sb.regions.forEach((rb, i) => {
       const ra = sa.regions[i]!;
@@ -190,7 +190,7 @@ function widgetChanges(a: Layout, b: Layout, cat: Catalog | undefined, screenNam
         const x = valueOn(a, id, o, ra.spec);
         const y = valueOn(b, id, o, rb.spec);
         if (JSON.stringify(x) === JSON.stringify(y)) continue;
-        // A list the screen reads from the layout (MARKETS) is already said by its own line.
+        // A list the page reads from the layout (MARKETS) is already said by its own line.
         if (o.type === "symbols" && !Object.prototype.hasOwnProperty.call(rb.spec.options ?? {}, o.key)) continue;
         const line = optionLine(o, x, y);
         if (line) out.push(`${n}: ${line}`);

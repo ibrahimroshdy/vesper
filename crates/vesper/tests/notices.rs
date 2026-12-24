@@ -1,4 +1,4 @@
-//! `vesper notices`: the binary itself (the hub's and every wall's) prints what it carries.
+//! `vesper notices`: the binary itself (the hub's and every screen's) prints what it carries.
 
 use std::process::Command;
 

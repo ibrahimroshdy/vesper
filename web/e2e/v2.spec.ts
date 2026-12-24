@@ -1,7 +1,7 @@
 /**
  * Panel v2 end to end against the mock hub (plan Task C, C9): the picture is the interface, every
  * option type from the catalog's schema changed by taps alone, hold to compare, the change flash,
- * the desktop's keys, the rotation's Off tray, new screens from templates, Play, the pickers and
+ * the desktop's keys, the rotation's Off tray, new pages from templates, Play, the pickers and
  * History's before and after. Every test runs at 375, 768, 1280 and 1440 px in both palettes.
  */
 import { expect, type Page, test } from "@playwright/test";
@@ -14,8 +14,8 @@ test.beforeEach(async ({ page }) => {
 const apply = (page: Page) => editor(page).getByRole("button", { name: /^Apply/ }).click();
 
 test("tap a part, switch a tile off, see the change outlined, apply live, see it flash, undo", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/weather");
-  // The screen's three parts and the top bar, on every screen.
+  await signIn(page, "/layouts/living-room/pages/weather");
+  // The page's three parts and the top bar, on every page.
   await expect(page.locator("[data-region]")).toHaveCount(4);
   await openRegion(page, "tiles");
   const ed = editor(page, /^Tiles/);
@@ -28,20 +28,20 @@ test("tap a part, switch a tile off, see the change outlined, apply live, see it
   await expectNoSideScroll(page);
   await shot(page, "widget-draft");
   await apply(page);
-  await expect(page.getByText("WEATHER: Rain off, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER: Rain off, applied to 1 screen")).toBeVisible();
   await expect(page.locator("[data-flash]").first()).toBeAttached();
   await shot(page, "widget-applied");
-  expect((await live(page)).layout.screens.weather!.regions.tiles!.options.show).toEqual(["humidity", "wind", "hilo"]);
+  expect((await live(page)).layout.pages.weather!.regions.tiles!.options.show).toEqual(["humidity", "wind", "hilo"]);
 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("Undone")).toBeVisible();
-  await expect.poll(async () => (await live(page)).layout.screens.weather?.regions.tiles?.options.show ?? null).toBeNull();
+  await expect.poll(async () => (await live(page)).layout.pages.weather?.regions.tiles?.options.show ?? null).toBeNull();
 });
 
 test("hold the picture, or Shift, to see the version before", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/weather");
+  await signIn(page, "/layouts/living-room/pages/weather");
   await page.getByRole("button", { name: "30 s", exact: true }).click();
-  await expect(page.getByText("WEATHER on screen 30 s, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER on screen 30 s, applied to 1 screen")).toBeVisible();
   const pic = page.locator("[data-picture]").first();
   await expect(pic).toHaveAttribute("data-showing", "after");
   if (isDesk(page)) {
@@ -60,45 +60,45 @@ test("hold the picture, or Shift, to see the version before", async ({ page }) =
 });
 
 test("toggle, choices, a count and the inherit choice, from the schema", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/now");
+  await signIn(page, "/layouts/living-room/pages/now");
   await openRegion(page, "slab");
   let ed = editor(page, /^Clock/);
   await ed.getByRole("switch", { name: "Seconds" }).click();
   await ed.getByRole("button", { name: "12 hour", exact: true }).click();
   await apply(page);
-  await expect(page.getByText(/^NOW: Seconds off, and 1 more change, applied to 1 wall$/)).toBeVisible();
-  expect((await live(page)).layout.screens.now!.regions.slab!.options).toEqual({ seconds: false, hours: "12h" });
+  await expect(page.getByText(/^NOW: Seconds off, and 1 more change, applied to 1 screen$/)).toBeVisible();
+  expect((await live(page)).layout.pages.now!.regions.slab!.options).toEqual({ seconds: false, hours: "12h" });
 
-  await page.goto("/layouts/living-room/screens/weather");
+  await page.goto("/layouts/living-room/pages/weather");
   await openRegion(page, "tiles");
   ed = editor(page, /^Tiles/);
   await expect(ed.getByRole("button", { name: "Same as layout" }).first()).toHaveAttribute("aria-pressed", "true");
   await ed.getByRole("button", { name: "mph", exact: true }).click();
   await apply(page);
-  await expect(page.getByText("WEATHER: Wind mph, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER: Wind mph, applied to 1 screen")).toBeVisible();
 
   await openRegion(page, "hours");
   ed = editor(page, /^Next hours/);
   await ed.getByRole("button", { name: "36", exact: true }).click();
   await expect(ed.locator("output").first()).toHaveText("36");
   await apply(page);
-  await expect(page.getByText("WEATHER: Hours 24 → 36, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER: Hours 24 → 36, applied to 1 screen")).toBeVisible();
 
   // More than four choices: a list in a sheet or a popover, with a check mark.
-  await page.goto("/layouts/living-room/screens/sky");
+  await page.goto("/layouts/living-room/pages/sky");
   await openRegion(page, "prayer");
   ed = editor(page, /^Next prayer/);
   await choose(page, /^Method/, "Umm al-Qura");
   await apply(page);
-  await expect(page.getByText("SKY: Method Umm al-Qura, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("SKY: Method Umm al-Qura, applied to 1 screen")).toBeVisible();
 
   // The five prayers as chips.
   await openRegion(page, "prayers");
   ed = editor(page, /^Prayers/);
   await ed.getByRole("button", { name: "Isha", exact: true }).click();
   await apply(page);
-  await expect(page.getByText(/^SKY: Prayers removed isha, applied to 1 wall$/)).toBeVisible();
-  expect((await live(page)).layout.screens.sky!.regions.prayers!.options.prayers).toEqual(["fajr", "dhuhr", "asr", "maghrib"]);
+  await expect(page.getByText(/^SKY: Prayers removed isha, applied to 1 screen$/)).toBeVisible();
+  expect((await live(page)).layout.pages.sky!.regions.prayers!.options.prayers).toEqual(["fajr", "dhuhr", "asr", "maghrib"]);
 });
 
 test("a place from the picker, and cities as chips", async ({ page }) => {
@@ -118,7 +118,7 @@ test("a place from the picker, and cities as chips", async ({ page }) => {
   await expectNoEllipsis(page);
   await shot(page, "place-picker");
   await london.click();
-  await expect(page.getByText("Home London, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("Home London, applied to 1 screen")).toBeVisible();
   const after = await live(page);
   expect(after.layout.home).toMatchObject({ name: "London", zone: "Europe/London" });
   expect(after.layout.zones).toMatchObject({ home: "Europe/London" });
@@ -129,7 +129,7 @@ test("a place from the picker, and cities as chips", async ({ page }) => {
   await closePicker(page);
 
   // The map's home is the widget's own: picking one leaves the layout's place alone.
-  await page.goto("/layouts/living-room/screens/world");
+  await page.goto("/layouts/living-room/pages/world");
   await openRegion(page, "map");
   const map = editor(page, /^Map/);
   await map.getByRole("button", { name: /^Home: Same as layout, London\. Change/ }).click();
@@ -138,13 +138,13 @@ test("a place from the picker, and cities as chips", async ({ page }) => {
   await home.getByRole("button", { name: /^Tokyo/ }).click();
   await expect(map.getByRole("button", { name: /^Home: Tokyo\. Change/ })).toBeVisible();
   await apply(page);
-  await expect(page.getByText("WORLD: Home Tokyo, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WORLD: Home Tokyo, applied to 1 screen")).toBeVisible();
   const mapped = await live(page);
   expect(mapped.layout.home).toMatchObject({ name: "London" });
-  expect(mapped.layout.screens.world!.regions.map!.options.home).toMatchObject({ name: "Tokyo", zone: "Asia/Tokyo" });
+  expect(mapped.layout.pages.world!.regions.map!.options.home).toMatchObject({ name: "Tokyo", zone: "Asia/Tokyo" });
 
   // WORLD's clocks follow the layout's zones until a city is added; then they are places.
-  await page.goto("/layouts/living-room/screens/world");
+  await page.goto("/layouts/living-room/pages/world");
   await openRegion(page, "clocks");
   const clocks = editor(page, /^Clocks/);
   await expect(clocks.getByText("Edmonton, Toronto, Los Angeles, New York")).toBeVisible();
@@ -155,13 +155,13 @@ test("a place from the picker, and cities as chips", async ({ page }) => {
   await closePicker(page);
   await expect(clocks.getByRole("list", { name: "Cities" }).locator("li")).toHaveCount(5);
   await apply(page);
-  await expect(page.getByText("WORLD: Cities added Tokyo, applied to 1 wall")).toBeVisible();
-  const opts = (await live(page)).layout.screens.world!.regions.clocks!.options.cities as { name: string }[];
+  await expect(page.getByText("WORLD: Cities added Tokyo, applied to 1 screen")).toBeVisible();
+  const opts = (await live(page)).layout.pages.world!.regions.clocks!.options.cities as { name: string }[];
   expect(opts.map((c) => c.name)).toEqual(["Edmonton", "Toronto", "Los Angeles", "New York", "Tokyo"]);
 });
 
 test("the markets board: groups, add, full, and the layout's own list", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/markets");
+  await signIn(page, "/layouts/living-room/pages/markets");
   await openRegion(page, "board");
   const ed = editor(page, /^Board/);
   await expect(ed.getByText("7 of 8 markets. Hold one to move it.")).toBeVisible();
@@ -178,12 +178,12 @@ test("the markets board: groups, add, full, and the layout's own list", async ({
   await closePicker(page);
   await ed.getByRole("button", { name: "Remove VIX" }).click();
   await apply(page);
-  await expect(page.getByText("Markets: added GC=F, and 1 more change, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("Markets: added GC=F, and 1 more change, applied to 1 screen")).toBeVisible();
   expect((await live(page)).layout.markets).toEqual(["^GSPC", "^DJI", "^IXIC", "^RUT", "^TNX", "DX-Y.NYB", "GC=F"]);
 });
 
 test("checks and machines from the live lists", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/homelab");
+  await signIn(page, "/layouts/living-room/pages/homelab");
   await openRegion(page, "checks");
   let ed = editor(page, /^Checks/);
   await expect(ed.getByRole("button", { name: "Every check" })).toHaveAttribute("aria-pressed", "true");
@@ -194,7 +194,7 @@ test("checks and machines from the live lists", async ({ page }) => {
   await closePicker(page);
   await apply(page);
   await expect(page.getByText(/^HOMELAB: Checks added tools_photos/)).toBeVisible();
-  expect((await live(page)).layout.screens.homelab!.regions.checks!.options.checks).toEqual(["tools_photos"]);
+  expect((await live(page)).layout.pages.homelab!.regions.checks!.options.checks).toEqual(["tools_photos"]);
 
   await openRegion(page, "machines");
   ed = editor(page, /^Machines/);
@@ -204,18 +204,18 @@ test("checks and machines from the live lists", async ({ page }) => {
   await ed.getByRole("button", { name: "Disk", exact: true }).click();
   await apply(page);
   await expect(page.getByText(/^HOMELAB: Machines added pve/)).toBeVisible();
-  expect((await live(page)).layout.screens.homelab!.regions.machines!.options).toEqual({ machines: ["pve"], bars: ["cpu", "mem"] });
+  expect((await live(page)).layout.pages.homelab!.regions.machines!.options).toEqual({ machines: ["pve"], bars: ["cpu", "mem"] });
 });
 
-test("a new screen from a template: another widget per part, a date format, a symbol, a name, a colour", async ({ page }) => {
-  await signIn(page, "/layouts/living-room?new=screen");
-  const sheet = page.getByRole("dialog", { name: "New screen" });
+test("a new page from a template: another widget per part, a date format, a symbol, a name, a colour", async ({ page }) => {
+  await signIn(page, "/layouts/living-room?new=page");
+  const sheet = page.getByRole("dialog", { name: "New page" });
   await sheet.getByRole("button", { name: /Big and three/ }).click();
   await sheet.getByLabel("Name").fill("Eid");
-  await shot(page, "new-screen");
+  await shot(page, "new-page");
   await sheet.getByRole("button", { name: "Make it" }).click();
-  await expect(page).toHaveURL(/\/layouts\/living-room\/screens\/custom-1$/);
-  await expect(page.getByText("New screen Eid, applied to 1 wall")).toBeVisible();
+  await expect(page).toHaveURL(/\/layouts\/living-room\/pages\/custom-1$/);
+  await expect(page.getByText("New page Eid, applied to 1 screen")).toBeVisible();
   // Its four parts and the top bar.
   await expect(page.locator("[data-region]")).toHaveCount(5);
 
@@ -224,7 +224,7 @@ test("a new screen from a template: another widget per part, a date format, a sy
   let ed = editor(page, /^Date/);
   await ed.getByRole("button", { name: /^\d{4}-\d{2}-\d{2}$/ }).click();
   await apply(page);
-  await expect(page.getByText(/^Eid: Format iso, applied to 1 wall$/)).toBeVisible();
+  await expect(page.getByText(/^Eid: Format iso, applied to 1 screen$/)).toBeVisible();
 
   // Put a ticker in the second, pick its market, label it.
   await openRegion(page, "side2");
@@ -238,8 +238,8 @@ test("a new screen from a template: another widget per part, a date format, a sy
   await expect(ed.getByRole("button", { name: /^Symbol: Gold/ })).toBeVisible();
   await ed.getByLabel("Label").fill("Gold here");
   await apply(page);
-  await expect(page.getByText(/^Eid: Ticker in place of Now, applied to 1 wall$/)).toBeVisible();
-  expect((await live(page)).layout.screens["custom-1"]!.regions.side2).toEqual({ kind: "ticker", options: { symbol: "GC=F", label: "Gold here" } });
+  await expect(page.getByText(/^Eid: Ticker in place of Now, applied to 1 screen$/)).toBeVisible();
+  expect((await live(page)).layout.pages["custom-1"]!.regions.side2).toEqual({ kind: "ticker", options: { symbol: "GC=F", label: "Gold here" } });
 
   // A countdown in the third, its tile in a poster colour.
   await openRegion(page, "side3");
@@ -248,26 +248,26 @@ test("a new screen from a template: another widget per part, a date format, a sy
   await ed.getByRole("button", { name: "Countdown", exact: true }).click();
   await ed.getByRole("button", { name: "Pink", exact: true }).click();
   await apply(page);
-  await expect(page.getByText(/^Eid: Countdown in place of Next prayer, applied to 1 wall$/)).toBeVisible();
-  expect((await live(page)).layout.screens["custom-1"]!.regions.side3).toEqual({ kind: "countdown", options: { tile: "pink" } });
+  await expect(page.getByText(/^Eid: Countdown in place of Next prayer, applied to 1 screen$/)).toBeVisible();
+  expect((await live(page)).layout.pages["custom-1"]!.regions.side3).toEqual({ kind: "countdown", options: { tile: "pink" } });
 
   // Renamed, then gone.
-  await page.getByRole("button", { name: "Screen actions" }).click();
+  await page.getByRole("button", { name: "Page actions" }).click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
-  await page.getByRole("dialog", { name: "Rename screen" }).getByLabel("Name").fill("Feast");
-  await page.getByRole("dialog", { name: "Rename screen" }).getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("Renamed Feast, applied to 1 wall")).toBeVisible();
-  await page.getByRole("button", { name: "Screen actions" }).click();
-  await page.getByRole("menuitem", { name: "Delete screen" }).click();
-  await page.getByRole("dialog", { name: "Delete Feast?" }).getByRole("button", { name: "Delete screen" }).click();
+  await page.getByRole("dialog", { name: "Rename page" }).getByLabel("Name").fill("Feast");
+  await page.getByRole("dialog", { name: "Rename page" }).getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Renamed Feast, applied to 1 screen")).toBeVisible();
+  await page.getByRole("button", { name: "Page actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete page" }).click();
+  await page.getByRole("dialog", { name: "Delete Feast?" }).getByRole("button", { name: "Delete page" }).click();
   await expect(page).toHaveURL(/\/layouts\/living-room$/);
   expect((await live(page)).layout.custom).toEqual([]);
 });
 
 test("the desktop's keys: arrows between parts, Escape, Cmd Z", async ({ page }) => {
   test.skip(!isDesk(page), "the three panes are a desktop's");
-  await signIn(page, "/layouts/living-room/screens/weather");
-  // The screen's three parts and the top bar, on every screen.
+  await signIn(page, "/layouts/living-room/pages/weather");
+  // The page's three parts and the top bar, on every page.
   await expect(page.locator("[data-region]")).toHaveCount(4);
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/region=now/);
@@ -279,16 +279,16 @@ test("the desktop's keys: arrows between parts, Escape, Cmd Z", async ({ page })
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/region=/);
   await page.getByRole("button", { name: "60 s", exact: true }).click();
-  await expect(page.getByText("WEATHER on screen 60 s, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER on screen 60 s, applied to 1 screen")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByText("Undone")).toBeVisible();
-  await expect.poll(async () => ((await live(page)).layout.rotation as { screen: string; dwell: number }[])[4]!.dwell).toBe(14);
+  await expect.poll(async () => ((await live(page)).layout.rotation as { page: string; dwell: number }[])[4]!.dwell).toBe(14);
 });
 
 test("the rotation: Off by dragging, Play at four times", async ({ page }) => {
   await signIn(page, "/layouts/living-room");
   if (isDesk(page)) {
-    const money = page.locator('ol[aria-label="Rotation"] li[data-screen="money"]');
+    const money = page.locator('ol[aria-label="Rotation"] li[data-page="money"]');
     const off = page.getByRole("region", { name: "Off" });
     const a = (await money.boundingBox())!;
     const b = (await off.boundingBox())!;
@@ -298,29 +298,29 @@ test("the rotation: Off by dragging, Play at four times", async ({ page }) => {
     await page.mouse.move(b.x + 40, b.y + b.height / 2, { steps: 16 });
     await page.mouse.up();
   } else {
-    // A phone switches a screen off on its own page.
+    // A phone switches a page off on its own page.
     await page.getByRole("button", { name: /^MONEY, 7 in the loop/ }).click();
     await page.getByRole("switch", { name: "MONEY in the rotation" }).click();
     await page.goto("/layouts/living-room");
   }
-  await expect(page.getByRole("list", { name: "Off" }).locator('li[data-screen="money"]')).toBeVisible();
-  await expect(page.getByText("7 screens, 1 min 38 s a loop, on Living room")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Off" }).locator('li[data-page="money"]')).toBeVisible();
+  await expect(page.getByText("7 pages, 1 min 38 s a loop, on Living room")).toBeVisible();
   await shot(page, "rotation-off");
-  expect(((await live(page)).layout.rotation as { screen: string; enabled: boolean }[]).find((s) => s.screen === "money")!.enabled).toBe(false);
+  expect(((await live(page)).layout.rotation as { page: string; enabled: boolean }[]).find((s) => s.page === "money")!.enabled).toBe(false);
 
   await page.getByRole("button", { name: "Play the rotation" }).click();
   const play = page.getByRole("dialog", { name: "Play, four times as fast" });
-  await expect(play.getByText("NOW, 14 s on the wall")).toBeVisible();
-  await expect(play.getByText("HOMELAB, 14 s on the wall")).toBeVisible({ timeout: 6_000 });
+  await expect(play.getByText("NOW, 14 s on the screen")).toBeVisible();
+  await expect(play.getByText("HOMELAB, 14 s on the screen")).toBeVisible({ timeout: 6_000 });
   await shot(page, "play");
 });
 
 test("History: before and after with the change outlined, a compare slider, restore", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/weather");
+  await signIn(page, "/layouts/living-room/pages/weather");
   await openRegion(page, "tiles");
   await editor(page, /^Tiles/).getByRole("button", { name: "Rain", exact: true }).click();
   await apply(page);
-  await expect(page.getByText("WEATHER: Rain off, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER: Rain off, applied to 1 screen")).toBeVisible();
 
   await page.goto("/history");
   const pair = page.getByRole("button", { name: "Living room: WEATHER: Rain off. Compare" });
@@ -339,20 +339,20 @@ test("History: before and after with the change outlined, a compare slider, rest
   await shot(page, "history-compare");
   await sheet.getByRole("button", { name: "Close" }).last().click();
 
-  await page.getByRole("button", { name: "Living room: Started from the wall's config. Compare" }).locator("..").getByRole("button", { name: "Restore" }).click();
+  await page.getByRole("button", { name: "Living room: Started from the screen's config. Compare" }).locator("..").getByRole("button", { name: "Restore" }).click();
   await page.getByRole("dialog", { name: "Restore rev 1 of Living room?" }).getByRole("button", { name: "Restore" }).click();
-  await expect(page.getByText("Applied to 1 wall")).toBeVisible();
-  await expect.poll(async () => (await live(page)).layout.screens.weather?.regions.tiles ?? null).toBeNull();
+  await expect(page.getByText("Applied to 1 screen")).toBeVisible();
+  await expect.poll(async () => (await live(page)).layout.pages.weather?.regions.tiles ?? null).toBeNull();
 });
 
 test("a phone fits 375 by 667 on every new page, sheets open", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/weather?region=tiles");
+  await signIn(page, "/layouts/living-room/pages/weather?region=tiles");
   for (const r of [
-    "/layouts/living-room/screens/weather?region=tiles",
-    "/layouts/living-room/screens/now?region=slab",
-    "/layouts/living-room/screens/sky?region=prayer",
+    "/layouts/living-room/pages/weather?region=tiles",
+    "/layouts/living-room/pages/now?region=slab",
+    "/layouts/living-room/pages/sky?region=prayer",
     "/layouts/living-room?play=1",
-    "/walls/living-room",
+    "/screens/living-room",
   ]) {
     await page.goto(r);
     await page.waitForLoadState("networkidle");
@@ -366,8 +366,8 @@ test("a phone fits 375 by 667 on every new page, sheets open", async ({ page }) 
   }
 });
 
-test("the Vesper version, once and quietly: the rail, or the foot of Walls on a phone, and Settings", async ({ page }) => {
-  await signIn(page, "/walls");
+test("the Vesper version, once and quietly: the rail, or the foot of Screens on a phone, and Settings", async ({ page }) => {
+  await signIn(page, "/screens");
   const line = page.locator("[data-version]");
   if (isPhone(page)) {
     await expect(page.getByRole("main").locator("[data-version]")).toHaveText("v0.0.0");

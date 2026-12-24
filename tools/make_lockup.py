@@ -4,7 +4,7 @@
     python3 tools/make_lockup.py           # needs fonttools + brotli, as tools/make_fonts.py
 
 The mark is assets/brand/vesper-mono.svg's geometry (64 by 64). The word is Inter at weight 800
-from assets/fonts-src/Inter-latin.woff2, tracked 0.08 em like the wall's top bar, turned into
+from assets/fonts-src/Inter-latin.woff2, tracked 0.08 em like the screen's top bar, turned into
 paths so the SVG needs no font where it is shown. Writes docs/assets/vesper-lockup-light.svg (ink,
 for a light page) and vesper-lockup-dark.svg (paper, for a dark one).
 """

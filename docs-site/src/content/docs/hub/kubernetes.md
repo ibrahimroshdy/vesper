@@ -1,6 +1,6 @@
 ---
 title: Kubernetes
-description: Run Vesper, the self-hosted wall dashboard, on Kubernetes or K3s - plain manifests, with one Deployment, two volumes, two Services, an Ingress.
+description: Run Vesper, the self-hosted screen dashboard, on Kubernetes or K3s - plain manifests, with one Deployment, two volumes, two Services, an Ingress.
 ---
 
 `deploy/kubernetes/` in the repository: plain manifests and a Kustomize file. Edit four things,
@@ -25,7 +25,7 @@ cd vesper
 
 1. `kustomization.yaml`: `newTag` to the release you run, `vX.Y.Z` ([the
    newest](/docs/hub/docker/#find-the-release)).
-2. `vesper.yaml`: `VESPER_WALL_URL` to a node's LAN address and the walls' NodePort,
+2. `vesper.yaml`: `VESPER_HUB_URL` to a node's LAN address and the screens' NodePort,
    `http://192.168.1.10:30790`, and `VESPER_PANEL_URL` to the panel's host below.
 3. `ingress.yaml`: your host (`vesper.example.com`), your ingress class, your certificate.
 4. `dashboard.yaml`: your place and your sources. The place is read on the first start only; after
@@ -47,12 +47,12 @@ folder. The hub starts without a password: next, [make one](#the-password).
 
 | Part | What | Why |
 |---|---|---|
-| Deployment `vesper` | One replica, `Recreate`, uid 1000, read-only root, every capability dropped | SQLite on a ReadWriteOnce volume: two pods writing one file is corruption. Walls draw through the seconds the hub is away |
+| Deployment `vesper` | One replica, `Recreate`, uid 1000, read-only root, every capability dropped | SQLite on a ReadWriteOnce volume: two pods writing one file is corruption. Screens draw through the seconds the hub is away |
 | Claim `vesper-data` | 1Gi at `/data` | `vesper.db`: a layout is a few KB, years of edits a few MB |
 | Claim `vesper-backups` | 1Gi at `/backups` | 14 nightly database copies and 14 YAML exports ([backups](/docs/hub/backups/)) |
 | ConfigMap `vesper-config` | `dashboard.yaml` at `/config/dashboard.yaml`, from `configMapGenerator` | Its name carries a hash of the content, so an edit rolls the pod: the hub reads the config once, at start |
 | Service `vesper` | ClusterIP, port 8080 | The panel and the docs, behind the Ingress |
-| Service `vesper-walls` | NodePort 30790 (any free port from 30000 to 32767) | The walls' door, plain HTTP on every node's address |
+| Service `vesper-screens` | NodePort 30790 (any free port from 30000 to 32767) | The screens' door, plain HTTP on every node's address |
 | Ingress `vesper` | TLS for `vesper.example.com` | The panel over HTTPS, with `VESPER_COOKIE_SECURE=1` set in the Deployment |
 
 Requests 20m CPU and 48Mi, limit 192Mi ([requirements](/docs/hub/requirements/)). Probes:
@@ -61,16 +61,16 @@ stops the process before it listens, naming the key: a CrashLoopBackOff with one
 
 ## Two doors
 
-The panel goes through the Ingress, with TLS. Walls do not: a drawing wall speaks only plain HTTP
-(no TLS client, on purpose), and a wall should keep drawing whether or not your DNS, ingress
-controller or certificate is up. So walls get their own Service, a NodePort on every node, and
-`VESPER_WALL_URL` names it. A `LoadBalancer` Service with a fixed LAN address works as well. More
+The panel goes through the Ingress, with TLS. Screens do not: a installed screen speaks only plain HTTP
+(no TLS client, on purpose), and a screen should keep drawing whether or not your DNS, ingress
+controller or certificate is up. So screens get their own Service, a NodePort on every node, and
+`VESPER_HUB_URL` names it. A `LoadBalancer` Service with a fixed LAN address works as well. More
 in [reverse proxy](/docs/hub/reverse-proxy/).
 
 ## The password
 
 The Deployment reads `VESPER_PASSWORD_HASH` from a Secret named `vesper`, and starts without it
-(sign-in answers 503, walls still work). The Secret goes in the `vesper` namespace, so apply the
+(sign-in answers 503, screens still work). The Secret goes in the `vesper` namespace, so apply the
 manifests first. Make the hash, then the Secret, and never commit it in plain text:
 
 ```sh

@@ -1,4 +1,4 @@
-//! The prepared pictures on disk (decision D47): one JPEG a photo and wall size, under
+//! The prepared pictures on disk (decision D47): one JPEG a photo and screen size, under
 //! `DATA_DIR/photos/cache`, at most `cacheMb` of them. The least recently shown go first. The
 //! cache is only a cache: deleting the folder costs nothing but preparing again.
 
@@ -10,7 +10,7 @@ use std::time::SystemTime;
 
 /// Safe to share. Its lock covers the bookkeeping and the renames and removals that go with
 /// it (so a picture written again is never removed by an eviction racing it), never the reading
-/// or writing of a picture; how much it holds is read without it (each wall's poll reads it).
+/// or writing of a picture; how much it holds is read without it (each screen's poll reads it).
 /// Every call that touches the disk runs on a blocking thread.
 pub struct DiskCache {
     dir: PathBuf,
@@ -241,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn walls_share_the_cache_and_what_it_holds_is_read_without_waiting_on_its_files() {
+    fn screens_share_the_cache_and_what_it_holds_is_read_without_waiting_on_its_files() {
         let d = dir("shared");
         let c = std::sync::Arc::new(DiskCache::open(&d, 2000).unwrap());
         let threads: Vec<_> = (0..8u8)

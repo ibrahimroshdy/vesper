@@ -1,5 +1,5 @@
 /**
- * Layouts: name, the walls using it, the last change. Search, filter (in use or not), group and
+ * Layouts: name, the screens using it, the last change. Search, filter (in use or not), group and
  * pages in the URL. New layout from a template or a copy of another. Templates sit here too.
  */
 import { useEffect, useState } from "react";
@@ -35,14 +35,14 @@ export default function LayoutsPage() {
   const found = (layouts.data ?? []).filter(
     (l) =>
       (!q || l.name.toLowerCase().includes(q) || l.slug.includes(q)) &&
-      (!state.use || (state.use === "used" ? l.walls.length > 0 : l.walls.length === 0)),
+      (!state.use || (state.use === "used" ? l.screens.length > 0 : l.screens.length === 0)),
   );
   const items = found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const groups: { title: string | null; items: LayoutListItem[] }[] =
     state.group === "use"
       ? [
-          { title: "In use", items: items.filter((l) => l.walls.length) },
-          { title: "Not in use", items: items.filter((l) => !l.walls.length) },
+          { title: "In use", items: items.filter((l) => l.screens.length) },
+          { title: "Not in use", items: items.filter((l) => !l.screens.length) },
         ].filter((g) => g.items.length)
       : [{ title: null, items }];
 
@@ -54,7 +54,7 @@ export default function LayoutsPage() {
         </Button>
       </BarActions>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body">A layout is a whole wall. Walls that share one change together.</p>
+        <p className="text-body">A layout is a whole screen. Screens that share one change together.</p>
         <ButtonLink to="/templates" viewTransition small>
           Templates
         </ButtonLink>
@@ -101,7 +101,7 @@ export default function LayoutsPage() {
                   key={l.slug}
                   to={`/layouts/${encodeURIComponent(l.slug)}`}
                   title={l.name}
-                  subtitle={l.walls.length ? `On ${l.walls.join(", ")}` : "No wall uses it"}
+                  subtitle={l.screens.length ? `On ${l.screens.join(", ")}` : "No screen uses it"}
                   trailing={`Changed ${when(l.updatedAt)}`}
                 />
               ))}

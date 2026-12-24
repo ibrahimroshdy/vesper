@@ -1,5 +1,5 @@
 /**
- * The shell: the wall's two black bars become the panel's top bar and dock (spec, "The
+ * The shell: the screen's two black bars become the panel's top bar and dock (spec, "The
  * panel's design"; after TREK's MobileShell).
  *
  * Phone (below 768 px, or a phone on its side): a black top bar floats 12 px under the safe
@@ -8,13 +8,13 @@
  * is the only scroller, padded clear of both. The tab you are on is a yellow block; tapping
  * it again scrolls to the top.
  *
- * Tablet and desktop: a black sidebar, 240 px with the walls listed live under Walls, folding to an
+ * Tablet and desktop: a black sidebar, 240 px with the screens listed live under Screens, folding to an
  * 88 px rail of glyphs over their names (the browser mockups), and a black top bar
  * across the content. Content is centred at 80 rem.
  */
 import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useWalls } from "../api";
+import { useScreens } from "../api";
 import { NAV, pageMeta, tabFor } from "../lib/nav";
 import { cn } from "../lib/utils";
 import { Mark } from "./brand";
@@ -165,7 +165,7 @@ function Sidebar() {
   return (
     <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto bg-black text-white md:flex rail:w-[88px]">
       <div className="flex min-h-[64px] items-center gap-2 pl-4 pr-2 rail:flex-col rail:justify-center rail:gap-1 rail:px-0 rail:py-2">
-        <Link to="/walls" viewTransition aria-label="Vesper, Walls" className="flex min-w-0 flex-1 items-center gap-2 text-accent rail:flex-none">
+        <Link to="/screens" viewTransition aria-label="Vesper, Screens" className="flex min-w-0 flex-1 items-center gap-2 text-accent rail:flex-none">
           <Mark size={28} />
           <span className="text-title font-black tracking-wide text-white rail:hidden">VESPER</span>
         </Link>
@@ -190,7 +190,7 @@ function Sidebar() {
                 <NavGlyph to={t.to} className="h-5 w-5 shrink-0" />
                 <span>{t.label}</span>
               </NavLink>
-              {t.to === "/walls" && <SidebarWalls />}
+              {t.to === "/screens" && <SidebarScreens />}
             </div>
           );
         })}
@@ -200,20 +200,20 @@ function Sidebar() {
   );
 }
 
-/** The walls, live, under Walls in the open sidebar (spec B2b): a status square and the name. */
-function SidebarWalls() {
-  const walls = useWalls({});
+/** The screens, live, under Screens in the open sidebar (spec B2b): a status square and the name. */
+function SidebarScreens() {
+  const screens = useScreens({});
   const { pathname } = useLocation();
-  const items = walls.data?.items ?? [];
+  const items = screens.data?.items ?? [];
   if (items.length === 0) return null;
   return (
-    <ul aria-label="Your walls" className="grid gap-px pb-1 pl-8 rail:hidden">
+    <ul aria-label="Your screens" className="grid gap-px pb-1 pl-8 rail:hidden">
       {items.map((w) => {
-        const here = pathname === `/walls/${w.slug}`;
+        const here = pathname === `/screens/${w.slug}`;
         return (
           <li key={w.slug}>
             <Link
-              to={`/walls/${encodeURIComponent(w.slug)}`}
+              to={`/screens/${encodeURIComponent(w.slug)}`}
               viewTransition
               aria-current={here ? "page" : undefined}
               className={cn("press flex min-h-[36px] items-center gap-2 px-2 text-small font-bold", here ? "bg-white/15 text-white" : "text-white hover:bg-white/10")}

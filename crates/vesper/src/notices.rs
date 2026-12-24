@@ -3,7 +3,7 @@
 //! third-party component with its licence, written by `tools/make_notices.py`).
 //!
 //! The server answers `/licence.txt` (the licence) and `/notices.txt` (the NOTICE, then the
-//! third-party notices) with or without `DATA_DIR`; `vesper notices` prints all three, so a wall
+//! third-party notices) with or without `DATA_DIR`; `vesper notices` prints all three, so a screen
 //! binary, which is the same program, carries them too.
 
 use axum::http::header;

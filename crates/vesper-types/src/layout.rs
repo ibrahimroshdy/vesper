@@ -1,12 +1,12 @@
-//! A wall's layout: which screens rotate and in what order, how long each stays, the colour it
+//! A screen's layout: which pages rotate and in what order, how long each stays, the colour it
 //! wears, the theme, the formats, the zones and the tickers. It travels as JSON (camelCase) from
-//! the hub to the wall, and `Layout::default()` is the wall as it was before layouts existed.
+//! the hub to the screen, and `Layout::default()` is the screen as it was before layouts existed.
 //!
-//! Fields left out of a layout take their defaults, and unknown fields are ignored, so a wall
+//! Fields left out of a layout take their defaults, and unknown fields are ignored, so a screen
 //! one release behind the hub still reads what it is sent.
 //!
 //! v2 (spec 2026-11-12, contract C1) adds the units, the layout's home place, the widget each
-//! screen region holds and screens made on the phone. A v0.1.25 layout has none of these and
+//! page region holds and pages made on the phone. A v0.1.25 layout has none of these and
 //! reads as it always did. What `vesper-types` cannot check alone (that a widget exists, fits its
 //! region and its options are right) is checked by `vesper_core::widgets::validate`, which also
 //! runs `Layout::validate`.
@@ -16,12 +16,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
-/// Every screen the wall can show, by its wire id, in the default rotation order.
-pub const SCREENS: [&str; 8] = [
+/// Every page the screen can show, by its wire id, in the default rotation order.
+pub const PAGES: [&str; 8] = [
     "now", "homelab", "world", "sky", "weather", "markets", "money", "ahead",
 ];
 
-/// Seconds a screen stays up unless its slot says otherwise.
+/// Seconds a page stays up unless its slot says otherwise.
 pub const DEFAULT_DWELL_SECS: u32 = 14;
 /// The shortest and longest dwell a layout may ask for.
 pub const MIN_DWELL_SECS: u32 = 8;
@@ -44,16 +44,16 @@ pub const DEFAULT_MONEY: [&str; 6] = ["^CASE30", "EGP=X", "GC=F", "SI=F", "BZ=F"
 /// MONEY on a new layout (`vesper_core::widgets::fresh_layout`): metals and oil, no one
 /// country's index or currency. `DEFAULT_MONEY` stays what a stored layout without `money` means.
 pub const NEUTRAL_MONEY: [&str; 4] = ["GC=F", "SI=F", "BZ=F", "CL=F"];
-/// The screens a new layout starts with switched off: MARKETS and MONEY read quotes from an
+/// The pages a new layout starts with switched off: MARKETS and MONEY read quotes from an
 /// unofficial Yahoo Finance endpoint (personal use, not licensed for redistribution), so the
 /// owner turns them on.
-pub const OPT_IN_SCREENS: [&str; 2] = ["markets", "money"];
-/// A screen made on the phone is `custom-<n>`, n from 1, no leading zero.
+pub const OPT_IN_PAGES: [&str; 2] = ["markets", "money"];
+/// A page made on the phone is `custom-<n>`, n from 1, no leading zero.
 pub const CUSTOM_PREFIX: &str = "custom-";
-/// The longest name a custom screen may have: it is its tab on the wall.
-pub const MAX_SCREEN_NAME: usize = 12;
+/// The longest name a custom page may have: it is its tab on the screen.
+pub const MAX_PAGE_NAME: usize = 12;
 
-/// Whether `id` is a custom screen id (`custom-1`, `custom-27`), whether or not it exists.
+/// Whether `id` is a custom page id (`custom-1`, `custom-27`), whether or not it exists.
 pub fn is_custom_id(id: &str) -> bool {
     custom_number(id).is_some()
 }
@@ -70,41 +70,52 @@ pub fn custom_number(id: &str) -> Option<u16> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Layout {
-    /// The rotation, in order. A screen left out never shows.
+    /// The rotation, in order. A page left out never shows.
     pub rotation: Vec<Slot>,
     pub theme: ThemeChoice,
     pub formats: Formats,
     pub zones: LayoutZones,
-    /// MARKETS tickers, in wall order.
+    /// MARKETS tickers, in screen order.
     pub markets: Vec<String>,
-    /// MONEY tickers, in wall order.
+    /// MONEY tickers, in screen order.
     pub money: Vec<String>,
     /// v2: wind and rain units (weather widgets may override them).
     pub units: Units,
     /// v2: the layout's place, for its clock, sun, weather and prayers. `None` is the place of
     /// `zones.home` (Cairo by default), as before v2.
     pub home: Option<Place>,
-    /// v2: the widget in each region, per built-in or custom screen id. A screen or a region
+    /// v2: the widget in each region, per built-in or custom page id. A page or a region
     /// left out keeps its template's widget, with the widget's default options.
-    pub screens: BTreeMap<String, ScreenSpec>,
-    /// v2: screens made on the phone, rotated like any other once a slot names them.
-    pub custom: Vec<CustomScreen>,
+    /// Layouts saved before 0.7 say `screens`.
+    #[serde(alias = "screens")]
+    pub pages: BTreeMap<String, PageSpec>,
+    /// v2: pages made on the phone, rotated like any other once a slot names them.
+    pub custom: Vec<CustomPage>,
     /// The daily rhythm, prayer settings and holidays (spec 2026-11-12-vesper-your-calendar).
     pub calendar: Calendar,
-    /// The top bar's options (the `top-bar` widget's), on every screen; those left out take the
+    /// The top bar's options (the `top-bar` widget's), on every page; those left out take the
     /// widget's defaults: since decision W13 (2026-11-13) the date beside the clock with the short
     /// weekday and no year ("Fri 13 November"), so a layout with no bar, or `bar: null`, shows it
     /// and one that saved `date: false` keeps it off. Checked by vesper-core.
     #[serde(
         skip_serializing_if = "Map::is_empty",
-        deserialize_with = "null_is_empty"
+        deserialize_with = "bar_options"
     )]
     pub bar: Map<String, Value>,
 }
 
-/// `null` reads as an empty map: no options set, every one its default.
-fn null_is_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
-    Ok(Option::<Map<String, Value>>::deserialize(d)?.unwrap_or_default())
+/// `null` reads as an empty map: no options set, every one its default. The left side's two names
+/// are `screen-name` and `page-name`; layouts saved before 0.7 say `wall` and `screen`.
+fn bar_options<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
+    let mut m = Option::<Map<String, Value>>::deserialize(d)?.unwrap_or_default();
+    if let Some(left) = m.get_mut("left") {
+        match left.as_str() {
+            Some("wall") => *left = "screen-name".into(),
+            Some("screen") => *left = "page-name".into(),
+            _ => {}
+        }
+    }
+    Ok(m)
 }
 
 #[derive(
@@ -186,10 +197,10 @@ impl Place {
     }
 }
 
-/// The widget in each region of one screen, by region id.
+/// The widget in each region of one page, by region id.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct ScreenSpec {
+pub struct PageSpec {
     pub regions: BTreeMap<String, WidgetSpec>,
 }
 
@@ -203,34 +214,35 @@ pub struct WidgetSpec {
     pub options: Map<String, Value>,
 }
 
-/// A screen made on the phone: a template whose regions take widgets.
+/// A page made on the phone: a template whose regions take widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CustomScreen {
+pub struct CustomPage {
     /// `custom-<n>`.
     pub id: String,
-    /// Its tab on the wall, at most `MAX_SCREEN_NAME` characters.
+    /// Its tab on the screen, at most `MAX_PAGE_NAME` characters.
     pub name: String,
     /// A template id (`"hero-3"`).
     pub template: String,
 }
 
-/// One screen's place in the rotation.
+/// One page's place in the rotation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Slot {
-    /// A `SCREENS` id.
-    pub screen: String,
+    /// A `PAGES` id. Layouts saved before 0.7 say `screen`.
+    #[serde(alias = "screen")]
+    pub page: String,
     pub enabled: bool,
     /// Seconds it stays up, `MIN_DWELL_SECS..=MAX_DWELL_SECS`.
     pub dwell: u32,
-    /// The colour the screen's field wears instead of its own; `null` keeps its own.
+    /// The colour the page's field wears instead of its own; `null` keeps its own.
     #[serde(default)]
     pub colour: Option<Poster>,
 }
 
-/// A screen's field colour, from the wall's own palette. Each has a day and a night colour, so
-/// the wall keeps following the sun whatever is chosen.
+/// A page's field colour, from the screen's own palette. Each has a day and a night colour, so
+/// the screen keeps following the sun whatever is chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Poster {
@@ -270,18 +282,18 @@ impl Poster {
         }
     }
 
-    /// Whether this colour can be the field of `screen` and still clear every contrast floor
-    /// at every hour, against what that screen draws straight onto its field. The table is
+    /// Whether this colour can be the field of `page` and still clear every contrast floor
+    /// at every hour, against what that page draws straight onto its field. The table is
     /// computed by the palette, and `vesper-core`'s tests fail if the two ever disagree.
-    pub fn fits(self, screen: &str) -> bool {
+    pub fn fits(self, page: &str) -> bool {
         FITS.iter()
-            .find(|(s, _)| *s == screen)
+            .find(|(s, _)| *s == page)
             .is_some_and(|(_, ok)| ok.contains(&self))
     }
 }
 
 use Poster::*;
-/// Which posters each screen can wear (see `Poster::fits`). The homelab wears its status. WORLD
+/// Which posters each page can wear (see `Poster::fits`). The homelab wears its status. WORLD
 /// keeps its blue: on every other colour the land of the map disappears at some hour. SKY draws
 /// its arc, hour labels and prayer ticks straight onto the field, which only yellow, sky and pink
 /// carry at every hour.
@@ -468,7 +480,7 @@ impl Default for LayoutZones {
     }
 }
 
-/// What a wall's display can show: the hub renders frames for it.
+/// What a screen's display can show: the hub renders frames for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
@@ -519,10 +531,10 @@ impl std::error::Error for LayoutError {}
 impl Default for Layout {
     fn default() -> Self {
         Self {
-            rotation: SCREENS
+            rotation: PAGES
                 .iter()
                 .map(|s| Slot {
-                    screen: (*s).into(),
+                    page: (*s).into(),
                     enabled: true,
                     dwell: DEFAULT_DWELL_SECS,
                     colour: None,
@@ -535,7 +547,7 @@ impl Default for Layout {
             money: DEFAULT_MONEY.map(String::from).to_vec(),
             units: Units::default(),
             home: None,
-            screens: BTreeMap::new(),
+            pages: BTreeMap::new(),
             custom: Vec::new(),
             calendar: Calendar::default(),
             bar: Map::new(),
@@ -544,12 +556,12 @@ impl Default for Layout {
 }
 
 impl Layout {
-    /// The slot for a screen id, enabled or not.
-    pub fn slot(&self, screen: &str) -> Option<&Slot> {
-        self.rotation.iter().find(|s| s.screen == screen)
+    /// The slot for a page id, enabled or not.
+    pub fn slot(&self, page: &str) -> Option<&Slot> {
+        self.rotation.iter().find(|s| s.page == page)
     }
 
-    /// The zone the wall's clock keeps: the home place's, else `zones.home`.
+    /// The zone the screen's clock keeps: the home place's, else `zones.home`.
     pub fn home_zone(&self) -> &str {
         self.home
             .as_ref()
@@ -557,25 +569,23 @@ impl Layout {
             .unwrap_or(&self.zones.home)
     }
 
-    /// A custom screen by its id.
-    pub fn custom_screen(&self, id: &str) -> Option<&CustomScreen> {
+    /// A custom page by its id.
+    pub fn custom_page(&self, id: &str) -> Option<&CustomPage> {
         self.custom.iter().find(|c| c.id == id)
     }
 
-    /// Whether `id` names a screen this layout can show: built in, or one of its custom screens.
-    pub fn is_screen(&self, id: &str) -> bool {
-        SCREENS.contains(&id) || self.custom_screen(id).is_some()
+    /// Whether `id` names a page this layout can show: built in, or one of its custom pages.
+    pub fn is_page(&self, id: &str) -> bool {
+        PAGES.contains(&id) || self.custom_page(id).is_some()
     }
 
-    /// Whether the layout chose widgets for this screen itself (then its poster is a question
+    /// Whether the layout chose widgets for this page itself (then its poster is a question
     /// for those widgets, answered by vesper-core).
-    pub fn has_widget_choices(&self, screen: &str) -> bool {
-        self.screens
-            .get(screen)
-            .is_some_and(|s| !s.regions.is_empty())
+    pub fn has_widget_choices(&self, page: &str) -> bool {
+        self.pages.get(page).is_some_and(|s| !s.regions.is_empty())
     }
 
-    /// The same layout with every screen staying `secs` (the kiosk's `--dwell`).
+    /// The same layout with every page staying `secs` (the kiosk's `--dwell`).
     pub fn with_dwell(mut self, secs: u32) -> Self {
         for s in &mut self.rotation {
             s.dwell = secs;
@@ -585,54 +595,51 @@ impl Layout {
 
     /// The first problem, by its dotted key, or `Ok`.
     pub fn validate(&self) -> Result<(), LayoutError> {
-        // Custom screens first: the rotation names them.
+        // Custom pages first: the rotation names them.
         for (i, c) in self.custom.iter().enumerate() {
             let at = |field: &str| format!("custom[{i}].{field}");
             if !is_custom_id(&c.id) {
                 return Err(LayoutError::new(
                     at("id"),
-                    format!("{:?} is not a custom screen id like custom-1", c.id),
+                    format!("{:?} is not a custom page id like custom-1", c.id),
                 ));
             }
             if self.custom[..i].iter().any(|p| p.id == c.id) {
                 return Err(LayoutError::new(
                     at("id"),
-                    format!("{} is already a screen", c.id),
+                    format!("{} is already a page", c.id),
                 ));
             }
             let name = c.name.trim();
             if name.is_empty() {
-                return Err(LayoutError::new(at("name"), "a screen needs a name"));
+                return Err(LayoutError::new(at("name"), "a page needs a name"));
             }
-            if c.name.chars().count() > MAX_SCREEN_NAME {
+            if c.name.chars().count() > MAX_PAGE_NAME {
                 return Err(LayoutError::new(
                     at("name"),
-                    format!("at most {MAX_SCREEN_NAME} characters: it is the screen's tab"),
+                    format!("at most {MAX_PAGE_NAME} characters: it is the page's tab"),
                 ));
             }
             if c.template.is_empty() {
-                return Err(LayoutError::new(
-                    at("template"),
-                    "a screen needs a template",
-                ));
+                return Err(LayoutError::new(at("template"), "a page needs a template"));
             }
         }
         for (i, s) in self.rotation.iter().enumerate() {
             let at = |field: &str| format!("rotation[{i}].{field}");
-            if !self.is_screen(&s.screen) {
+            if !self.is_page(&s.page) {
                 return Err(LayoutError::new(
-                    at("screen"),
+                    at("page"),
                     format!(
-                        "unknown screen {:?}; expected one of {} or a custom screen",
-                        s.screen,
-                        SCREENS.join(", ")
+                        "unknown page {:?}; expected one of {} or a custom page",
+                        s.page,
+                        PAGES.join(", ")
                     ),
                 ));
             }
-            if self.rotation[..i].iter().any(|p| p.screen == s.screen) {
+            if self.rotation[..i].iter().any(|p| p.page == s.page) {
                 return Err(LayoutError::new(
-                    at("screen"),
-                    format!("{} is already in the rotation", s.screen),
+                    at("page"),
+                    format!("{} is already in the rotation", s.page),
                 ));
             }
             if !(MIN_DWELL_SECS..=MAX_DWELL_SECS).contains(&s.dwell) {
@@ -642,32 +649,29 @@ impl Layout {
                 ));
             }
             if let Some(c) = s.colour {
-                if s.screen == "homelab" {
+                if s.page == "homelab" {
                     return Err(LayoutError::new(
                         at("colour"),
-                        "the homelab screen wears its status colour",
+                        "the homelab page wears its status colour",
                     ));
                 }
-                // A custom screen, or a built-in one with its own widget choices, is checked
+                // A custom page, or a built-in one with its own widget choices, is checked
                 // against its widgets by vesper-core.
-                let widgets_decide = is_custom_id(&s.screen) || self.has_widget_choices(&s.screen);
-                if !widgets_decide && !c.fits(&s.screen) {
+                let widgets_decide = is_custom_id(&s.page) || self.has_widget_choices(&s.page);
+                if !widgets_decide && !c.fits(&s.page) {
                     return Err(LayoutError::new(
                         at("colour"),
                         format!(
-                            "{} leaves too little contrast for what the {} screen draws on it",
+                            "{} leaves too little contrast for what the {} page draws on it",
                             c.id(),
-                            s.screen
+                            s.page
                         ),
                     ));
                 }
             }
         }
         if !self.rotation.iter().any(|s| s.enabled) {
-            return Err(LayoutError::new(
-                "rotation",
-                "switch on at least one screen",
-            ));
+            return Err(LayoutError::new("rotation", "switch on at least one page"));
         }
         if !is_zone(&self.zones.home) {
             return Err(LayoutError::new(
@@ -688,23 +692,23 @@ impl Layout {
                 .map_err(|(field, m)| LayoutError::new(format!("home.{field}"), m))?;
         }
         self.calendar.validate()?;
-        for (id, spec) in &self.screens {
-            if !self.is_screen(id) {
+        for (id, spec) in &self.pages {
+            if !self.is_page(id) {
                 return Err(LayoutError::new(
-                    format!("screens.{id}"),
-                    format!("there is no screen {id:?}"),
+                    format!("pages.{id}"),
+                    format!("there is no page {id:?}"),
                 ));
             }
             for (region, w) in &spec.regions {
                 if region.is_empty() {
                     return Err(LayoutError::new(
-                        format!("screens.{id}.regions"),
+                        format!("pages.{id}.regions"),
                         "a region id is never empty",
                     ));
                 }
                 if w.kind.is_empty() {
                     return Err(LayoutError::new(
-                        format!("screens.{id}.regions.{region}.kind"),
+                        format!("pages.{id}.regions.{region}.kind"),
                         "a region needs a widget",
                     ));
                 }

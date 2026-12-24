@@ -1,4 +1,4 @@
-//! The hub's calendar feeds on the wall (decisions W17 to W21): each event carries its feed's
+//! The hub's calendar feeds on the screen (decisions W17 to W21): each event carries its feed's
 //! marker, a small flat square or strip that always sits on black and clears 3:1 there at every
 //! hour; AHEAD and the countdown show when an event ends and that one is under way; the Agenda
 //! lists today and the next days by day. At day, dusk, night and deep, on every display-fit panel
@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use vesper_core::gfx::Stage;
 use vesper_core::palette::{Palette, Rgb, Theme};
-use vesper_core::scene::{Model, Renderer, Screen};
+use vesper_core::scene::{Model, Page, Renderer};
 use vesper_core::widgets::placements_on;
 use vesper_types::{Layout, MarkerColour, ThemeChoice, WidgetSet};
 
@@ -75,7 +75,7 @@ const PANELS: [(u32, u32); 6] = [
     (1280, 800),
 ];
 
-/// The layout's custom screens: the agenda over the whole content (custom-1), in NOW's big
+/// The layout's custom pages: the agenda over the whole content (custom-1), in NOW's big
 /// region with a countdown and a small agenda in the cards (custom-2), and in a grid block
 /// (custom-3).
 fn layout(agenda: Value) -> Layout {
@@ -87,12 +87,12 @@ fn layout(agenda: Value) -> Layout {
             {"id": "custom-3", "name": "Grid", "template": "grid-2x2"}
         ],
         "rotation": [
-            {"screen": "now", "enabled": true, "dwell": 14},
-            {"screen": "custom-1", "enabled": true, "dwell": 14},
-            {"screen": "custom-2", "enabled": true, "dwell": 14},
-            {"screen": "custom-3", "enabled": true, "dwell": 14}
+            {"page": "now", "enabled": true, "dwell": 14},
+            {"page": "custom-1", "enabled": true, "dwell": 14},
+            {"page": "custom-2", "enabled": true, "dwell": 14},
+            {"page": "custom-3", "enabled": true, "dwell": 14}
         ],
-        "screens": {
+        "pages": {
             "custom-1": {"regions": {"hero": spec("agenda", &agenda)}},
             "custom-2": {"regions": {
                 "hero": spec("agenda", &agenda),
@@ -106,21 +106,21 @@ fn layout(agenda: Value) -> Layout {
     .unwrap()
 }
 
-fn screens() -> [Screen; 4] {
+fn pages() -> [Page; 4] {
     [
-        Screen::Ahead,
-        Screen::Custom(1),
-        Screen::Custom(2),
-        Screen::Custom(3),
+        Page::Ahead,
+        Page::Custom(1),
+        Page::Custom(2),
+        Page::Custom(3),
     ]
 }
 
-fn texts(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str) -> Vec<String> {
+fn texts(l: &Layout, w: &WidgetSet, page: Page, iso: &str) -> Vec<String> {
     let mut r = Renderer::new(1280, 800);
     r.record_text(true);
     let mut m = Model::new(t(iso), l, w);
     m.rev = 1;
-    m.pin = Some(screen);
+    m.pin = Some(page);
     r.render(&m);
     r.drawn_boxes().iter().map(|b| b.text.clone()).collect()
 }
@@ -239,22 +239,19 @@ fn every_marker_sits_on_black_at_day_night_and_deep() {
         let mut l = layout(json!({}));
         l.theme = choice;
         let p = Palette::at(theme.elevation(0.0));
-        for screen in screens() {
+        for page in pages() {
             for (pw, ph) in [(1280u32, 800u32), (1920, 1080)] {
                 let mut r = Renderer::new(pw, ph);
                 let mut m = Model::new(t(NOON), &l, &w);
                 m.rev = 1;
-                m.pin = Some(screen);
+                m.pin = Some(page);
                 r.render(&m);
                 let (found, problems) = markers_on_black(r.rgba(), (pw, ph), &p);
-                assert!(
-                    found >= 2,
-                    "{screen:?} {pw}x{ph} {theme:?}: {found} markers"
-                );
+                assert!(found >= 2, "{page:?} {pw}x{ph} {theme:?}: {found} markers");
                 bad.extend(
                     problems
                         .into_iter()
-                        .map(|s| format!("{screen:?} {pw}x{ph} {theme:?}: {s}")),
+                        .map(|s| format!("{page:?} {pw}x{ph} {theme:?}: {s}")),
                 );
             }
         }
@@ -281,7 +278,7 @@ fn every_calendar_view_reads_at_every_hour_size_and_text_scale() {
             let st = Stage::of(pw, ph, scale);
             let mut r = Renderer::with_scale(pw, ph, scale);
             r.record_text(true);
-            for screen in screens() {
+            for page in pages() {
                 for (when, iso) in INSTANTS {
                     let el = vesper_core::astro::solar_elevation(
                         (t(iso) / 60.0).floor() * 60.0,
@@ -290,14 +287,14 @@ fn every_calendar_view_reads_at_every_hour_size_and_text_scale() {
                     );
                     let mut m = Model::new(t(iso), &l, &w);
                     m.rev = 1;
-                    m.pin = Some(screen);
+                    m.pin = Some(page);
                     r.reset_min_text();
                     r.render(&m);
-                    let tag = format!("{screen:?} {pw}x{ph} {}% {when}", scale * 100.0);
+                    let tag = format!("{page:?} {pw}x{ph} {}% {when}", scale * 100.0);
                     if r.min_text_size() < 22.0 {
                         bad.push(format!("{tag}: text at {}", r.min_text_size()));
                     }
-                    let placed = placements_on(&l, screen, st.w, st.h);
+                    let placed = placements_on(&l, page, st.w, st.h);
                     for b in r.drawn_boxes() {
                         if b.text.trim().is_empty() {
                             continue;
@@ -354,7 +351,7 @@ fn every_calendar_view_reads_at_every_hour_size_and_text_scale() {
 #[test]
 fn ahead_shows_what_is_under_way_and_when_things_end() {
     let w = with_calendar();
-    let a = texts(&Layout::default(), &w, Screen::Ahead, NOON);
+    let a = texts(&Layout::default(), &w, Page::Ahead, NOON);
     // Lunch began at 12:00 and runs to 13:30: under way.
     assert!(has(&a, "Team lunch"), "{a:?}");
     assert!(has(&a, "NOW") && has(&a, "UNTIL 13:30"), "{a:?}");
@@ -365,15 +362,10 @@ fn ahead_shows_what_is_under_way_and_when_things_end() {
     // The run was over at 08:00.
     assert!(!has(&a, "Morning run"), "{a:?}");
     // In the deep small hours the run is still to come.
-    let deep = texts(
-        &Layout::default(),
-        &w,
-        Screen::Ahead,
-        "2026-10-22T01:40:52Z",
-    );
+    let deep = texts(&Layout::default(), &w, Page::Ahead, "2026-10-22T01:40:52Z");
     assert!(has(&deep, "Morning run"), "{deep:?}");
     // From a hub with one feed the name is no help and is left out.
-    let one = texts(&Layout::default(), &one_feed(), Screen::Ahead, NOON);
+    let one = texts(&Layout::default(), &one_feed(), Page::Ahead, NOON);
     assert!(has(&one, "12:00 to 13:30"), "{one:?}");
     assert!(!one.iter().any(|s| s.ends_with(", Work")), "{one:?}");
 }
@@ -381,7 +373,7 @@ fn ahead_shows_what_is_under_way_and_when_things_end() {
 #[test]
 fn the_countdown_says_now_for_what_is_under_way() {
     let w = with_calendar();
-    let c = texts(&layout(json!({})), &w, Screen::Custom(2), NOON);
+    let c = texts(&layout(json!({})), &w, Page::Custom(2), NOON);
     // card1: the first thing on the calendar is the trip, today; card3 matches lunch: under way.
     assert!(has(&c, "TODAY") && has(&c, "School trip"), "{c:?}");
     assert!(has(&c, "NOW") && has(&c, "Team lunch"), "{c:?}");
@@ -391,7 +383,7 @@ fn the_countdown_says_now_for_what_is_under_way() {
 #[test]
 fn the_agenda_lists_by_day_and_drops_what_is_over() {
     let w = with_calendar();
-    let a = texts(&layout(json!({})), &w, Screen::Custom(1), NOON);
+    let a = texts(&layout(json!({})), &w, Page::Custom(1), NOON);
     assert!(has(&a, "TODAY") && has(&a, "TOMORROW"), "{a:?}");
     assert!(has(&a, "ALL DAY") && has(&a, "NOW"), "{a:?}");
     assert!(has(&a, "Team lunch") && has(&a, "Swimming lesson"), "{a:?}");
@@ -408,7 +400,7 @@ fn the_agenda_lists_by_day_and_drops_what_is_over() {
     let school = texts(
         &layout(json!({"feeds": ["School"], "days": 2})),
         &w,
-        Screen::Custom(1),
+        Page::Custom(1),
         NOON,
     );
     assert_eq!(
@@ -426,7 +418,7 @@ fn the_agenda_lists_by_day_and_drops_what_is_over() {
     let late = texts(
         &layout(json!({"days": 7, "feeds": ["Work"]})),
         &w,
-        Screen::Custom(1),
+        Page::Custom(1),
         NOON,
     );
     assert!(has(&late, "SAT 24 OCT"), "{late:?}");
@@ -439,7 +431,7 @@ fn the_agenda_lists_by_day_and_drops_what_is_over() {
     let none = texts(
         &layout(json!({"feeds": ["Holidays"]})),
         &w,
-        Screen::Custom(1),
+        Page::Custom(1),
         NOON,
     );
     assert!(has(&none, "Nothing on the calendar"), "{none:?}");
@@ -471,16 +463,16 @@ fn an_event_ending_at_midnight_runs_to_the_end_of_its_day_on_every_widget() {
     ]));
 
     // The Agenda: at noon the show is still to come and the shift under way; at 21:00 both are.
-    let a = texts(&layout(json!({"days": 1})), &w, Screen::Custom(1), NOON);
+    let a = texts(&layout(json!({"days": 1})), &w, Page::Custom(1), NOON);
     assert!(has(&a, "Late show") && has(&a, "20:00"), "{a:?}");
     assert!(has(&a, "Night shift") && has(&a, "NOW"), "{a:?}");
-    let a = texts(&layout(json!({"days": 1})), &w, Screen::Custom(1), NINE_PM);
+    let a = texts(&layout(json!({"days": 1})), &w, Page::Custom(1), NINE_PM);
     assert!(has(&a, "Late show") && has(&a, "Night shift"), "{a:?}");
     assert!(!has(&a, "Nothing on the calendar"), "{a:?}");
 
     // Events (AHEAD): both under way at 21:00, until midnight, and the shift ends on Friday's
     // first minute, not Thursday's.
-    let e = texts(&Layout::default(), &w, Screen::Ahead, NINE_PM);
+    let e = texts(&Layout::default(), &w, Page::Ahead, NINE_PM);
     assert!(has(&e, "Late show") && has(&e, "Night shift"), "{e:?}");
     assert!(has(&e, "NOW") && has(&e, "UNTIL 00:00"), "{e:?}");
     assert!(has(&e, "20:00 to 00:00, Family"), "{e:?}");
@@ -489,8 +481,8 @@ fn an_event_ending_at_midnight_runs_to_the_end_of_its_day_on_every_widget() {
     // The countdown: under way, never counting down to a time already gone.
     let l: Layout = serde_json::from_value(json!({
         "custom": [{"id": "custom-1", "name": "Tonight", "template": "hero-3"}],
-        "rotation": [{"screen": "custom-1", "enabled": true, "dwell": 14}],
-        "screens": {"custom-1": {"regions": {
+        "rotation": [{"page": "custom-1", "enabled": true, "dwell": 14}],
+        "pages": {"custom-1": {"regions": {
             "hero": {"kind": "agenda", "options": {"days": 1}},
             "card1": {"kind": "countdown", "options": {"sources": ["calendar"], "match": "late"}},
             "card2": {"kind": "countdown", "options": {"sources": ["calendar"], "match": "shift"}},
@@ -498,7 +490,7 @@ fn an_event_ending_at_midnight_runs_to_the_end_of_its_day_on_every_widget() {
         }}}
     }))
     .unwrap();
-    let c = texts(&l, &w, Screen::Custom(1), NINE_PM);
+    let c = texts(&l, &w, Page::Custom(1), NINE_PM);
     assert!(has(&c, "Late show") && has(&c, "Night shift"), "{c:?}");
     assert_eq!(c.iter().filter(|s| *s == "NOW").count(), 4, "{c:?}");
     assert!(!c.iter().any(|s| s.contains("IN -")), "{c:?}");
@@ -506,11 +498,11 @@ fn an_event_ending_at_midnight_runs_to_the_end_of_its_day_on_every_widget() {
 
 #[test]
 fn without_a_calendar_the_agenda_has_nothing_to_show() {
-    // A custom screen with only an agenda and no calendar on the hub leaves the rotation.
+    // A custom page with only an agenda and no calendar on the hub leaves the rotation.
     let w = live();
     let l = layout(json!({}));
     let rot = vesper_core::scene::rotation(&w, &l);
-    assert!(!rot.contains(&Screen::Custom(1)), "{rot:?}");
+    assert!(!rot.contains(&Page::Custom(1)), "{rot:?}");
     let rot = vesper_core::scene::rotation(&with_calendar(), &l);
-    assert!(rot.contains(&Screen::Custom(1)), "{rot:?}");
+    assert!(rot.contains(&Page::Custom(1)), "{rot:?}");
 }

@@ -1,9 +1,9 @@
 //! One binary, four jobs (and the notices it carries):
 //!
 //!   vesper serve   [--config PATH] [--port N]     the hub, or the plain widget API
-//!   vesper kiosk   [--endpoint URL] [--display auto|drm[:PATH]|fb[:PATH]|png:DIR] [--size WxH] [--frames N] [--dwell SECS] [--screen NAME] [--theme auto|day|night|deep]
+//!   vesper kiosk   [--endpoint URL] [--display auto|drm[:PATH]|fb[:PATH]|png:DIR] [--size WxH] [--frames N] [--dwell SECS] [--page NAME] [--theme auto|day|night|deep]
 //!                  [--hub URL] [--state DIR] [--suggest-name NAME]
-//!       --hub (env VESPER_HUB) makes the wall belong to a hub: it enrols, shows a claim code and
+//!       --hub (env VESPER_HUB) makes the screen belong to a hub: it enrols, shows a claim code and
 //!       then draws the hub's layout; --state (env VESPER_STATE, default /var/lib/vesper) holds
 //!       its key and its last layout and data; --suggest-name goes with the enrolment.
 //!   vesper preview OUT.png [--at ISO] [--size WxH] [--endpoint URL]
@@ -13,20 +13,20 @@
 //!   vesper notices                                prints the NOTICE, the licence (AGPL-3.0-only)
 //!                                                 and the third-party notices built into it
 //!
-//! The server also serves `GET /frame.png` (the live wall, for previews), `GET /mirror` (that
-//! wall in a browser; it is `/` too when the hub is off), the panel at `/` when the hub is on
+//! The server also serves `GET /frame.png` (the live screen, for previews), `GET /mirror` (that
+//! screen in a browser; it is `/` too when the hub is off), the panel at `/` when the hub is on
 //! (`DATA_DIR` set), the documentation at `/docs` either way, the licence at `/licence.txt` and
-//! the notices at `/notices.txt` either way, and `GET /kiosk/vesper` (the wall
-//! program for each architecture, so a wall runs the hub's own version).
+//! the notices at `/notices.txt` either way, and `GET /kiosk/vesper` (the screen
+//! program for each architecture, so a screen runs the hub's own version).
 
 mod docs;
 mod metrics;
 mod notices;
 mod panel;
 mod password;
-mod serve;
 #[cfg(test)]
-mod wall_tests;
+mod screen_tests;
+mod serve;
 
 use anyhow::{anyhow, bail, Result};
 use std::path::PathBuf;
@@ -96,7 +96,7 @@ fn main() -> Result<()> {
 
 /// This build's version: `APP_VERSION` when set (the release label, at run time or baked in
 /// at build time), else `v<crate version>-dev`, so a build from source never passes for a
-/// release. `vesper version` prints it and a wall draws it.
+/// release. `vesper version` prints it and a screen draws it.
 fn build_version(env: impl Fn(&str) -> Option<String>) -> String {
     let set = |v: Option<String>| v.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
     set(env("APP_VERSION")).unwrap_or_else(|| vesper_types::release_label().into())
@@ -120,10 +120,10 @@ fn kiosk_options(args: &[String], env: impl Fn(&str) -> Option<String>) -> Resul
         o.theme = vesper_core::palette::Theme::parse(&t)
             .ok_or_else(|| anyhow!("--theme wants auto|day|night|deep, got {t:?}"))?;
     }
-    if let Some(s) = flag(args, "--screen") {
+    // `--screen` is its name before 0.7; a unit written then still says so.
+    if let Some(s) = flag(args, "--page").or_else(|| flag(args, "--screen")) {
         o.pin = Some(
-            vesper_core::scene::Screen::parse(&s)
-                .ok_or_else(|| anyhow!("unknown --screen {s:?}"))?,
+            vesper_core::scene::Page::parse(&s).ok_or_else(|| anyhow!("unknown --page {s:?}"))?,
         );
     }
     if let Some(d) = flag(args, "--display") {
@@ -198,7 +198,9 @@ fn preview(args: &[String]) -> Result<()> {
     let version = build_version(|k| std::env::var(k).ok());
     m.version = Some(&version);
     m.endpoint = &endpoint;
-    m.pin = flag(args, "--screen").and_then(|s| vesper_core::scene::Screen::parse(&s));
+    m.pin = flag(args, "--page")
+        .or_else(|| flag(args, "--screen"))
+        .and_then(|s| vesper_core::scene::Page::parse(&s));
     r.render(&m);
     std::fs::write(out, r.png().map_err(|e| anyhow!(e))?)?;
     eprintln!("wrote {out} ({w}x{h})");

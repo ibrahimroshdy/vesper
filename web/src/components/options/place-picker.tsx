@@ -1,7 +1,7 @@
 /**
  * The place picker (spec B2 "Pickers", A2 `place`; the Place mockup). Search a city from two
  * letters, with the matched letters marked, its region and country, and its time against home;
- * before typing, the recent places and the ones on your walls, as chips. A full-height sheet on a
+ * before typing, the recent places and the ones on your screens, as chips. A full-height sheet on a
  * phone that rides the keyboard; a popover pinned to the field from 768 px. Never a zone id.
  * Under the results, the geocoder's credit: Open-Meteo, with location data based on GeoNames
  * (Open-Meteo's attribution asks for a link next to its data).
@@ -18,7 +18,7 @@ import { PlainButton } from "../ui/button";
 import { ChipButton } from "../ui/chip";
 import { SearchField } from "../ui/field";
 import { Surface } from "../ui/surface";
-import { useWallPlaces } from "./wall-places";
+import { useScreenPlaces } from "./screen-places";
 import { MapDot } from "./option-control";
 
 export function PlacePicker({
@@ -47,7 +47,7 @@ export function PlacePicker({
   const [q, setQ] = useState("");
   const [recent, setRecent] = useState<Place[]>([]);
   const words = useDebounced(q.trim(), 120);
-  const walls = useWallPlaces(open);
+  const screens = useScreenPlaces(open);
   useEffect(() => {
     if (open) {
       setQ("");
@@ -113,7 +113,7 @@ export function PlacePicker({
             <div className="grid gap-4">
               {q.trim().length === 1 && <p className="text-small text-mute">One more letter.</p>}
               <Chips title="Recent" places={recent} onPick={pick} isChosen={isChosen} />
-              <Chips title="On your walls" places={walls.filter((p) => !recent.some((r) => placeKey(r) === placeKey(p)))} onPick={pick} isChosen={isChosen} />
+              <Chips title="On your screens" places={screens.filter((p) => !recent.some((r) => placeKey(r) === placeKey(p)))} onPick={pick} isChosen={isChosen} />
             </div>
           )}
           {multi && <p className="pt-3 text-small text-mute">Tap a city to add it. Done when you are.</p>}

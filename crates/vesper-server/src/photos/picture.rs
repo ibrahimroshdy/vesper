@@ -1,11 +1,11 @@
-//! One picture, from its file's bytes to the JPEG a wall draws (decisions D43 to D45): read its
+//! One picture, from its file's bytes to the JPEG a screen draws (decisions D43 to D45): read its
 //! size before anything else and refuse one over the pixel limit, decode it no larger than the
-//! wall needs (a JPEG's own scaled decoding; a PNG row by row), cut it to the field's shape or
+//! screen needs (a JPEG's own scaled decoding; a PNG row by row), cut it to the field's shape or
 //! keep it whole (`vesper_core::photo::place`), shrink it with a box filter (or stretch a small
 //! one bilinearly), turn it upright by its EXIF, and write it as a JPEG.
 //!
 //! Memory is bounded by the decode: a JPEG is decoded at most [`DECODE_PIXELS`] big and a plain
-//! PNG a row at a time, so either needs little more than the picture at the wall's size; a
+//! PNG a row at a time, so either needs little more than the picture at the screen's size; a
 //! WebP, an interlaced PNG or a progressive JPEG is held whole while it decodes, so those are
 //! refused over [`WHOLE_PIXELS`].
 
@@ -796,8 +796,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_big_jpeg_on_a_4k_wall_is_decoded_within_the_budget_and_stretched_at_most_twice() {
-        // 4K walls' photo fields, either way up, and a quarter-wider one (a filled crop).
+    fn a_big_jpeg_on_a_4k_screen_is_decoded_within_the_budget_and_stretched_at_most_twice() {
+        // 4K screens' photo fields, either way up, and a quarter-wider one (a filled crop).
         for field in [(3840, 1814), (3840, 2160), (2160, 3840), (3072, 2160)] {
             for (w, h) in [
                 (7000, 4000),

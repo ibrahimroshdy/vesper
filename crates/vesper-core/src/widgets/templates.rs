@@ -1,5 +1,5 @@
-//! The templates and the built-in screens. Region rects are measured from the screens' own
-//! drawing (v0.1.25), so each built-in screen draws exactly what it drew before.
+//! The templates and the built-in pages. Region rects are measured from the pages' own
+//! drawing (v0.1.25), so each built-in page draws exactly what it drew before.
 //!
 //! The content area runs from x 20 to 1260 and from y 88 (under the top bar) to 738 (above the
 //! tab bar at 744).
@@ -49,7 +49,7 @@ const WEATHER: &[Region] = &[
     Region::new("hourly", 20.0, 540.0, 1240.0, 180.0, Strip),
 ];
 
-/// One widget over the whole content area (MARKETS, MONEY, AHEAD, and new screens).
+/// One widget over the whole content area (MARKETS, MONEY, AHEAD, and new pages).
 const HERO: &[Region] = &[Region::new("hero", 20.0, 88.0, 1240.0, 650.0, Hero)];
 
 /// One big widget and three cards, NOW's arrangement.
@@ -187,27 +187,27 @@ const TEMPLATES: &[Template] = &[
     },
 ];
 
-/// Every template, built-in screens' first.
+/// Every template, built-in pages' first.
 pub fn templates() -> &'static [Template] {
     TEMPLATES
 }
 
-/// A built-in screen: its template, the widget in each region, and what it says, in one block
+/// A built-in page: its template, the widget in each region, and what it says, in one block
 /// over the whole content area, when none of its widgets has anything to show.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BuiltinScreen {
+pub struct BuiltinPage {
     pub id: &'static str,
     pub template: &'static str,
     pub widgets: &'static [(&'static str, &'static str)],
     pub empty: Option<&'static str>,
 }
 
-const fn screen(
+const fn page(
     id: &'static str,
     template: &'static str,
     widgets: &'static [(&'static str, &'static str)],
-) -> BuiltinScreen {
-    BuiltinScreen {
+) -> BuiltinPage {
+    BuiltinPage {
         id,
         template,
         widgets,
@@ -215,22 +215,22 @@ const fn screen(
     }
 }
 
-/// The eight screens the wall always had, as templates and widgets. MARKETS and MONEY share the
-/// ticker board, which reads `layout.markets` or `layout.money` by the screen it is on.
-pub const BUILTIN: [BuiltinScreen; 8] = [
-    screen("now", "now", TEMPLATES[0].defaults),
-    screen("homelab", "status", TEMPLATES[1].defaults),
-    screen("world", "map", TEMPLATES[2].defaults),
-    screen("sky", "sky", TEMPLATES[3].defaults),
-    BuiltinScreen {
+/// The eight pages the screen always had, as templates and widgets. MARKETS and MONEY share the
+/// ticker board, which reads `layout.markets` or `layout.money` by the page it is on.
+pub const BUILTIN: [BuiltinPage; 8] = [
+    page("now", "now", TEMPLATES[0].defaults),
+    page("homelab", "status", TEMPLATES[1].defaults),
+    page("world", "map", TEMPLATES[2].defaults),
+    page("sky", "sky", TEMPLATES[3].defaults),
+    BuiltinPage {
         empty: Some("No weather data"),
-        ..screen("weather", "weather", TEMPLATES[4].defaults)
+        ..page("weather", "weather", TEMPLATES[4].defaults)
     },
-    screen("markets", "hero", &[("hero", "ticker-board")]),
-    screen("money", "hero", &[("hero", "ticker-board")]),
-    screen("ahead", "hero", &[("hero", "events")]),
+    page("markets", "hero", &[("hero", "ticker-board")]),
+    page("money", "hero", &[("hero", "ticker-board")]),
+    page("ahead", "hero", &[("hero", "events")]),
 ];
 
-pub fn builtin(id: &str) -> Option<&'static BuiltinScreen> {
+pub fn builtin(id: &str) -> Option<&'static BuiltinPage> {
     BUILTIN.iter().find(|b| b.id == id)
 }

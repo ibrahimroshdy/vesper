@@ -1,5 +1,5 @@
 /**
- * What just happened, in a yellow block above the dock: "Applied to 2 walls", with Undo for
+ * What just happened, in a yellow block above the dock: "Applied to 2 screens", with Undo for
  * 10 seconds. An error is a red block and stays until dismissed. On a phone with a sheet open it
  * sits at the top: at the bottom it lay over the sheet's own Apply.
  */

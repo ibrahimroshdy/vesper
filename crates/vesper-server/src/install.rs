@@ -1,10 +1,10 @@
-//! What a new wall downloads from the hub: the installer and the wall binary.
+//! What a new screen downloads from the hub: the installer and the screen binary.
 //!
-//! * `GET /install`: `pi/install.sh` with the hub's wall address (`VESPER_WALL_URL`) filled in.
+//! * `GET /install`: `pi/install.sh` with the hub's screen address (`VESPER_HUB_URL`) filled in.
 //!   When that is not set, a script without an address cannot work, so it is a three-line script
-//!   that says what to set and exits 1 ([`NO_WALL_URL`]): `curl -fsSL` hides the body of an error
+//!   that says what to set and exits 1 ([`NO_HUB_URL`]): `curl -fsSL` hides the body of an error
 //!   status, and the user would see only "curl: (22)".
-//! * `GET /kiosk/vesper?arch=aarch64|x86_64`: the static wall binary for that architecture,
+//! * `GET /kiosk/vesper?arch=aarch64|x86_64`: the static screen binary for that architecture,
 //!   from `$VESPER_KIOSK_DIR/<arch>/vesper` (default `/opt/vesper/kiosk`), streamed. Without
 //!   `arch`, this very executable, as before (the current Pi follows the pod's version).
 //! * `GET /kiosk/vesper.sha256?arch=`: `<hex>  vesper\n`, computed once per file version.
@@ -29,30 +29,30 @@ use tokio::io::AsyncReadExt;
 
 /// The installer, as built into this binary.
 pub const SCRIPT: &str = include_str!("../../../pi/install.sh");
-/// Replaced in the script by the hub's wall address.
-pub const MARKER: &str = "@@VESPER_WALL_URL@@";
-/// `/install` on a hub that does not know its wall address: say why, on stderr, and fail.
-pub const NO_WALL_URL: &str = "#!/bin/sh
-echo 'vesper: this hub does not know the address walls reach it at.' >&2
-echo 'Set VESPER_WALL_URL on the hub (http://<lan-address>:<port>), restart it, then run this again.' >&2
+/// Replaced in the script by the hub's screen address.
+pub const MARKER: &str = "@@VESPER_HUB_URL@@";
+/// `/install` on a hub that does not know its screen address: say why, on stderr, and fail.
+pub const NO_HUB_URL: &str = "#!/bin/sh
+echo 'vesper: this hub does not know the address screens reach it at.' >&2
+echo 'Set VESPER_HUB_URL on the hub (http://<lan-address>:<port>), restart it, then run this again.' >&2
 exit 1
 ";
 pub const DEFAULT_KIOSK_DIR: &str = "/opt/vesper/kiosk";
-/// The architectures a wall binary is built for.
+/// The architectures a screen binary is built for.
 pub const ARCHES: [&str; 2] = ["aarch64", "x86_64"];
 
 pub struct Install {
-    /// `VESPER_WALL_URL`: how walls reach the hub (`http://192.168.1.21:30790`).
-    pub wall_url: Option<String>,
+    /// `VESPER_HUB_URL`: how screens reach the hub (`http://192.168.1.21:30790`).
+    pub hub_url: Option<String>,
     pub kiosk_dir: PathBuf,
     /// sha256 by file, with the (mtime, length) it was computed for.
     sums: Mutex<HashMap<PathBuf, (SystemTime, u64, String)>>,
 }
 
-/// `VESPER_WALL_URL`, the hub's address as walls reach it: empty is `None`. A wall speaks plain http
+/// `VESPER_HUB_URL`, the hub's address as screens reach it: empty is `None`. A screen speaks plain http
 /// only, so one installed with an `https://` address, or with no scheme, could never reach the hub.
 /// The error names the variable.
-fn parse_wall_url(v: &str) -> Result<Option<String>, String> {
+fn parse_hub_url(v: &str) -> Result<Option<String>, String> {
     let v = v.trim();
     if v.is_empty() {
         return Ok(None);
@@ -64,25 +64,32 @@ fn parse_wall_url(v: &str) -> Result<Option<String>, String> {
         }
         Some(_) => return Ok(Some(v.trim_end_matches('/').to_owned())),
         None if v.starts_with("https://") => {
-            "walls speak plain http to the hub, so give its own port on your network"
+            "screens speak plain http to the hub, so give its own port on your network"
         }
-        None => "a wall address starts with http://",
+        None => "a screen address starts with http://",
     };
     Err(format!(
-        "VESPER_WALL_URL {v:?}: {why}, like http://192.168.1.10:7900"
+        "VESPER_HUB_URL {v:?}: {why}, like http://192.168.1.10:7900"
     ))
 }
 
+/// `VESPER_HUB_URL`, else its name before 0.7, `VESPER_WALL_URL`; an empty one is not set.
+pub fn hub_url_from(env: impl Fn(&str) -> Option<String>) -> Option<String> {
+    ["VESPER_HUB_URL", "VESPER_WALL_URL"]
+        .into_iter()
+        .find_map(|k| env(k).filter(|v| !v.trim().is_empty()))
+}
+
 impl Install {
-    /// A wall address no wall can use is said in the log and counts as not set: `/install` then asks
-    /// for a real one. It never stops the hub, whose browser walls need no such address.
-    pub fn new(wall_url: Option<String>, kiosk_dir: PathBuf) -> Self {
-        let wall_url = parse_wall_url(&wall_url.unwrap_or_default()).unwrap_or_else(|e| {
+    /// A screen address no screen can use is said in the log and counts as not set: `/install` then asks
+    /// for a real one. It never stops the hub, whose browser screens need no such address.
+    pub fn new(hub_url: Option<String>, kiosk_dir: PathBuf) -> Self {
+        let hub_url = parse_hub_url(&hub_url.unwrap_or_default()).unwrap_or_else(|e| {
             crate::log::warn_!("{e}. Until then it counts as not set");
             None
         });
         Self {
-            wall_url,
+            hub_url,
             kiosk_dir,
             sums: Mutex::new(HashMap::new()),
         }
@@ -90,7 +97,7 @@ impl Install {
 
     pub fn from_env() -> Self {
         Self::new(
-            std::env::var("VESPER_WALL_URL").ok(),
+            hub_url_from(|k| std::env::var(k).ok()),
             std::env::var_os("VESPER_KIOSK_DIR")
                 .filter(|d| !d.is_empty())
                 .map(PathBuf::from)
@@ -109,13 +116,13 @@ impl Install {
                     Ok(p)
                 } else {
                     Err(not_found(format!(
-                        "no wall binary for {a} on this hub (looked for {})",
+                        "no screen binary for {a} on this hub (looked for {})",
                         p.display()
                     )))
                 }
             }
             Some(a) => Err(not_found(format!(
-                "no wall binary for {a:?}; this hub has aarch64 and x86_64"
+                "no screen binary for {a:?}; this hub has aarch64 and x86_64"
             ))),
         }
     }
@@ -170,8 +177,8 @@ pub fn routes() -> Router<AppState> {
 }
 
 async fn install(State(s): State<AppState>) -> Response {
-    let script = match &s.install.wall_url {
-        None => NO_WALL_URL.to_owned(),
+    let script = match &s.install.hub_url {
+        None => NO_HUB_URL.to_owned(),
         Some(url) => SCRIPT.replace(MARKER, url),
     };
     (
@@ -246,6 +253,36 @@ mod tests {
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
+    #[test]
+    fn the_hubs_address_is_read_under_its_name_before_0_7_too() {
+        fn env(set: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+            let set: Vec<(String, String)> = set
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            move |k| set.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone())
+        }
+        let new = "http://192.168.1.21:30790";
+        assert_eq!(hub_url_from(env(&[])), None);
+        assert_eq!(
+            hub_url_from(env(&[("VESPER_WALL_URL", new)])).as_deref(),
+            Some(new)
+        );
+        assert_eq!(
+            hub_url_from(env(&[("VESPER_HUB_URL", " "), ("VESPER_WALL_URL", new)])).as_deref(),
+            Some(new),
+            "an empty one is not set"
+        );
+        assert_eq!(
+            hub_url_from(env(&[
+                ("VESPER_HUB_URL", new),
+                ("VESPER_WALL_URL", "http://192.168.1.9:7900")
+            ]))
+            .as_deref(),
+            Some(new)
+        );
+    }
+
     fn kiosk_dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("vesper-kiosk-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -300,10 +337,10 @@ mod tests {
     }
 
     /// `curl -fsSL HUB/install | sudo sh` hides a 503's body, so the user saw only
-    /// "curl: (22)". Without a wall address the hub answers 200 with a script that says why and
+    /// "curl: (22)". Without a screen address the hub answers 200 with a script that says why and
     /// fails, so the pipe prints the reason and stops.
     #[tokio::test]
-    async fn without_a_wall_address_install_is_a_script_that_says_why_and_fails() {
+    async fn without_a_screen_address_install_is_a_script_that_says_why_and_fails() {
         let s = state(None, kiosk_dir("install-none"));
         let (st, h, body) = get(&s, "/install").await;
         assert_eq!(st, StatusCode::OK);
@@ -321,7 +358,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         assert_eq!(out.status.code(), Some(1), "it fails");
         let said = String::from_utf8_lossy(&out.stderr);
-        assert!(said.contains("VESPER_WALL_URL"), "{said}");
+        assert!(said.contains("VESPER_HUB_URL"), "{said}");
         assert!(out.stdout.is_empty());
     }
 

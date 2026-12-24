@@ -1573,7 +1573,7 @@
       "Pacific/Wallis": "WF"
     }
   },
-  "screens": [
+  "pages": [
     {
       "custom": false,
       "id": "now",
@@ -3548,12 +3548,12 @@
               "label": "Vesper"
             },
             {
-              "id": "wall",
-              "label": "Wall's name"
+              "id": "screen-name",
+              "label": "Screen's name"
             },
             {
-              "id": "screen",
-              "label": "Screen's name"
+              "id": "page-name",
+              "label": "Page's name"
             }
           ],
           "default": "logo",

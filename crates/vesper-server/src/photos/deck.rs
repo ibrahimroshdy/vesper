@@ -1,13 +1,13 @@
 //! The order photos come round in (decision D46): one shuffled deck for the whole hub. Every
-//! visit to a photo screen takes the next card; no photo comes round twice until every photo has
+//! visit to a photo page takes the next card; no photo comes round twice until every photo has
 //! been shown, then the deck is shuffled again with whatever the sources hold by then (new
-//! photos join there). A visit is a layout and a rotation slot: two walls showing the same
+//! photos join there). A visit is a layout and a rotation slot: two screens showing the same
 //! layout ask for the same slot at the same moment and get the same photo, so a room with two
-//! walls never shows two different photos for the same screen.
+//! screens never shows two different photos for the same page.
 
 use std::collections::VecDeque;
 
-/// How many visits keep the card they were dealt (a wall asking again, its prefetch, its
+/// How many visits keep the card they were dealt (a screen asking again, its prefetch, its
 /// mirror in the panel).
 const REMEMBER: usize = 512;
 
@@ -52,7 +52,7 @@ impl Deck {
             order.swap(i, j);
         }
         // The photo just shown does not open the next round: the same photo twice in a row
-        // reads as the wall being stuck.
+        // reads as the screen being stuck.
         if order.len() >= 2 && self.dealt.back().is_some_and(|(_, k)| *k == order[0]) {
             order.swap(0, 1);
         }
@@ -114,7 +114,7 @@ impl Deck {
     }
 
     /// The last card dealt, else the next of the deck (shuffled now if it never was): what a
-    /// held screen or a preview shows, dealing nothing.
+    /// held page or a preview shows, dealing nothing.
     pub fn peek(&mut self, all: &[String], ok: &dyn Fn(&str) -> bool) -> Option<String> {
         if self.order.is_empty() && !all.is_empty() {
             self.shuffle(all);
@@ -182,11 +182,11 @@ mod tests {
         let mut d = Deck::new(3);
         let ok = |_: &str| true;
         let a = d.deal((9, 100), &all, &ok).unwrap();
-        // The other wall on the same layout, and the panel's mirror, ask for the same slot.
+        // The other screen on the same layout, and the panel's mirror, ask for the same slot.
         assert_eq!(d.deal((9, 100), &all, &ok).unwrap(), a);
         let b = d.deal((9, 101), &all, &ok).unwrap();
         assert_ne!(a, b);
-        // A wall on another layout takes the next card from the same deck.
+        // A screen on another layout takes the next card from the same deck.
         let c = d.deal((4, 7), &all, &ok).unwrap();
         assert!(c != a && c != b);
         assert_eq!(d.peek(&all, &ok).unwrap(), c);

@@ -1,7 +1,7 @@
 /**
  * Live apply (spec D5): every direct change PUTs the whole layout with the rev it was based
- * on. The hub writes a version and every wall on the layout picks it up on its next poll. A
- * toast says "Applied to N walls" with Undo for 10 seconds; Undo restores the version that
+ * on. The hub writes a version and every screen on the layout picks it up on its next poll. A
+ * toast says "Applied to N screens" with Undo for 10 seconds; Undo restores the version that
  * was live before, which the hub writes as a new version, so Undo is itself undoable, and it
  * asks first when the layout has changed since.
  *
@@ -19,7 +19,7 @@ import { plural } from "../lib/utils";
 import { useConfirm } from "./ui/confirm";
 import { useToast } from "./ui/toast";
 
-export const appliedWords = (n: number) => (n === 0 ? "Saved. No wall uses this layout yet." : `Applied to ${plural(n, "wall")}`);
+export const appliedWords = (n: number) => (n === 0 ? "Saved. No screen uses this layout yet." : `Applied to ${plural(n, "screen")}`);
 
 /** A change to a layout, as Undo needs it: the version it made and the one live before it. */
 export interface Change {

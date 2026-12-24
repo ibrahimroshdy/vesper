@@ -1,4 +1,4 @@
-//! `/api/v1/calendars` (decisions D48 to D50, W34): the calendar feeds the walls show, and the
+//! `/api/v1/calendars` (decisions D48 to D50, W34): the calendar feeds the screens show, and the
 //! owner adding, changing and removing them from the panel.
 //!
 //! Two sources share one list: the config file's feeds (read-only here, changed in the file)
@@ -39,7 +39,7 @@ pub const PASSWORD_MAX: usize = 256;
 /// The longest link or server address.
 pub const URL_MAX: usize = caldav::MAX_URL;
 /// How long a change waits for the hub's read of what it added before answering; past it the
-/// read goes on and the walls get the feed at a later poll.
+/// read goes on and the screens get the feed at a later poll.
 const SETTLE: Duration = Duration::from_secs(10);
 
 pub fn routes() -> Router<AppState> {

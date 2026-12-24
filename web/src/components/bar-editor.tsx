@@ -2,7 +2,7 @@
  * The top bar, edited (spec "Date and time and the top bar"; decision D35): the `top-bar`
  * widget's options from the catalog, drawn by the same option controls as any widget's, with the
  * hub's picture of the draft above them on a phone (the centre shows it on a desktop). The bar is
- * on every screen, so its options are the layout's (`bar`): a change shows on every screen.
+ * on every page, so its options are the layout's (`bar`): a change shows on every page.
  * Cancel, and Apply, live with Undo, as every widget sheet (D17).
  */
 import { useState } from "react";
@@ -13,7 +13,7 @@ import { summary } from "../lib/diff";
 import { usePosterColour } from "../lib/poster-colour";
 import { checkOption, inheritedValue, optionValue } from "../lib/widgets";
 import { OptionControl } from "./options/option-control";
-import { ScreenPicture } from "./screen-picture";
+import { PagePicture } from "./page-picture";
 import { Button } from "./ui/button";
 import { Sheet } from "./ui/sheet";
 import { useApply } from "./use-apply";
@@ -49,14 +49,14 @@ export function barChips(l: Layout, def: WidgetDef): string[] {
   const second = v("secondClock") as Place | null;
   if (second) out.push(second.name);
   const left = v("left");
-  out.push(left === "wall" ? "Wall's name" : left === "screen" ? "Screen's name" : "Vesper");
+  out.push(left === "screen-name" ? "Screen's name" : left === "page-name" ? "Page's name" : "Vesper");
   return out;
 }
 
 export function BarEditor({
   detail,
   catalog,
-  screen,
+  page,
   draft,
   setDraft,
   dirty,
@@ -66,7 +66,7 @@ export function BarEditor({
 }: {
   detail: LayoutDetail;
   catalog: Catalog;
-  screen: string;
+  page: string;
   draft: Layout;
   setDraft: (l: Layout) => void;
   dirty: boolean;
@@ -80,10 +80,10 @@ export function BarEditor({
   const colour = usePosterColour(catalog);
   const symbolName = useSymbolNames();
   const def = barDef(catalog);
-  const live = usePicture(["preview", detail.slug, screen, JSON.stringify(detail.layout)], () => api.preview(detail.slug, detail.layout, { screen }), !pane);
+  const live = usePicture(["preview", detail.slug, page, JSON.stringify(detail.layout)], () => api.preview(detail.slug, detail.layout, { page }), !pane);
   const after = usePicture(
-    ["draft", detail.slug, screen, detail.rev, JSON.stringify(draft)],
-    () => api.previewChanged(detail.slug, draft, { screen, before: detail.rev }),
+    ["draft", detail.slug, page, detail.rev, JSON.stringify(draft)],
+    () => api.previewChanged(detail.slug, draft, { page, before: detail.rev }),
     !pane,
   );
 
@@ -99,10 +99,10 @@ export function BarEditor({
   const body = (
     <div className="grid gap-5">
       {!pane && (
-        <ScreenPicture
+        <PagePicture
           src={after.url}
           before={live.url}
-          alt="The screen with this top bar"
+          alt="The page with this top bar"
           dashed={after.changed}
           hotspots={[]}
           lit={[]}
@@ -110,7 +110,7 @@ export function BarEditor({
           footer={<p className="text-small font-bold text-mute">Hold the picture for before.</p>}
         />
       )}
-      <p className="text-small font-bold text-mute">On every screen: a change here shows on all of them.</p>
+      <p className="text-small font-bold text-mute">On every page: a change here shows on all of them.</p>
       {def ? (
         def.options.map((o) => (
           <OptionControl
@@ -121,7 +121,7 @@ export function BarEditor({
             onChange={(v) => {
               if (checkOption(o, v) === null) setDraft(withBarOption(draft, o.key, v));
             }}
-            ctx={{ layout: draft, catalog, screen, screenName: "Top bar", size: "strip", def, colour, symbolName }}
+            ctx={{ layout: draft, catalog, page, pageName: "Top bar", size: "strip", def, colour, symbolName }}
           />
         ))
       ) : (
@@ -138,7 +138,7 @@ export function BarEditor({
           Cancel
         </Button>
         <Button className="flex-[2]" disabled={!dirty || busy} onClick={() => void go()}>
-          {busy ? "Applying" : applyWords(detail.walls.length)}
+          {busy ? "Applying" : applyWords(detail.screens.length)}
         </Button>
       </div>
     </div>
@@ -153,7 +153,7 @@ export function BarEditor({
         dirty={dirty}
         title={
           <span className="grid">
-            <span>Top bar</span> <span className="text-small font-bold text-white">On every screen</span>
+            <span>Top bar</span> <span className="text-small font-bold text-white">On every page</span>
           </span>
         }
         footer={footer}
@@ -164,7 +164,7 @@ export function BarEditor({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
-        <p className="text-small font-bold text-mute">On every screen</p>
+        <p className="text-small font-bold text-mute">On every page</p>
         <h2 className="text-display font-black">Top bar</h2>
         <div className="mt-4">{body}</div>
       </div>

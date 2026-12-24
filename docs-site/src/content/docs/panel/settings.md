@@ -13,7 +13,7 @@ description: The panel's colours, the calendars and how to add one, the photo so
 
 | Section | What |
 |---|---|
-| Panel colours | Like this device, Day, Night. The panel only, never a wall |
+| Panel colours | Like this device, Day, Night. The panel only, never a screen |
 | Calendars | Each [calendar](/docs/feeds/calendar/) the hub reads: its colour, name, where it comes from, last read, events, what it left out, and whether it is stale. **Add calendar** pastes a link or signs in to iCloud or another CalDAV server; a calendar added here is renamed, recoloured or removed from its menu. Those from the hub's config file are read only ([in the panel](/docs/feeds/calendar/#in-the-panel)) |
 | Photos | Each [photo source](/docs/feeds/photos/) the hub reads (Immich, a folder), read only: its photos, when it was last listed, what it left out, and whether it is stale; and the disk the prepared pictures take. Sources are set in the hub's config file |
 | Signed in | Every session: the browser, when it signed in, when last seen. **Sign out** on any |

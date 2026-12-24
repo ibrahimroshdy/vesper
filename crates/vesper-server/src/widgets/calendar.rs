@@ -7,7 +7,7 @@
 //! and, with the hub on, from the panel (decisions W34 and D48): links pasted there and calendars
 //! on CalDAV accounts, kept in the hub's database with their secrets sealed. The hub's
 //! [`Live`] reads the panel's list again every round, so a calendar added, changed or removed
-//! there reaches the walls without a restart; with no feed of either kind there is no calendar
+//! there reaches the screens without a restart; with no feed of either kind there is no calendar
 //! widget at all, exactly as before the panel could add one.
 //!
 //! Items are events, and occurrences of repeating ones, that touch today or the next N days in
@@ -17,8 +17,8 @@
 //! it fails.
 //!
 //! A feed is someone else's server (decision W28): its body is read up to `MAX_FEED_BYTES`, it
-//! is parsed and worked out on a blocking thread (never on the runtime that serves the walls),
-//! and its error reaches the panel and the walls cut to `MAX_ERROR_CHARS`.
+//! is parsed and worked out on a blocking thread (never on the runtime that serves the screens),
+//! and its error reaches the panel and the screens cut to `MAX_ERROR_CHARS`.
 
 use crate::cache::{iso, ok_widget, retry_in, Clock, WidgetDef};
 use crate::caldav;
@@ -48,7 +48,7 @@ const PRIME_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
 /// The largest feed body read: a bigger one is an error, and the feed keeps its last good read.
 pub const MAX_FEED_BYTES: usize = 5_000_000;
 
-/// The longest a feed's error is, in characters, on the panel and the walls.
+/// The longest a feed's error is, in characters, on the panel and the screens.
 pub const MAX_ERROR_CHARS: usize = 120;
 
 /// What a panel link feed says when its sealed link does not open (the key changed or was lost).
@@ -87,7 +87,7 @@ fn ymd(d: NaiveDate) -> String {
 
 /// What one feed gives between `today` and `today + horizon_days` in `home`.
 pub struct FeedItems {
-    /// What the walls are sent, yesterday's all-day events too.
+    /// What the screens are sent, yesterday's all-day events too.
     pub items: Vec<CalendarItem>,
     /// How many of them are today's or to come.
     pub upcoming: u32,
@@ -172,7 +172,7 @@ fn placed(
 ) -> (NaiveDate, String, Option<NaiveDate>, Option<String>) {
     let first = start.with_timezone(&tz).date_naive();
     // The last day it runs into: the end's own date, but an end at midnight runs into none of
-    // that day, and its "00:00" is the midnight closing the day before (the wall reads it so).
+    // that day, and its "00:00" is the midnight closing the day before (the screen reads it so).
     let last = end.map(|b| {
         let b = b.with_timezone(&tz);
         match b.date_naive().pred_opt() {
@@ -188,7 +188,7 @@ fn placed(
     )
 }
 
-/// `p` with every date and time in `to`, for a wall whose layout's place is there. An all-day
+/// `p` with every date and time in `to`, for a screen whose layout's place is there. An all-day
 /// event is its calendar day everywhere. A payload that does not say its zone is left as it is.
 pub fn in_zone(mut p: CalendarPayload, to: Tz, now: DateTime<Utc>) -> CalendarPayload {
     let Some(from) = p.zone.as_deref().and_then(|z| z.parse::<Tz>().ok()) else {
@@ -752,7 +752,7 @@ pub fn panel_key(id: i64) -> String {
     format!("panel:{id}")
 }
 
-/// The calendar widget as the walls have it.
+/// The calendar widget as the screens have it.
 #[derive(Default)]
 struct Entry {
     /// The last widget with a payload, and whether every feed in it was the config's.
@@ -761,7 +761,7 @@ struct Entry {
     /// Feeds in the last round that saw the list (`None` before one): with none there is no
     /// calendar.
     feeds: Option<usize>,
-    /// A calendar with no feeds, for the walls that may still hold an old one; `Some` only while
+    /// A calendar with no feeds, for the screens that may still hold an old one; `Some` only while
     /// there is no feed and the hub has had one.
     cleared: Option<WidgetData<Value>>,
     /// A feed was removed since the hub started.
@@ -785,11 +785,11 @@ impl Entry {
 
     /// Take a round's outcome.
     ///
-    /// When every feed failed the walls still get what the round built (the feeds there are now,
+    /// When every feed failed the screens still get what the round built (the feeds there are now,
     /// each with its last good events), not ok and stale: a calendar removed, renamed or
     /// recoloured in the panel must show even then. Two cases keep the last payload instead:
     /// the config's feeds alone, which change only with a restart (as before the panel), and a
-    /// hub that has read nothing since it started, whose walls may hold good events it does not
+    /// hub that has read nothing since it started, whose screens may hold good events it does not
     /// know (a payload without them would blank those), until a removal must reach them.
     fn take(&mut self, made: Result<Made, String>) {
         let made = match made {
@@ -950,7 +950,7 @@ impl Live {
             Ok(r) => r,
             Err(_) => Err("upstream timed out".to_owned()),
         };
-        // Noted before a wall can have the calendar, so the hub knows to clear it later.
+        // Noted before a screen can have the calendar, so the hub knows to clear it later.
         let had = match &made {
             Ok(m) => self.had_calendar(!m.keys.is_empty()).await,
             Err(_) => false,
@@ -968,7 +968,7 @@ impl Live {
         e.take(made);
         if seen {
             e.cleared = match e.feeds {
-                // One and the same until there is a calendar again, so a wall has nothing new to
+                // One and the same until there is a calendar again, so a screen has nothing new to
                 // draw or to write.
                 Some(0) if had => Some(e.cleared.take().unwrap_or_else(|| self.no_calendar())),
                 _ => None,
@@ -982,7 +982,7 @@ impl Live {
         }
     }
 
-    /// A calendar with no feeds: to a wall, that there is no calendar.
+    /// A calendar with no feeds: to a screen, that there is no calendar.
     fn no_calendar(&self) -> WidgetData<Value> {
         let now = self.now();
         WidgetData::ok(
@@ -1015,11 +1015,11 @@ impl Live {
         )
     }
 
-    /// What a claimed wall gets for its calendar. A wall keeps what it is not told about, on disk
+    /// What a claimed screen gets for its calendar. A screen keeps what it is not told about, on disk
     /// too, so once there is no feed any more it gets a calendar with none (W34). `None` while
-    /// the hub has never had one: there is nothing to clear, and a 0.4.0 wall would take an empty
+    /// the hub has never had one: there is nothing to clear, and a 0.4.0 screen would take an empty
     /// calendar for one with nothing on it and show AHEAD for it.
-    pub fn wall_widget(&self) -> Option<WidgetData<Value>> {
+    pub fn screen_widget(&self) -> Option<WidgetData<Value>> {
         self.widget().or_else(|| {
             self.entry
                 .lock()
@@ -1262,10 +1262,10 @@ mod tests {
         assert!(!uids.contains(&"far-future@vesper.test"));
     }
 
-    /// The hub reads every calendar in its own zone, but a wall shows the clock of its layout's
-    /// place: an event at 15:00 in London is at 10:00 on a wall in New York.
+    /// The hub reads every calendar in its own zone, but a screen shows the clock of its layout's
+    /// place: an event at 15:00 in London is at 10:00 on a screen in New York.
     #[test]
-    fn a_wall_elsewhere_gets_every_time_in_its_own_zone() {
+    fn a_screen_elsewhere_gets_every_time_in_its_own_zone() {
         let item =
             |uid: &str, date: &str, span: Option<(&str, &str)>, last: Option<&str>| CalendarItem {
                 uid: uid.into(),
@@ -1340,7 +1340,7 @@ mod tests {
     }
 
     /// West of the hub a day ends later than the hub's: its all-day events are still sent, and
-    /// each wall drops what is over in its own zone.
+    /// each screen drops what is over in its own zone.
     #[test]
     fn an_all_day_event_is_sent_until_its_day_is_over_everywhere() {
         const BODY: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;VALUE=DATE:20261217\r\nSUMMARY:Birthday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
@@ -1439,9 +1439,9 @@ mod tests {
     }
 
     #[test]
-    fn the_same_london_feed_seen_from_new_york_keeps_londons_wall_time() {
+    fn the_same_london_feed_seen_from_new_york_keeps_londons_screen_time() {
         // London's clocks go back on 25 October, New York's on 1 November: in the week between,
-        // London is four hours ahead, not five. Every lesson keeps London's wall time.
+        // London is four hours ahead, not five. Every lesson keeps London's local time.
         let p = one(GOOGLE, Tz::America__New_York, 14, "2026-10-22T08:00:00Z");
         let swims: Vec<String> = lines(&p)
             .into_iter()
@@ -1564,7 +1564,7 @@ mod tests {
         );
     }
 
-    /// A feed of timed events in Cairo: (uid, summary, start, end), wall times `YYYYMMDDTHHMMSS`.
+    /// A feed of timed events in Cairo: (uid, summary, start, end), local times `YYYYMMDDTHHMMSS`.
     fn cairo_feed(events: &[(&str, &str, &str, &str)]) -> String {
         let mut v = vec!["BEGIN:VCALENDAR".to_owned()];
         for (uid, summary, start, end) in events {

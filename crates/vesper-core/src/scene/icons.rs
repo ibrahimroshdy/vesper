@@ -5,7 +5,7 @@ use super::Ctx;
 use crate::palette::Rgb;
 use std::f32::consts::PI;
 
-/// WMO weather-interpretation code → short label for the wall.
+/// WMO weather-interpretation code → short label for the screen.
 pub fn weather_label(code: u32) -> &'static str {
     match code {
         0 => "CLEAR",

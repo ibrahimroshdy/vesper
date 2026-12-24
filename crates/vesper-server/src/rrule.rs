@@ -7,8 +7,8 @@
 //! not (decision W19). A rule that breaks the RFC is refused as malformed, and the reader skips
 //! that event and counts it.
 //!
-//! Expansion works in wall time, in the series' own clock: a 09:00 weekly meeting is 09:00 on
-//! every date, whatever the clocks did in between. The caller turns each wall time into an
+//! Expansion works in local time, in the series' own clock: a 09:00 weekly meeting is 09:00 on
+//! every date, whatever the clocks did in between. The caller turns each local time into an
 //! instant in the series' zone (`ics::resolve`).
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, Weekday};
@@ -32,7 +32,7 @@ pub enum Freq {
     Yearly,
 }
 
-/// UNTIL, as written: a date, a floating date-time (wall time), or a UTC date-time (`...Z`).
+/// UNTIL, as written: a date, a floating date-time (local time), or a UTC date-time (`...Z`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Until {
     Date(NaiveDate),
@@ -221,7 +221,7 @@ pub fn parse(value: &str) -> Result<Rule, Refused> {
 /// What a series expands to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expanded {
-    /// The wall-time starts whose date is in the window, in order.
+    /// The local-time starts whose date is in the window, in order.
     Starts(Vec<NaiveDateTime>),
     /// It ran past `MAX_STEPS` or `MAX_OCCURRENCES` before leaving the window.
     Capped,
@@ -476,7 +476,7 @@ impl Rule {
     }
 }
 
-/// The starts of the series from `dtstart`, in its own wall clock, whose date is in
+/// The starts of the series from `dtstart`, in its own local clock, whose date is in
 /// `from..=to`. DTSTART is always the first occurrence (RFC 5545: it counts towards COUNT even
 /// when the rule would not produce it). `within_until` says whether a start is on or before
 /// UNTIL; the caller compares in the right clock (a UTC UNTIL against the instant, a date against
@@ -569,9 +569,9 @@ mod tests {
     }
 
     #[test]
-    fn weekly_on_two_days_keeps_its_wall_time() {
+    fn weekly_on_two_days_keeps_its_screen_time() {
         // From Tue 1 September 2026, Tuesdays and Thursdays at 09:00; the fortnight from Thu 22
-        // October (London's clocks go back on the 25th: the wall time does not move).
+        // October (London's clocks go back on the 25th: the local time does not move).
         assert_eq!(
             run(
                 "FREQ=WEEKLY;BYDAY=TU,TH",

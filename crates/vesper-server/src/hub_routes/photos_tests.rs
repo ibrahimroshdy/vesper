@@ -1,4 +1,4 @@
-//! The wall's photo route and the photos the hub draws itself, through the real router, with a
+//! The screen's photo route and the photos the hub draws itself, through the real router, with a
 //! folder of solid-colour pictures made here.
 
 use super::tests::{call, claimed, hub, login, KEY_A};
@@ -64,11 +64,11 @@ async fn with_photos(name: &str, n: usize) -> (tests::T, Pics) {
     (t, Pics { dir: base, data })
 }
 
-/// Put the photos screen alone in the Living room's rotation.
+/// Put the photos page alone in the Living room's rotation.
 async fn photos_only(t: &tests::T, cookie: &str) {
     let mut l = serde_json::to_value(Layout::default()).unwrap();
     l["custom"] = json!([{"id": "custom-1", "name": "Photos", "template": "photos"}]);
-    l["rotation"] = json!([{"screen": "custom-1", "enabled": true, "dwell": 30}]);
+    l["rotation"] = json!([{"page": "custom-1", "enabled": true, "dwell": 30}]);
     let r = call(
         &t.state,
         Method::PUT,
@@ -81,27 +81,27 @@ async fn photos_only(t: &tests::T, cookie: &str) {
 }
 
 #[tokio::test]
-async fn a_wall_gets_its_visits_photo_with_an_etag_and_the_day_taken() {
+async fn a_screen_gets_its_visits_photo_with_an_etag_and_the_day_taken() {
     let (t, _p) = with_photos("route", 3).await;
     claimed(&t.state, KEY_A).await;
     let auth = format!("Bearer {KEY_A}");
     let h = [("authorization", auth.as_str())];
     let get = |q: &'static str| call(&t.state, Method::GET, q, &h, None);
-    let r = get("/api/v1/wall/photo?visit=100&w=128&h=72").await;
+    let r = get("/api/v1/screen/photo?visit=100&w=128&h=72").await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.headers[header::CONTENT_TYPE], "image/jpeg");
     assert_eq!(r.headers[photos::TAKEN_HEADER], "2024-05-12");
     let (w, h_px, _) = vesper_core::photo::decode_jpeg(&r.bytes).unwrap();
     assert_eq!((w, h_px), (128, 72), "16:9 on a 16:9 field fills it");
     let etag = r.headers[header::ETAG].to_str().unwrap().to_owned();
-    // Asked again (the wall's next poll, a second wall): the same picture, a 304 when it says
+    // Asked again (the screen's next poll, a second screen): the same picture, a 304 when it says
     // it has it.
-    let again = get("/api/v1/wall/photo?visit=100&w=128&h=72").await;
+    let again = get("/api/v1/screen/photo?visit=100&w=128&h=72").await;
     assert_eq!(again.headers[header::ETAG], etag.as_str());
     let tagged = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall/photo?visit=100&w=128&h=72",
+        "/api/v1/screen/photo?visit=100&w=128&h=72",
         &[
             ("authorization", auth.as_str()),
             ("if-none-match", etag.as_str()),
@@ -112,37 +112,37 @@ async fn a_wall_gets_its_visits_photo_with_an_etag_and_the_day_taken() {
     assert_eq!(tagged.status, StatusCode::NOT_MODIFIED);
     assert!(tagged.bytes.is_empty());
     // The next visit is the next photo.
-    let next = get("/api/v1/wall/photo?visit=101&w=128&h=72").await;
+    let next = get("/api/v1/screen/photo?visit=101&w=128&h=72").await;
     assert_ne!(next.headers[header::ETAG], etag.as_str());
-    // A held screen: the photo dealt last.
-    let held = get("/api/v1/wall/photo?w=128&h=72").await;
+    // A held page: the photo dealt last.
+    let held = get("/api/v1/screen/photo?w=128&h=72").await;
     assert_eq!(held.headers[header::ETAG], next.headers[header::ETAG]);
-    // A size no screen has.
-    let r = get("/api/v1/wall/photo?visit=1&w=8&h=8").await;
+    // A size no page has.
+    let r = get("/api/v1/screen/photo?visit=1&w=8&h=8").await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(r.json()["key"], "w");
-    // A field past 3840 a side: prepared at the largest of its shape within it, for the wall
+    // A field past 3840 a side: prepared at the largest of its shape within it, for the screen
     // to scale (not refused, so it is not asked again and again).
-    let r = get("/api/v1/wall/photo?visit=102&w=7680&h=200").await;
+    let r = get("/api/v1/screen/photo?visit=102&w=7680&h=200").await;
     assert_eq!(r.status, StatusCode::OK);
     let (w, h_px, _) = vesper_core::photo::decode_jpeg(&r.bytes).unwrap();
     assert!(w <= 3840 && h_px == 100, "{w}x{h_px}");
 }
 
 #[tokio::test]
-async fn the_panels_previews_deal_no_photo_a_wall_would_show() {
+async fn the_panels_previews_deal_no_photo_a_screen_would_show() {
     let (t, _p) = with_photos("previews", 4).await;
     let cookie = claimed(&t.state, KEY_A).await;
     photos_only(&t, &cookie).await;
     let auth = format!("Bearer {KEY_A}");
     let h = [("authorization", auth.as_str())];
-    let wall = |q: &'static str| call(&t.state, Method::GET, q, &h, None);
-    // The card the deck deals first (a held screen deals nothing).
-    let first = wall("/api/v1/wall/photo?w=128&h=72").await.headers[header::ETAG].clone();
+    let screen = |q: &'static str| call(&t.state, Method::GET, q, &h, None);
+    // The card the deck deals first (a held page deals nothing).
+    let first = screen("/api/v1/screen/photo?w=128&h=72").await.headers[header::ETAG].clone();
     // The owner previews a draft with another rotation, at several moments.
     let mut l = serde_json::to_value(Layout::default()).unwrap();
     l["custom"] = json!([{"id": "custom-1", "name": "Photos", "template": "photos"}]);
-    l["rotation"] = json!([{"screen": "custom-1", "enabled": true, "dwell": 20}]);
+    l["rotation"] = json!([{"page": "custom-1", "enabled": true, "dwell": 20}]);
     for at in ["20:00:00", "20:00:20", "20:00:40", "20:01:00"] {
         let r = call(
             &t.state,
@@ -154,16 +154,16 @@ async fn the_panels_previews_deal_no_photo_a_wall_would_show() {
         .await;
         assert_eq!(r.status, StatusCode::OK, "{at}");
     }
-    // The wall's first visit still gets the first card.
-    let r = wall("/api/v1/wall/photo?visit=1&w=128&h=72").await;
+    // The screen's first visit still gets the first card.
+    let r = screen("/api/v1/screen/photo?visit=1&w=128&h=72").await;
     assert_eq!(r.headers[header::ETAG], first);
 }
 
 #[tokio::test]
-async fn only_a_claimed_walls_key_gets_a_photo() {
+async fn only_a_claimed_screens_key_gets_a_photo() {
     let (t, _p) = with_photos("auth", 1).await;
     let cookie = claimed(&t.state, KEY_A).await;
-    let q = "/api/v1/wall/photo?visit=1&w=128&h=72";
+    let q = "/api/v1/screen/photo?visit=1&w=128&h=72";
     let r = call(&t.state, Method::GET, q, &[], None).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     let r = call(
@@ -177,13 +177,13 @@ async fn only_a_claimed_walls_key_gets_a_photo() {
     assert_eq!(
         r.status,
         StatusCode::UNAUTHORIZED,
-        "the owner's session is not a wall"
+        "the owner's session is not a screen"
     );
     let r = call(
         &t.state,
         Method::GET,
         q,
-        &[("authorization", "Bearer wall-key-not-known-anywhere-0000")],
+        &[("authorization", "Bearer screen-key-not-known-anywhere-0000")],
         None,
     )
     .await;
@@ -195,7 +195,7 @@ async fn no_photos_is_204_and_a_hub_without_photos_has_none_to_give() {
     let (t, _p) = with_photos("none", 0).await;
     claimed(&t.state, KEY_A).await;
     let auth = format!("Bearer {KEY_A}");
-    let q = "/api/v1/wall/photo?visit=1&w=128&h=72";
+    let q = "/api/v1/screen/photo?visit=1&w=128&h=72";
     let r = call(
         &t.state,
         Method::GET,
@@ -219,7 +219,7 @@ async fn no_photos_is_204_and_a_hub_without_photos_has_none_to_give() {
 }
 
 #[tokio::test]
-async fn walls_and_the_panel_read_the_photos_widget_without_paths() {
+async fn screens_and_the_panel_read_the_photos_widget_without_paths() {
     let (t, p) = with_photos("widget", 2).await;
     claimed(&t.state, KEY_A).await;
     let auth = format!("Bearer {KEY_A}");
@@ -266,7 +266,7 @@ fn middle(png_bytes: &[u8]) -> [u8; 3] {
 }
 
 #[tokio::test]
-async fn frame_walls_and_the_mirror_show_the_photo_the_hub_prepared() {
+async fn frame_screens_and_the_mirror_show_the_photo_the_hub_prepared() {
     let (t, _p) = with_photos("frame", 2).await;
     let cookie = claimed(&t.state, KEY_A).await;
     photos_only(&t, &cookie).await;
@@ -274,7 +274,7 @@ async fn frame_walls_and_the_mirror_show_the_photo_the_hub_prepared() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall/frame",
+        "/api/v1/screen/frame",
         &[("authorization", auth.as_str())],
         None,
     )
@@ -289,7 +289,7 @@ async fn frame_walls_and_the_mirror_show_the_photo_the_hub_prepared() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen/mirror.png",
+        "/api/v1/screens/kitchen/mirror.png",
         &[("cookie", cookie.as_str())],
         None,
     )

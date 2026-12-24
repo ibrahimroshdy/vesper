@@ -1,6 +1,6 @@
-//! Your calendar on the wall (spec 2026-11-12-vesper-your-calendar): the country a layout's place
+//! Your calendar on the screen (spec 2026-11-12-vesper-your-calendar): the country a layout's place
 //! is in, the prayer times it asks for, the holidays it needs read, and the sun's day for the
-//! `sun` rhythm. Pure: the hub and the wall agree because both call this.
+//! `sun` rhythm. Pure: the hub and the screen agree because both call this.
 
 use crate::{astro, timez, widgets};
 use chrono_tz::Tz;
@@ -151,7 +151,7 @@ fn days_around(now: f64, tz: Tz) -> [f64; 3] {
     ]
 }
 
-/// The local midnight that starts the sun's day the wall tells at `now`: today's, or yesterday's
+/// The local midnight that starts the sun's day the screen tells at `now`: today's, or yesterday's
 /// for the minutes its sunset or dusk is still to come after midnight.
 pub fn sun_start(now: f64, tz: Tz, lat: f64, lon: f64) -> f64 {
     let [yesterday, today, _] = days_around(now, tz);

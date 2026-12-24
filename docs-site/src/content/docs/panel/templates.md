@@ -3,7 +3,7 @@ title: Templates
 description: Layouts to start from - Vesper default and your own; copies, never links.
 ---
 
-A template is a whole layout to start from. **Vesper default**, today's wall as Vesper ships it,
+A template is a whole layout to start from. **Vesper default**, today's screen as Vesper ships it,
 is always first and cannot be renamed or deleted.
 
 <div class="vd-pair">
@@ -23,5 +23,5 @@ is always first and cannot be renamed or deleted.
 
 Templates are copies. Changing one never changes the layouts made from it.
 
-Not to be confused with a **screen template**, the shape of one screen: [Templates](/docs/templates/)
+Not to be confused with a **page template**, the shape of one page: [Templates](/docs/templates/)
 in the reference.

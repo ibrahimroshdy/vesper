@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The panel's icons: the Vesper mark (assets/brand/vesper-mono.svg geometry) in the wall's
+"""The panel's icons: the Vesper mark (assets/brand/vesper-mono.svg geometry) in the screen's
 yellow on the top bar's black, flat and square. Run from web/: python3 scripts/make_icons.py
 (needs Pillow). Writes public/icon.svg and the PNGs the manifest and iOS ask for."""
 import os

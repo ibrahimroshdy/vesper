@@ -38,7 +38,7 @@ describe("a list's place in the URL", () => {
   });
 
   it("leaves other params alone (an open sheet stays open)", () => {
-    const p = writeList(new URLSearchParams("screen=markets"), spec, { status: "online" });
-    expect(p.toString()).toBe("screen=markets&status=online");
+    const p = writeList(new URLSearchParams("sheet=markets"), spec, { status: "online" });
+    expect(p.toString()).toBe("sheet=markets&status=online");
   });
 });

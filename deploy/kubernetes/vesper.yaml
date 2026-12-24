@@ -1,12 +1,12 @@
 # Vesper's hub on Kubernetes: one Deployment, two volumes, two Services.
 #
 #   vesper        ClusterIP, behind the Ingress (ingress.yaml): the panel and the docs, over TLS
-#   vesper-walls  NodePort: the walls' door, plain HTTP on every node's address. A drawing wall
+#   vesper-screens  NodePort: the screens' door, plain HTTP on every node's address. A installed screen
 #                 speaks only plain HTTP (no TLS client, on purpose), and needs no DNS or
-#                 certificate to keep drawing. VESPER_WALL_URL names this door.
+#                 certificate to keep drawing. VESPER_HUB_URL names this door.
 #
 # One replica, Recreate: SQLite on a ReadWriteOnce volume, and two pods writing one database file
-# is corruption. Walls keep drawing from their own copy for the seconds the hub is away.
+# is corruption. Screens keep drawing from their own copy for the seconds the hub is away.
 apiVersion: v1
 kind: Service
 metadata:
@@ -23,7 +23,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vesper-walls
+  name: vesper-screens
   labels: { app: vesper }
 spec:
   type: NodePort
@@ -32,7 +32,7 @@ spec:
     - name: http
       port: 8080
       targetPort: http
-      # Any free port from 30000 to 32767; it is the port in VESPER_WALL_URL below.
+      # Any free port from 30000 to 32767; it is the port in VESPER_HUB_URL below.
       nodePort: 30790
 ---
 apiVersion: v1
@@ -41,7 +41,7 @@ metadata:
   name: vesper-data
 spec:
   accessModes: ["ReadWriteOnce"]
-  # vesper.db: walls, layouts and every version. A layout is a few KB. With photos, the
+  # vesper.db: screens, layouts and every version. A layout is a few KB. With photos, the
   # prepared pictures too: widgets.photos.cacheMb, 200 MB by default.
   resources:
     requests:
@@ -93,8 +93,8 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            # How walls reach the hub: a node's LAN address and the NodePort above.
-            - name: VESPER_WALL_URL
+            # How screens reach the hub: a node's LAN address and the NodePort above.
+            - name: VESPER_HUB_URL
               value: http://192.168.1.10:30790
             # The panel is reached over TLS through the Ingress, so the session cookie is Secure.
             - name: VESPER_COOKIE_SECURE
@@ -107,14 +107,14 @@ spec:
             # - name: VESPER_TRUSTED_PROXIES
             #   value: 10.42.0.0/16
             # The owner's password, as its argon2id hash (Secret `vesper`, see kustomization.yaml).
-            # Optional: until it exists, sign-in answers 503 and walls still work.
+            # Optional: until it exists, sign-in answers 503 and screens still work.
             - name: VESPER_PASSWORD_HASH
               valueFrom:
                 secretKeyRef:
                   name: vesper
                   key: VESPER_PASSWORD_HASH
                   optional: true
-            # The token that may send messages to the walls (`openssl rand -hex 32`), in the same
+            # The token that may send messages to the screens (`openssl rand -hex 32`), in the same
             # Secret. Optional: without it only the panel sends them.
             - name: VESPER_MESSAGE_TOKEN
               valueFrom:

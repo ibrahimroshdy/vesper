@@ -1,5 +1,5 @@
-//! Display fit (spec "display fit", 2026-11-12): the wall draws natively at any panel shape, no
-//! letterbox. Every screen (the eight built-in ones and the four templates a screen can be made
+//! Display fit (spec "display fit", 2026-11-12): the screen draws natively at any panel shape, no
+//! letterbox. Every page (the eight built-in ones and the four templates a page can be made
 //! from) at 1920x1080, 3840x2160, 1366x768, 1024x768, 2560x1080 and 1280x800, at day, dusk,
 //! night and deep: no text under 22 units, every string inside its widget's region and on the
 //! canvas, nothing cut short, every text pairing clear of its contrast floor, and every widget's
@@ -8,9 +8,9 @@ use serde_json::Value;
 use std::path::PathBuf;
 use vesper_core::gfx::Stage;
 use vesper_core::palette::{Palette, Rgb};
-use vesper_core::scene::{Model, Renderer, Screen};
+use vesper_core::scene::{Model, Page, Renderer};
 use vesper_core::widgets::{placements_on, Opts, Region};
-use vesper_types::{CustomScreen, HourlyPoint, Layout, Slot, WidgetSet};
+use vesper_types::{CustomPage, HourlyPoint, Layout, Slot, WidgetSet};
 
 fn live() -> WidgetSet {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/live");
@@ -77,16 +77,16 @@ fn floor_at(el: f64) -> f64 {
     }
 }
 
-/// A layout with one custom screen on `template`, rotating last.
+/// A layout with one custom page on `template`, rotating last.
 fn with_custom(template: &str) -> Layout {
     let mut l = Layout::default();
-    l.custom.push(CustomScreen {
+    l.custom.push(CustomPage {
         id: "custom-1".into(),
         name: "Test".into(),
         template: template.into(),
     });
     l.rotation.push(Slot {
-        screen: "custom-1".into(),
+        page: "custom-1".into(),
         enabled: true,
         dwell: 14,
         colour: None,
@@ -94,19 +94,19 @@ fn with_custom(template: &str) -> Layout {
     l
 }
 
-/// Every screen to check: the eight built-in ones, and a screen made from each new template.
-pub fn screens() -> Vec<(String, Layout, Screen)> {
-    let mut out: Vec<(String, Layout, Screen)> = Screen::ALL
+/// Every page to check: the eight built-in ones, and a page made from each new template.
+pub fn pages() -> Vec<(String, Layout, Page)> {
+    let mut out: Vec<(String, Layout, Page)> = Page::ALL
         .into_iter()
         .map(|s| (s.name().to_lowercase(), Layout::default(), s))
         .collect();
     for tpl in ["hero", "hero-3", "grid-2x2", "board-4x2"] {
-        out.push((tpl.to_string(), with_custom(tpl), Screen::Custom(1)));
+        out.push((tpl.to_string(), with_custom(tpl), Page::Custom(1)));
     }
     out
 }
 
-/// Placements drawn exactly as the wall drew them before widgets, a little past their region
+/// Placements drawn exactly as the screen drew them before widgets, a little past their region
 /// (tests/sizes.rs, `DRAWN_AS_BEFORE`): only in their native 16:10 regions.
 fn drawn_as_before(kind: &str, r: &Region) -> bool {
     matches!(
@@ -115,15 +115,15 @@ fn drawn_as_before(kind: &str, r: &Region) -> bool {
     )
 }
 
-/// What is wrong with one whole screen's text at `scale` on a `pw` by `ph` panel.
-pub fn screen_text_problems(pw: u32, ph: u32, scale: f32) -> Vec<String> {
+/// What is wrong with one whole page's text at `scale` on a `pw` by `ph` panel.
+pub fn page_text_problems(pw: u32, ph: u32, scale: f32) -> Vec<String> {
     let w = live();
     let empty = WidgetSet::default();
     let st = Stage::of(pw, ph, scale);
     let mut r = Renderer::with_scale(pw, ph, scale);
     r.record_text(true);
     let mut bad = Vec::new();
-    for (name, l, screen) in screens() {
+    for (name, l, page) in pages() {
         for (when, iso) in INSTANTS {
             let el =
                 vesper_core::astro::solar_elevation((t(iso) / 60.0).floor() * 60.0, 30.05, 31.23);
@@ -135,14 +135,14 @@ pub fn screen_text_problems(pw: u32, ph: u32, scale: f32) -> Vec<String> {
             for &(data, set) in sets {
                 let mut m = Model::new(t(iso), &l, set);
                 m.rev = 1;
-                m.pin = Some(screen);
+                m.pin = Some(page);
                 r.reset_min_text();
                 r.render(&m);
                 let at = format!("{pw}x{ph} at {}% {name} ({when}, {data})", scale * 100.0);
                 if r.min_text_size() < 22.0 {
                     bad.push(format!("{at}: text at {}", r.min_text_size()));
                 }
-                let placed = placements_on(&l, screen, st.w, st.h);
+                let placed = placements_on(&l, page, st.w, st.h);
                 // The frame's own words (the top bar, the tabs) never run into each other.
                 let frame: Vec<_> = r
                     .drawn_boxes()
@@ -252,8 +252,8 @@ pub fn widget_pixel_problems(pw: u32, ph: u32, scale: f32) -> Vec<String> {
     let st = Stage::of(pw, ph, scale);
     let mut r = Renderer::with_scale(pw, ph, scale);
     let mut bad = Vec::new();
-    for (name, l, screen) in screens() {
-        for p in placements_on(&l, screen, st.w, st.h) {
+    for (name, l, page) in pages() {
+        for p in placements_on(&l, page, st.w, st.h) {
             if drawn_as_before(p.widget.kind(), &p.region) {
                 continue;
             }
@@ -266,7 +266,7 @@ pub fn widget_pixel_problems(pw: u32, ph: u32, scale: f32) -> Vec<String> {
                 };
                 for &(data, set) in sets {
                     let mut m = Model::new(t(iso), &l, set);
-                    m.pin = Some(screen);
+                    m.pin = Some(page);
                     r.render_widget(&m, &p.region, p.widget, &opts, SENTINEL);
                     let n = touched_outside(r.rgba(), pw, ph, st.u, &p.region);
                     if n > 0 {
@@ -315,13 +315,13 @@ fn the_canvas_follows_the_panel_and_the_regions_follow_the_canvas() {
             assert_eq!(st.w, 1280.0, "{pw}x{ph}");
             assert!((st.h - 1280.0 / aspect).abs() < 0.01, "{pw}x{ph}: {}", st.h);
         }
-        for (name, l2, screen) in screens() {
-            let l = if matches!(screen, Screen::Custom(_)) {
+        for (name, l2, page) in pages() {
+            let l = if matches!(page, Page::Custom(_)) {
                 &l2
             } else {
                 &l
             };
-            let placed = placements_on(l, screen, st.w, st.h);
+            let placed = placements_on(l, page, st.w, st.h);
             for (i, p) in placed.iter().enumerate() {
                 let r = p.region;
                 assert!(
@@ -346,16 +346,16 @@ fn the_canvas_follows_the_panel_and_the_regions_follow_the_canvas() {
         }
     }
     // On 16:10 every region is exactly the template's.
-    let a = vesper_core::widgets::placements(&l, Screen::Now);
-    let b = placements_on(&l, Screen::Now, 1280.0, 800.0);
+    let a = vesper_core::widgets::placements(&l, Page::Now);
+    let b = placements_on(&l, Page::Now, 1280.0, 800.0);
     for (a, b) in a.iter().zip(&b) {
         assert_eq!(a.region, b.region);
     }
     // A 16:9 TV widens every region by 1382 / 1240; a 4:3 monitor makes every one taller.
-    let wide = placements_on(&l, Screen::Now, 1422.0, 800.0);
+    let wide = placements_on(&l, Page::Now, 1422.0, 800.0);
     assert!((wide[3].region.x - (20.0 + 792.0 * 1382.0 / 1240.0)).abs() < 0.01);
     assert_eq!(wide[3].region.h, 202.0);
-    let tall = placements_on(&l, Screen::Now, 1280.0, 960.0);
+    let tall = placements_on(&l, Page::Now, 1280.0, 960.0);
     assert_eq!(tall[3].region.w, 448.0);
     assert!((tall[3].region.h - 202.0 * 810.0 / 650.0).abs() < 0.01);
 }
@@ -365,7 +365,7 @@ macro_rules! fits {
     ($($name:ident: $w:expr, $h:expr, $scale:expr;)*) => {$(
         #[test]
         fn $name() {
-            let mut bad = screen_text_problems($w, $h, $scale);
+            let mut bad = page_text_problems($w, $h, $scale);
             // 3840x2160 has 1920x1080's design canvas exactly (both 16:9), so its regions are
             // the same; its widgets' pixels are checked at 1080p.
             if ($w, $h) != (3840, 2160) {
@@ -399,8 +399,8 @@ fits! {
     fits_1280x800_at_130: 1280, 800, 1.3;
 }
 
-// Browser walls (spec "browser walls", 2026-11-13): a TV turned on its side, an iPad and a phone
-// held upright, and a phone on its side. The hub draws a browser wall at the shape its window
+// Browser screens (spec "browser screens", 2026-11-13): a TV turned on its side, an iPad and a phone
+// held upright, and a phone on its side. The hub draws a browser screen at the shape its window
 // reports, so these shapes reach the renderer.
 fits! {
     fits_portrait_1080x1920_at_100: 1080, 1920, 1.0;

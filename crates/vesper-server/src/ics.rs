@@ -7,16 +7,16 @@
 //! The shapes of a DATE-TIME and the all-day DATE:
 //!
 //!   `19970714T133000Z`  a UTC instant.
-//!   `19970714T133000`   floating: wall time in the calendar's home zone.
-//!   `TZID=…:19970714T133000`  wall time in a named zone: an IANA name, or a Windows name
+//!   `19970714T133000`   floating: local time in the calendar's home zone.
+//!   `TZID=…:19970714T133000`  local time in a named zone: an IANA name, or a Windows name
 //!                       (Outlook, Exchange) read through CLDR's table.
 //!   `19970714`          an all-day DATE: a calendar day, never an instant, so it is never
 //!                       shifted by any zone.
 //!
-//! Wall times that do not exist or exist twice (decision W20): a time in a spring-forward gap is
+//! Screen times that do not exist or exist twice (decision W20): a time in a spring-forward gap is
 //! read with the offset in force before the gap, so 02:30 on that night is 03:30 after it (RFC
 //! 5545 §3.3.5); a time that comes round twice when the clocks go back is the first of the two.
-//! A repeating event keeps its wall time in its own zone on every date (a 09:00 meeting is 09:00
+//! A repeating event keeps its local time in its own zone on every date (a 09:00 meeting is 09:00
 //! in its zone after the clocks change), and its length is the same on every date.
 //!
 //! A feed is read from the network, so nothing in it is trusted to be small (decision W28): an
@@ -97,7 +97,7 @@ pub fn zone(tzid: &str) -> Option<Tz> {
 pub enum When {
     /// An all-day date.
     Day(NaiveDate),
-    /// A wall time on the clock of a zone (`Tz::UTC` for a `Z` value, the home zone when
+    /// A local time on the clock of a zone (`Tz::UTC` for a `Z` value, the home zone when
     /// floating).
     At(NaiveDateTime, Tz),
 }
@@ -111,16 +111,16 @@ impl When {
     }
 }
 
-/// The instant a wall time is in `tz`, by the rules in the module notes (decision W20).
-pub fn resolve(wall: NaiveDateTime, tz: Tz) -> DateTime<Utc> {
-    match tz.from_local_datetime(&wall) {
+/// The instant a local time is in `tz`, by the rules in the module notes (decision W20).
+pub fn resolve(screen: NaiveDateTime, tz: Tz) -> DateTime<Utc> {
+    match tz.from_local_datetime(&screen) {
         LocalResult::Single(t) => t.with_timezone(&Utc),
         LocalResult::Ambiguous(a, b) => a.min(b).with_timezone(&Utc),
         LocalResult::None => {
-            // In a gap: the offset in force before it, from the nearest earlier wall time that
+            // In a gap: the offset in force before it, from the nearest earlier local time that
             // exists.
             let before = (1..=48).find_map(|h| {
-                match tz.from_local_datetime(&wall.checked_sub_signed(Duration::hours(h))?) {
+                match tz.from_local_datetime(&screen.checked_sub_signed(Duration::hours(h))?) {
                     LocalResult::Single(t) | LocalResult::Ambiguous(t, _) => {
                         Some(t.offset().fix().local_minus_utc())
                     }
@@ -128,7 +128,7 @@ pub fn resolve(wall: NaiveDateTime, tz: Tz) -> DateTime<Utc> {
                 }
             });
             let offset = Duration::seconds(i64::from(before.unwrap_or(0)));
-            Utc.from_utc_datetime(&wall.checked_sub_signed(offset).unwrap_or(wall))
+            Utc.from_utc_datetime(&screen.checked_sub_signed(offset).unwrap_or(screen))
         }
     }
 }
@@ -165,14 +165,16 @@ fn read_when(value: &str, tzid: Option<&str>, home: Tz) -> Result<When, Unread> 
     {
         return Err(bad());
     }
-    let wall = NaiveDateTime::parse_from_str(body, "%Y%m%dT%H%M%S")
+    let screen = NaiveDateTime::parse_from_str(body, "%Y%m%dT%H%M%S")
         .map_err(|_| Unread::Bad(err(v, "not a real calendar instant")))?;
     if z {
-        return Ok(When::At(wall, Tz::UTC));
+        return Ok(When::At(screen, Tz::UTC));
     }
     match tzid {
-        Some(name) => zone(name).map(|tz| When::At(wall, tz)).ok_or(Unread::Zone),
-        None => Ok(When::At(wall, home)),
+        Some(name) => zone(name)
+            .map(|tz| When::At(screen, tz))
+            .ok_or(Unread::Zone),
+        None => Ok(When::At(screen, home)),
     }
 }
 
@@ -278,9 +280,9 @@ impl Marks {
             When::Day(d) => {
                 self.days.insert(d);
             }
-            When::At(wall, tz) => {
-                self.instants.insert(resolve(wall, tz));
-                self.timed_dates.insert(wall.date());
+            When::At(screen, tz) => {
+                self.instants.insert(resolve(screen, tz));
+                self.timed_dates.insert(screen.date());
             }
         }
     }
@@ -289,8 +291,8 @@ impl Marks {
     fn has(&self, w: When) -> bool {
         match w {
             When::Day(d) => self.days.contains(&d) || self.timed_dates.contains(&d),
-            When::At(wall, tz) => {
-                self.days.contains(&wall.date()) || self.instants.contains(&resolve(wall, tz))
+            When::At(screen, tz) => {
+                self.days.contains(&screen.date()) || self.instants.contains(&resolve(screen, tz))
             }
         }
     }
@@ -327,7 +329,7 @@ pub struct Calendar {
     pub skipped: u32,
 }
 
-/// When an occurrence happens, in the form the wall needs.
+/// When an occurrence happens, in the form the screen needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
     /// All day, from the first date to the last, inclusive.
@@ -453,7 +455,7 @@ pub fn parse_line(line: &str) -> Result<Line, IcsError> {
 }
 
 /// A TEXT value as written for people: `\,` `\;` `\\` unescaped, and a line break (`\n`) read as
-/// a space, since the wall shows one line.
+/// a space, since the screen shows one line.
 pub fn unescape(v: &str) -> String {
     let mut out = String::with_capacity(v.len());
     let mut chars = v.chars();
@@ -907,8 +909,8 @@ mod tests {
                 all_day: true,
                 raw,
             }),
-            Ok(When::At(wall, tz)) => Ok(IcsInstant {
-                at: Some(resolve(wall, tz)),
+            Ok(When::At(screen, tz)) => Ok(IcsInstant {
+                at: Some(resolve(screen, tz)),
                 zone: Some(tz.name().to_owned()),
                 all_day: false,
                 raw,
@@ -925,7 +927,7 @@ mod tests {
         i.at.unwrap()
             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
     }
-    fn wall(s: &str) -> NaiveDateTime {
+    fn screen(s: &str) -> NaiveDateTime {
         NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M").unwrap()
     }
     fn z(t: DateTime<Utc>) -> String {
@@ -950,7 +952,7 @@ mod tests {
     }
 
     #[test]
-    fn tzid_value_is_the_instant_that_wall_time_represents() {
+    fn tzid_value_is_the_instant_that_screen_time_represents() {
         let r = parse_ics_datetime("20260105T093000", Some("America/New_York"), CAIRO).unwrap();
         assert_eq!(r.zone.as_deref(), Some("America/New_York"));
         assert_eq!(iso(&r), "2026-01-05T14:30:00.000Z");
@@ -1043,32 +1045,32 @@ mod tests {
     }
 
     #[test]
-    fn a_wall_time_in_a_gap_moves_forward_and_one_in_an_overlap_is_the_first() {
+    fn a_screen_time_in_a_gap_moves_forward_and_one_in_an_overlap_is_the_first() {
         // 02:30 on 8 March 2026 does not exist in New York: read with EST (-5), 07:30Z, which
         // the clocks there show as 03:30 EDT.
         assert_eq!(
-            z(resolve(wall("2026-03-08T02:30"), NY)),
+            z(resolve(screen("2026-03-08T02:30"), NY)),
             "2026-03-08T07:30Z"
         );
         // 01:30 on 1 November 2026 happens twice: the first, in EDT (-4).
         assert_eq!(
-            z(resolve(wall("2026-11-01T01:30"), NY)),
+            z(resolve(screen("2026-11-01T01:30"), NY)),
             "2026-11-01T05:30Z"
         );
         // London: 01:30 on 29 March 2026 does not exist (GMT to BST at 01:00), 01:30Z; 01:30
         // on 25 October 2026 is first in BST, 00:30Z.
         assert_eq!(
-            z(resolve(wall("2026-03-29T01:30"), LONDON)),
+            z(resolve(screen("2026-03-29T01:30"), LONDON)),
             "2026-03-29T01:30Z"
         );
         assert_eq!(
-            z(resolve(wall("2026-10-25T01:30"), LONDON)),
+            z(resolve(screen("2026-10-25T01:30"), LONDON)),
             "2026-10-25T00:30Z"
         );
     }
 
     #[test]
-    fn cairo_wall_times_across_egypts_2026_transitions() {
+    fn cairo_screen_times_across_egypts_2026_transitions() {
         assert_eq!(
             iso(&parse_ics_datetime("20260423T120000", None, CAIRO).unwrap()),
             "2026-04-23T10:00:00.000Z"

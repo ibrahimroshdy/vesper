@@ -1,4 +1,4 @@
-//! Messages on the wall (W23, W24): the card fits every allowed message on every canvas the wall
+//! Messages on the screen (W23, W24): the card fits every allowed message on every canvas the screen
 //! draws on, at every text size, in the widest letters the fonts have; every line clears its
 //! contrast floor at every hour; nothing is under 22 units; nothing is cut short; the clock keeps
 //! ticking in the top bar; and the rotation stands still under it and resumes where it stopped.
@@ -167,7 +167,7 @@ fn the_smallest_canvas_is_sixteen_by_ten_at_the_largest_text() {
 /// top bar, whole (no letter dropped, no ellipsis), no line over another, the text never under
 /// `BODY_MIN` unless a single word is wider than the line, nothing under 22, every pairing clear.
 #[test]
-fn every_allowed_message_fits_every_wall() {
+fn every_allowed_message_fits_every_screen() {
     let mut fonts = Fonts::new();
     let bodies = extremes(&mut fonts);
     let heads = titles(&mut fonts);
@@ -292,7 +292,7 @@ fn a_short_message_is_drawn_huge() {
     assert!(lines.iter().all(|l| l.size >= 150.0), "{lines:#?}");
 }
 
-/// Every line of the card clears the wall's text floor at every hour (4.5:1 by day and night,
+/// Every line of the card clears the screen's text floor at every hour (4.5:1 by day and night,
 /// 2:1 in the short dusk crossfade, as `every_text_pairing_clears_its_floor_at_every_hour`).
 #[test]
 fn the_card_clears_its_contrast_floor_at_every_hour() {
@@ -313,7 +313,7 @@ fn render(w: &WidgetSet, now: f64, pw: u32, ph: u32, scale: f32) -> Renderer {
     let layout = Layout::default();
     let mut m = Model::new(now, &layout, w);
     m.rev = 1;
-    m.wall = Some("Kitchen");
+    m.screen = Some("Kitchen");
     let mut r = Renderer::with_scale(pw, ph, scale);
     r.record_text(true);
     r.render(&m);
@@ -321,9 +321,9 @@ fn render(w: &WidgetSet, now: f64, pw: u32, ph: u32, scale: f32) -> Renderer {
 }
 
 /// Drawn for real at the hardest sizes: the strings and sizes are the plan's, the top bar and its
-/// clock are there, nothing of the screen under it is, and nothing is under 22 units.
+/// clock are there, nothing of the page under it is, and nothing is under 22 units.
 #[test]
-fn the_card_is_drawn_over_the_screen_with_the_clock_ticking() {
+fn the_card_is_drawn_over_the_page_with_the_clock_ticking() {
     let now = t("2026-10-22T09:30:17Z");
     let mut fonts = Fonts::new();
     let (wide, _) = widest(&mut fonts);
@@ -396,8 +396,8 @@ fn a_second_under_a_message_redraws_only_the_clock() {
     assert!(r.rgba() == fresh.rgba(), "partial equals full");
 }
 
-/// The message ends on the wall's own clock, to the second, before the hub's next answer: the
-/// screen it covered comes back at once.
+/// The message ends on the screen's own clock, to the second, before the hub's next answer: the
+/// page it covered comes back at once.
 #[test]
 fn the_card_goes_when_its_time_is_up_without_a_poll() {
     let now = t("2026-10-22T09:30:17Z");
@@ -420,7 +420,7 @@ fn the_card_goes_when_its_time_is_up_without_a_poll() {
     assert!(!r.drawn_text().iter().any(|s| s == "Hi"));
 }
 
-/// The rotation stands still while a message is up: the screen and how far into it the wall was
+/// The rotation stands still while a message is up: the page and how far into it the screen was
 /// when the message came are where it goes on from when the last one ends.
 #[test]
 fn the_rotation_resumes_exactly_where_it_was() {
@@ -441,11 +441,7 @@ fn the_rotation_resumes_exactly_where_it_was() {
     );
     for under in [0.0, 30.0, 89.0, 139.0] {
         let s = schedule(&Model::new(came + under, &layout, &w));
-        assert_eq!(
-            (s.screen, s.index),
-            (before.screen, before.index),
-            "{under}"
-        );
+        assert_eq!((s.page, s.index), (before.page, before.index), "{under}");
         assert!(
             (s.phase - before.phase).abs() < 1e-6,
             "{under}: {} {}",
@@ -454,12 +450,12 @@ fn the_rotation_resumes_exactly_where_it_was() {
         );
     }
     let after = schedule(&Model::new(came + 140.0 + 2.5, &layout, &w));
-    assert_eq!((after.screen, after.index), (before.screen, before.index));
+    assert_eq!((after.page, after.index), (before.page, before.index));
     assert!((after.phase - (before.phase + 2.5)).abs() < 1e-6);
     // Once the hub folds the 140 s in, the same.
     let folded = with(base, vec![], 140, None);
     let again = schedule(&Model::new(came + 142.5, &layout, &folded));
-    assert_eq!((again.screen, again.index), (after.screen, after.index));
+    assert_eq!((again.page, again.index), (after.page, after.index));
     assert!((again.phase - after.phase).abs() < 1e-6);
 }
 

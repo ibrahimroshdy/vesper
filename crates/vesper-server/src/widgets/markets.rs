@@ -1,9 +1,9 @@
-//! The markets widget: the board on the MARKETS and MONEY screens. Yahoo Finance's chart endpoint, keyless
+//! The markets widget: the board on the MARKETS and MONEY pages. Yahoo Finance's chart endpoint, keyless
 //! and unofficial, one request per symbol (range=1d: `chartPreviousClose` is then the previous
 //! session's close, which is what the day's change is measured from). Prices are as delayed as
 //! Yahoo makes them; each quote carries the time the upstream stamped on it.
 //!
-//! A symbol that fails is left off the board (the wall shows "no reading"); only when every
+//! A symbol that fails is left off the board (the screen shows "no reading"); only when every
 //! symbol fails does the read fail, and the cache then keeps the last good board marked stale.
 
 use crate::cache::{ok_widget, Clock, WidgetDef};
@@ -15,7 +15,7 @@ use vesper_types::{MarketsPayload, Quote};
 
 pub const PROVENANCE: &str = "Yahoo Finance chart API (unofficial, delayed)";
 
-/// (Yahoo symbol, label on the wall, market).
+/// (Yahoo symbol, label on the screen, market).
 pub const BOARD: [(&str, &str, &str); 13] = [
     ("^GSPC", "S&P 500", "US"),
     ("^DJI", "DOW", "US"),
@@ -109,7 +109,7 @@ pub fn parse_quote(
 }
 
 /// The words today's boards give a symbol: (label, market), or empty for any other symbol (the
-/// wall names it).
+/// screen names it).
 pub fn board_words(symbol: &str) -> (&'static str, &'static str) {
     BOARD
         .iter()
@@ -119,7 +119,7 @@ pub fn board_words(symbol: &str) -> (&'static str, &'static str) {
 }
 
 /// What a tile is called: today's boards' word; a currency pair as "EUR/USD"; else the symbol
-/// picker's name. Empty for any other symbol (the wall shows the symbol).
+/// picker's name. Empty for any other symbol (the screen shows the symbol).
 pub fn label_of(symbol: &str) -> String {
     let (label, _) = board_words(symbol);
     if !label.is_empty() {
@@ -158,7 +158,7 @@ pub async fn read_quote(http: &dyn Http, symbol: &str, now_s: f64) -> Result<Quo
 
 /// The symbols to fetch: today's boards by default. A shared list, so a caller can change it
 /// between reads. (The hub leaves it alone: a ticker off the boards is read per symbol by
-/// `crate::data`, only while a wall shows it.)
+/// `crate::data`, only while a screen shows it.)
 #[derive(Clone)]
 pub struct Tickers(Arc<std::sync::RwLock<Vec<String>>>);
 
@@ -319,7 +319,7 @@ mod tests {
             ("TSLA", "Tesla"),
             ("BTC-USD", "Bitcoin"),
             ("^GSPC", "S&P 500"),
-            // Not in the catalogue, nor a pair: the wall shows the symbol itself.
+            // Not in the catalogue, nor a pair: the screen shows the symbol itself.
             ("VOD.L", ""),
             ("X=X", ""),
         ] {

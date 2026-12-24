@@ -1,6 +1,6 @@
 ---
 title: Docker
-description: Run Vesper, the self-hosted wall dashboard, with one docker run - volumes, config, password, the wall address, and checking it.
+description: Run Vesper, the self-hosted screen dashboard, with one docker run - volumes, config, password, the screen address, and checking it.
 ---
 
 ## Find the release
@@ -28,20 +28,20 @@ docker run -d --name vesper --restart unless-stopped -p 7900:8080 \
   -v vesper-data:/data -v vesper-backups:/backups \
   -v "$PWD/dashboard.yaml:/config/dashboard.yaml:ro" \
   -e VESPER_PASSWORD_HASH='$argon2id$...' \
-  -e VESPER_WALL_URL=http://192.168.1.10:7900 \
+  -e VESPER_HUB_URL=http://192.168.1.10:7900 \
   ghcr.io/ibrahimroshdy/vesper:vX.Y.Z
 ```
 
-The panel is at `http://192.168.1.10:7900/`, these docs at `/docs/`, a browser wall at `/display`.
+The panel is at `http://192.168.1.10:7900/`, these docs at `/docs/`, a browser screen at `/display`.
 
 | Part | Why |
 |---|---|
-| `-p 7900:8080` | The image listens on 8080; any free port outside. The panel, the docs and the walls share it |
-| `-v vesper-data:/data` | The database: walls, layouts, history, sessions. A named volume takes the image's owner, uid 1000 |
+| `-p 7900:8080` | The image listens on 8080; any free port outside. The panel, the docs and the screens share it |
+| `-v vesper-data:/data` | The database: screens, layouts, history, sessions. A named volume takes the image's owner, uid 1000 |
 | `-v vesper-backups:/backups` | The nightly copies ([backups](/docs/hub/backups/)) |
 | `-v .../dashboard.yaml` | Your config, a file that must be there first ([config](/docs/hub/config/)). Leave the line out to start with the image's own example; `docker cp vesper:/config/dashboard.yaml .` then gives you that file to edit |
 | `VESPER_PASSWORD_HASH` | In single quotes: the hash is full of `$` ([sign-in](/docs/hub/sign-in/)) |
-| `VESPER_WALL_URL` | This machine's LAN address and the outside port, plain HTTP: what `/install` gives new walls, and where the claim card's QR opens the panel |
+| `VESPER_HUB_URL` | This machine's LAN address and the outside port, plain HTTP: what `/install` gives new screens, and where the claim card's QR opens the panel |
 | `VESPER_MESSAGE_TOKEN` | Optional: `-e VESPER_MESSAGE_TOKEN=...` from `openssl rand -hex 32`, to send [messages](/docs/hub/messages/) from scripts |
 
 A folder instead of a named volume (`-v /srv/vesper/data:/data`) must be writable by uid 1000:

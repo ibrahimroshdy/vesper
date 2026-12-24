@@ -1,5 +1,5 @@
 //! Put the controlling virtual terminal into graphics mode so the kernel console
-//! stops drawing its cursor and text over the wall (and never blanks it).
+//! stops drawing its cursor and text over the screen (and never blanks it).
 //! Best effort: not a tty (ssh, a container) means nothing to do.
 
 use std::os::fd::RawFd;

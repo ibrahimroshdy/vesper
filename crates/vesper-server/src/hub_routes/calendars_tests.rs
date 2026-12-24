@@ -1,5 +1,5 @@
 //! `/api/v1/calendars` through the real router: links read from a stand-in server, CalDAV
-//! accounts from a stand-in CalDAV server, the wall's calendar following every change without a
+//! accounts from a stand-in CalDAV server, the screen's calendar following every change without a
 //! restart, and no secret in any answer.
 
 use super::tests::{call, login, Res, T};
@@ -394,7 +394,7 @@ async fn owner_only_json_only_and_bounded() {
 }
 
 #[tokio::test]
-async fn a_new_feed_reaches_the_walls_without_a_restart_and_none_means_no_widget() {
+async fn a_new_feed_reaches_the_screens_without_a_restart_and_none_means_no_widget() {
     let t = cal_hub("", Arc::new(FakeHttp::ok(ICS)), key());
     let live = t.state.calendars().unwrap().clone();
     live.refresh(Mode::All).await;
@@ -430,7 +430,7 @@ async fn a_new_feed_reaches_the_walls_without_a_restart_and_none_means_no_widget
     let w = calendar(&t).unwrap();
     assert_eq!(w.payload["feeds"][0]["name"], "Kids");
     assert_eq!(w.payload["items"][0]["colour"], "pink");
-    // Removed, the last feed: no calendar widget again (the wall as it was).
+    // Removed, the last feed: no calendar widget again (the screen as it was).
     let r = call(
         &t.state,
         Method::DELETE,
@@ -441,22 +441,22 @@ async fn a_new_feed_reaches_the_walls_without_a_restart_and_none_means_no_widget
     .await;
     assert_eq!(r.json(), json!({ "accountRemoved": false }));
     assert!(calendar(&t).is_none());
-    // The pictures the hub draws itself (frame and browser walls, mirrors, previews) have none.
+    // The pictures the hub draws itself (frame and browser screens, mirrors, previews) have none.
     let set = data_for(&t.state, &Layout::default()).await;
     assert!(set.calendar.is_none());
-    // A drawing wall is told so, and reads it the same way: no calendar.
-    let told = live.wall_widget().unwrap();
+    // A installed screen is told so, and reads it the same way: no calendar.
+    let told = live.screen_widget().unwrap();
     assert!(told.ok && !told.stale);
-    let mut wall = vesper_types::WidgetSet::from_json(&serde_json::to_value(w).unwrap());
-    assert!(wall.calendar.is_some());
-    wall.merge_json(&serde_json::to_value(&told).unwrap());
-    assert_eq!(wall.calendar, set.calendar);
+    let mut screen = vesper_types::WidgetSet::from_json(&serde_json::to_value(w).unwrap());
+    assert!(screen.calendar.is_some());
+    screen.merge_json(&serde_json::to_value(&told).unwrap());
+    assert_eq!(screen.calendar, set.calendar);
 }
 
 /// The place is picked in the panel and the hub's own zone is in a file nobody need write, so
-/// the two differ for most: each wall's events are on its own place's clock.
+/// the two differ for most: each screen's events are on its own place's clock.
 #[tokio::test]
-async fn each_walls_events_are_on_its_own_places_clock() {
+async fn each_screens_events_are_on_its_own_places_clock() {
     let t = cal_hub("", Arc::new(FakeHttp::ok(ICS)), key());
     let cookie = login(&t.state).await;
     let link = json!({ "url": "https://calendar.example.com/school.ics", "name": "School" });
@@ -478,7 +478,7 @@ async fn each_walls_events_are_on_its_own_places_clock() {
 }
 
 #[tokio::test]
-async fn a_feed_taken_out_of_the_config_file_is_cleared_from_the_walls_too() {
+async fn a_feed_taken_out_of_the_config_file_is_cleared_from_the_screens_too() {
     let t = cal_hub(
         "  calendars:\n    homeZone: Europe/London\n    feeds:\n      - {name: Family, url: 'https://calendar.example.com/family.ics'}\n",
         Arc::new(FakeHttp::ok(ICS)),
@@ -488,11 +488,11 @@ async fn a_feed_taken_out_of_the_config_file_is_cleared_from_the_walls_too() {
     assert!(calendar(&t).unwrap().ok);
     let t = restarted(&t, "", Arc::new(FakeHttp::ok(ICS)), key());
     let live = t.state.calendars().unwrap();
-    // Before the hub has looked, the walls keep what they hold; then they hear there is none.
-    assert!(live.wall_widget().is_none());
+    // Before the hub has looked, the screens keep what they hold; then they hear there is none.
+    assert!(live.screen_widget().is_none());
     live.refresh(Mode::All).await;
     assert!(calendar(&t).is_none());
-    assert_eq!(live.wall_widget().unwrap().payload["feeds"], json!([]));
+    assert_eq!(live.screen_widget().unwrap().payload["feeds"], json!([]));
 }
 
 #[tokio::test]
@@ -606,7 +606,7 @@ fn dav_server() -> StandIn {
 }
 
 #[tokio::test]
-async fn sign_in_find_tick_add_and_the_events_reach_the_wall() {
+async fn sign_in_find_tick_add_and_the_events_reach_the_screen() {
     let dav = dav_server();
     let http = Arc::new(Both {
         get: FakeHttp::status(500),
@@ -658,7 +658,7 @@ async fn sign_in_find_tick_add_and_the_events_reach_the_wall() {
             .unwrap(),
         0
     );
-    // Ticked: Family. Added, read at once, on the wall's next poll.
+    // Ticked: Family. Added, read at once, on the screen's next poll.
     let mut add = sign_in.clone();
     add["calendars"] = json!([{ "id": cals[0]["id"], "name": "Family" }]);
     let r = post(&t, &cookie, "/api/v1/calendars/accounts", add).await;
@@ -1138,7 +1138,7 @@ async fn a_change_shows_even_while_every_feed_fails() {
     );
     assert_eq!(summaries(&w), ["School", "Swim"], "the last good events");
 
-    // Renamed and recoloured: the wall follows, its events still the last good ones.
+    // Renamed and recoloured: the screen follows, its events still the last good ones.
     let r = edit(
         &t,
         &cookie,
@@ -1213,7 +1213,7 @@ async fn a_feed_that_fails_is_tried_again_within_a_minute_and_the_others_left_al
 }
 
 #[tokio::test]
-async fn after_a_restart_with_nothing_read_the_walls_keep_what_they_hold_until_one_is_removed() {
+async fn after_a_restart_with_nothing_read_the_screens_keep_what_they_hold_until_one_is_removed() {
     let http = Gated::new();
     let t = cal_hub("", http.clone(), key());
     let cookie = login(&t.state).await;
@@ -1229,7 +1229,7 @@ async fn after_a_restart_with_nothing_read_the_walls_keep_what_they_hold_until_o
     assert!(!w.ok && w.stale);
     assert!(
         w.payload.is_null(),
-        "no payload, so a wall keeps its last events: {w:?}"
+        "no payload, so a screen keeps its last events: {w:?}"
     );
     let cookie = login(&t.state).await;
     remove(&t, &cookie, swim).await;

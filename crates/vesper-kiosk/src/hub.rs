@@ -1,14 +1,14 @@
-//! A wall that belongs to a hub (`vesper kiosk --hub URL`).
+//! A screen that belongs to a hub (`vesper kiosk --hub URL`).
 //!
 //! On first start it makes a key (32 random bytes, base64url, file `key`, mode 0600, in the state
 //! directory) and enrols with it, sending its display profile; the hub answers with a
-//! six-character code the wall shows until the owner claims it in the panel. Then, every poll: its layout
-//! (`GET /api/v1/wall`), the shared data (`GET /api/v1/widgets`), and every 30 seconds a heartbeat.
-//! A key the hub has forgotten (401) is thrown away and the wall enrols again with a fresh one.
+//! six-character code the screen shows until the owner claims it in the panel. Then, every poll: its layout
+//! (`GET /api/v1/screen`), the shared data (`GET /api/v1/widgets`), and every 30 seconds a heartbeat.
+//! A key the hub has forgotten (401) is thrown away and the screen enrols again with a fresh one.
 //!
 //! The last layout and the last data are kept on disk (`layout.json`, `widgets.json`, written
-//! whole and renamed into place), so a wall that starts while the hub is away draws yesterday's
-//! wall with the OFFLINE marker instead of a blank screen. A wall that has never been claimed and
+//! whole and renamed into place), so a screen that starts while the hub is away draws yesterday's
+//! screen with the OFFLINE marker instead of a blank screen. A screen that has never been claimed and
 //! cannot reach the hub says it is looking for it.
 
 use crate::http::{self, Url};
@@ -19,18 +19,18 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use vesper_core::scene::Card;
-use vesper_types::{Enrol, EnrolReply, Heartbeat, PendingState, Profile, WallState};
+use vesper_types::{Enrol, EnrolReply, Heartbeat, PendingState, Profile, ScreenState};
 
 /// Seconds between heartbeats.
 pub const HEARTBEAT_EVERY: f64 = 30.0;
 
 // The wire shapes are the hub's own (`vesper_types::hub`): `layout.json` on disk is a
-// `WallState` too, written without its `identifyUntil`.
+// `ScreenState` too, written without its `identifyUntil`.
 
-/// Where a wall stands with its hub.
+/// Where a screen stands with its hub.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub enum WallStatus {
-    /// No hub: the legacy `--endpoint` wall.
+pub enum ScreenStatus {
+    /// No hub: the legacy `--endpoint` screen.
     #[default]
     Direct,
     /// Never claimed, and the hub has not answered.
@@ -38,7 +38,7 @@ pub enum WallStatus {
     /// Enrolled, waiting for the owner to type this code in the panel, at the panel's address
     /// when the hub sent one (`VESPER_PANEL_URL`).
     Pending { code: String, panel: Option<String> },
-    /// Claimed: this wall's name, and until when to show it full screen.
+    /// Claimed: this screen's name, and until when to show it full screen.
     Claimed {
         name: String,
         identify_until: Option<f64>,
@@ -64,7 +64,7 @@ pub struct Hub {
     started: f64,
     last_heartbeat: Option<f64>,
     /// What `layout.json` holds now, so it is rewritten only when it changes.
-    saved: Option<WallState>,
+    saved: Option<ScreenState>,
     /// Photo visits the hub had none for, or that failed, and when to ask again.
     photo_retry: Vec<(i64, f64)>,
 }
@@ -76,31 +76,31 @@ const PHOTO_TIMEOUT: Duration = Duration::from_secs(10);
 /// Less time than this left before the next round: the photo waits for the gap after it.
 const PHOTO_LEAST: Duration = Duration::from_millis(500);
 
-/// The card the wall shows instead of its screens, if any. Identify wins over the calibration
+/// The card the screen shows instead of its pages, if any. Identify wins over the calibration
 /// card for its ten seconds.
 pub fn card<'a>(s: &'a Shared, hub: &'a str, now: f64) -> Option<Card<'a>> {
     let calibrate = Card::Calibrate {
-        mode: &s.screen_label,
+        mode: &s.page_label,
         text_scale: s.settings.text_scale,
         ruler_px: s.ruler_px,
     };
-    match &s.wall {
-        WallStatus::Direct => None,
-        WallStatus::Seeking => Some(Card::Seeking { hub }),
-        WallStatus::Pending { code, panel } => Some(Card::Claim {
+    match &s.screen {
+        ScreenStatus::Direct => None,
+        ScreenStatus::Seeking => Some(Card::Seeking { hub }),
+        ScreenStatus::Pending { code, panel } => Some(Card::Claim {
             code,
             panel: panel.as_deref(),
         }),
-        WallStatus::Claimed {
+        ScreenStatus::Claimed {
             name,
             identify_until: Some(t),
         } if now < *t => Some(Card::Identify { name }),
-        WallStatus::Claimed { .. } if s.calibrating(now) => Some(calibrate),
-        WallStatus::Claimed { .. } => None,
+        ScreenStatus::Claimed { .. } if s.calibrating(now) => Some(calibrate),
+        ScreenStatus::Claimed { .. } => None,
     }
 }
 
-/// Put the claim card's clock in the hub's zone: a wall with no layout yet has only the built-in
+/// Put the claim card's clock in the hub's zone: a screen with no layout yet has only the built-in
 /// one (an older hub sends none, and nothing changes).
 fn in_zone(s: &mut Shared, zone: Option<String>) {
     if let Some(z) = zone.filter(|z| *z != s.layout.zones.home) {
@@ -156,7 +156,7 @@ fn b64url(bytes: &[u8]) -> String {
     out
 }
 
-/// A new wall key: 32 bytes from the kernel's random source, base64url.
+/// A new screen key: 32 bytes from the kernel's random source, base64url.
 fn new_key() -> std::io::Result<String> {
     use std::io::Read;
     let mut b = [0u8; 32];
@@ -187,7 +187,7 @@ fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()>
     std::fs::rename(&tmp, path)
 }
 
-/// The data a wall holds, as an `/api/v1/widgets` array (what `WidgetSet::merge_json` reads),
+/// The data a screen holds, as an `/api/v1/widgets` array (what `WidgetSet::merge_json` reads),
 /// for the disk copy. A stale widget keeps its last payload and its stale mark. The clock widget
 /// is left out: it moves every poll, and with it the file would be rewritten and synced each time.
 fn widgets_json(w: &vesper_types::WidgetSet) -> serde_json::Value {
@@ -268,24 +268,24 @@ impl Hub {
         Ok(())
     }
 
-    /// Start from the disk: the last layout (then the wall counts as claimed) and the last data.
+    /// Start from the disk: the last layout (then the screen counts as claimed) and the last data.
     pub fn load_cache(&mut self, s: &mut Shared) {
-        let wall = std::fs::read(self.path("layout.json"))
+        let screen = std::fs::read(self.path("layout.json"))
             .ok()
-            .and_then(|b| serde_json::from_slice::<WallState>(&b).ok());
-        match wall {
+            .and_then(|b| serde_json::from_slice::<ScreenState>(&b).ok());
+        match screen {
             Some(w) => {
                 s.layout = w.layout.clone();
                 s.hub_rev = w.rev;
                 s.settings = w.display_settings;
-                s.wall = WallStatus::Claimed {
-                    name: w.wall.name.clone(),
+                s.screen = ScreenStatus::Claimed {
+                    name: w.screen.name.clone(),
                     identify_until: None,
                 };
                 s.rev += 1;
                 self.saved = Some(w);
             }
-            None => s.wall = WallStatus::Seeking,
+            None => s.screen = ScreenStatus::Seeking,
         }
         let data = std::fs::read(self.path("widgets.json"))
             .ok()
@@ -306,12 +306,12 @@ impl Hub {
             if self.need_enrol {
                 self.enrol(shared, t)?;
             }
-            let r = http::get_auth(&self.base, "/api/v1/wall", Some(&self.key), t)?;
+            let r = http::get_auth(&self.base, "/api/v1/screen", Some(&self.key), t)?;
             match r.status {
                 200 => {
-                    let st: WallState =
-                        serde_json::from_slice(&r.body).map_err(|e| format!("wall json: {e}"))?;
-                    self.apply_wall(shared, st);
+                    let st: ScreenState =
+                        serde_json::from_slice(&r.body).map_err(|e| format!("screen json: {e}"))?;
+                    self.apply_screen(shared, st);
                     claimed = true;
                     break;
                 }
@@ -319,18 +319,18 @@ impl Hub {
                     let p: PendingState = serde_json::from_slice(&r.body)
                         .map_err(|e| format!("pending json: {e}"))?;
                     let mut s = shared.lock().unwrap();
-                    s.wall = WallStatus::Pending {
+                    s.screen = ScreenStatus::Pending {
                         code: p.code,
                         panel: p.panel_url,
                     };
                     in_zone(&mut s, p.zone);
-                    // A wall waiting to be claimed drives its screen the plain way.
+                    // A screen waiting to be claimed drives its display the plain way.
                     s.settings = vesper_types::DisplaySettings::default();
                     s.calibrate_until = None;
                     break;
                 }
                 401 if pass == 0 => self.forget(shared)?,
-                c => return Err(format!("wall: HTTP {c}")),
+                c => return Err(format!("screen: HTTP {c}")),
             }
         }
         if claimed {
@@ -364,16 +364,16 @@ impl Hub {
         Ok(())
     }
 
-    /// Fetch the photos the render loop wants and the wall does not hold, one at a time, each
-    /// prepared by the hub at the wall's photo field (`GET /api/v1/wall/photo`). Those it no
-    /// longer wants are dropped first, so the wall never holds more than two (W31). All of it
+    /// Fetch the photos the render loop wants and the screen does not hold, one at a time, each
+    /// prepared by the hub at the screen's photo field (`GET /api/v1/screen/photo`). Those it no
+    /// longer wants are dropped first, so the screen never holds more than two (W31). All of it
     /// within `budget` (the time to the next round): a slow or silent hub delays no heartbeat,
     /// layout or message. A photo that fails is asked again `PHOTO_RETRY` after it failed.
     pub fn fetch_photos(&mut self, shared: &Mutex<Shared>, now: f64, budget: Duration) {
         let started = Instant::now();
         let (missing, field) = {
             let mut s = shared.lock().unwrap();
-            if !matches!(s.wall, WallStatus::Claimed { .. }) {
+            if !matches!(s.screen, ScreenStatus::Claimed { .. }) {
                 s.photos.clear();
                 return;
             }
@@ -401,7 +401,7 @@ impl Hub {
             } else {
                 format!("visit={v}&")
             };
-            let path = format!("/api/v1/wall/photo?{visit}w={}&h={}", field.0, field.1);
+            let path = format!("/api/v1/screen/photo?{visit}w={}&h={}", field.0, field.1);
             let got = http::get_auth(&self.base, &path, Some(&self.key), PHOTO_TIMEOUT.min(left))
                 .and_then(|r| match r.status {
                     200 => {
@@ -459,7 +459,7 @@ impl Hub {
         let reply: EnrolReply = serde_json::from_slice(&r.body).unwrap_or_default();
         if let Some(code) = reply.code.filter(|_| !reply.claimed) {
             let mut s = shared.lock().unwrap();
-            s.wall = WallStatus::Pending {
+            s.screen = ScreenStatus::Pending {
                 code,
                 panel: reply.panel_url,
             };
@@ -472,13 +472,13 @@ impl Hub {
     /// The hub no longer knows this key: drop it and the layout that came with it, make a new
     /// one, and enrol again.
     fn forget(&mut self, shared: &Mutex<Shared>) -> Result<(), String> {
-        eprintln!("vesper-kiosk: the hub forgot this wall; enrolling again with a new key");
+        eprintln!("vesper-kiosk: the hub forgot this screen; enrolling again with a new key");
         let _ = std::fs::remove_file(self.path("layout.json"));
         self.saved = None;
         self.last_heartbeat = None;
         {
             let mut s = shared.lock().unwrap();
-            s.wall = WallStatus::Seeking;
+            s.screen = ScreenStatus::Seeking;
             s.settings = vesper_types::DisplaySettings::default();
             s.calibrate_until = None;
         }
@@ -486,21 +486,21 @@ impl Hub {
         self.fresh_key()
     }
 
-    fn apply_wall(&mut self, shared: &Mutex<Shared>, st: WallState) {
+    fn apply_screen(&mut self, shared: &Mutex<Shared>, st: ScreenState) {
         let identify_until = st.identify_until.as_deref().and_then(until);
         {
             let mut s = shared.lock().unwrap();
-            s.wall = WallStatus::Claimed {
-                name: st.wall.name.clone(),
+            s.screen = ScreenStatus::Claimed {
+                name: st.screen.name.clone(),
                 identify_until,
             };
-            // A new revision: say so in a heartbeat this round, so the panel sees the wall on it.
+            // A new revision: say so in a heartbeat this round, so the panel sees the screen on it.
             if s.hub_rev != st.rev {
                 s.beat_now = true;
             }
             s.hub_rev = st.rev;
             s.calibrate_until = st.calibrate_until.as_deref().and_then(until);
-            // The hub validated them against what this wall reported; a value this build cannot
+            // The hub validated them against what this screen reported; a value this build cannot
             // use (a newer hub) is ignored rather than drawn wrong.
             match st.display_settings.validate(s.display.as_ref()) {
                 Ok(()) => s.settings = st.display_settings,
@@ -516,7 +516,7 @@ impl Hub {
                 Err(e) => eprintln!("vesper-kiosk: the hub sent a layout it should not have: {e}"),
             }
         }
-        let keep = WallState {
+        let keep = ScreenState {
             identify_until: None,
             calibrate_until: None,
             ..st
@@ -533,15 +533,15 @@ impl Hub {
     }
 
     fn heartbeat(&mut self, shared: &Mutex<Shared>, now: f64, t: Duration) -> Result<(), String> {
-        let (screen, since, rev, display) = {
+        let (page, since, rev, display) = {
             let s = shared.lock().unwrap();
-            let screen = if s.showing.is_empty() {
+            let page = if s.showing.is_empty() {
                 "now"
             } else {
                 &s.showing
             };
             (
-                screen.to_owned(),
+                page.to_owned(),
                 s.showing_since.map(iso_utc),
                 s.hub_rev,
                 s.display.clone(),
@@ -549,8 +549,8 @@ impl Hub {
         };
         let body = serde_json::to_value(Heartbeat {
             version: self.opts.version.clone(),
-            screen,
-            screen_since: since,
+            page,
+            page_since: since,
             rev,
             // The pixels it draws now: a mode changed from the panel shows here too.
             width: display
@@ -567,7 +567,7 @@ impl Hub {
         .map_err(|e| format!("heartbeat json: {e}"))?;
         let r = http::post_json(
             &self.base,
-            "/api/v1/wall/heartbeat",
+            "/api/v1/screen/heartbeat",
             Some(&self.key),
             &body,
             t,
@@ -590,7 +590,7 @@ pub fn spawn(
     std::thread::spawn(move || {
         while !stop.load(Ordering::Relaxed) {
             let wait = match hub.cycle(&shared, poll::unix_now()) {
-                // While the panel fits the screen, every second: its changes show at once.
+                // While the panel fits the display, every second: its changes show at once.
                 Ok(()) if shared.lock().unwrap().calibrating(poll::unix_now()) => {
                     Duration::from_secs(1).min(interval)
                 }
@@ -623,7 +623,7 @@ pub(crate) mod tests {
     use super::*;
     use serde_json::{json, Value};
     use std::io::Write;
-    use vesper_types::{Depth, Layout, ThemeChoice, WallRef, WidgetSet};
+    use vesper_types::{Depth, Layout, ScreenRef, ThemeChoice, WidgetSet};
 
     // ---- a fake hub on a local port ----
 
@@ -635,7 +635,7 @@ pub(crate) mod tests {
         pub(crate) body: String,
     }
 
-    pub(crate) type WallAnswer = Box<dyn FnMut(&str) -> (u16, String) + Send>;
+    pub(crate) type ScreenAnswer = Box<dyn FnMut(&str) -> (u16, String) + Send>;
 
     pub(crate) struct Fake {
         pub(crate) url: String,
@@ -662,7 +662,7 @@ pub(crate) mod tests {
         serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
     }
 
-    pub(crate) fn fake(mut wall: WallAnswer) -> Fake {
+    pub(crate) fn fake(mut screen: ScreenAnswer) -> Fake {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
         let log = Arc::new(Mutex::new(Vec::new()));
@@ -689,7 +689,7 @@ pub(crate) mod tests {
                     body: body.to_string(),
                 });
                 // A photo for any visit but 13 (none to show), dated, tagged by its visit.
-                if method == "GET" && path.starts_with("/api/v1/wall/photo?") {
+                if method == "GET" && path.starts_with("/api/v1/screen/photo?") {
                     if path.contains("visit=13&") {
                         let _ = write!(c, "HTTP/1.1 204 X\r\nConnection: close\r\n\r\n");
                         continue;
@@ -710,9 +710,9 @@ pub(crate) mod tests {
                 }
                 let (status, text) = match (method.as_str(), path.as_str()) {
                     ("POST", "/api/v1/enrol") => (200, r#"{"code":"KQ7DXM"}"#.to_string()),
-                    ("GET", "/api/v1/wall") => wall(key.as_deref().unwrap_or("")),
+                    ("GET", "/api/v1/screen") => screen(key.as_deref().unwrap_or("")),
                     ("GET", "/api/v1/widgets") => (200, widgets.clone()),
-                    ("POST", "/api/v1/wall/heartbeat") => (204, String::new()),
+                    ("POST", "/api/v1/screen/heartbeat") => (204, String::new()),
                     _ => (404, r#"{"error":"not found"}"#.to_string()),
                 };
                 let _ = write!(
@@ -725,7 +725,7 @@ pub(crate) mod tests {
         Fake { url, log }
     }
 
-    pub(crate) fn pending() -> WallAnswer {
+    pub(crate) fn pending() -> ScreenAnswer {
         Box::new(|_| (403, r#"{"state":"pending","code":"KQ7DXM"}"#.into()))
     }
 
@@ -736,10 +736,10 @@ pub(crate) mod tests {
         }
     }
 
-    pub(crate) fn claimed(identify: Option<&'static str>) -> WallAnswer {
+    pub(crate) fn claimed(identify: Option<&'static str>) -> ScreenAnswer {
         Box::new(move |_| {
             let mut v = json!({
-                "wall": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
+                "screen": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
                 "layout": kitchen_layout(),
                 "rev": 7,
             });
@@ -751,10 +751,10 @@ pub(crate) mod tests {
     }
 
     /// Claimed, with the owner's display settings: edges, upside down, text size.
-    pub(crate) fn claimed_fitted(settings: Value) -> WallAnswer {
+    pub(crate) fn claimed_fitted(settings: Value) -> ScreenAnswer {
         Box::new(move |_| {
             let v = json!({
-                "wall": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
+                "screen": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
                 "layout": kitchen_layout(),
                 "rev": 7,
                 "displaySettings": settings.clone(),
@@ -810,7 +810,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_claim_card_carries_the_panel_address_the_hub_sends() {
-        let answer: WallAnswer = Box::new(|_| {
+        let answer: ScreenAnswer = Box::new(|_| {
             (
                 403,
                 r#"{"state":"pending","code":"KQ7DXM","panelUrl":"https://vesper.example.com"}"#
@@ -835,8 +835,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_waiting_walls_clock_is_in_the_zone_the_hub_sends() {
-        let answer: WallAnswer = Box::new(|_| {
+    fn a_waiting_screens_clock_is_in_the_zone_the_hub_sends() {
+        let answer: ScreenAnswer = Box::new(|_| {
             (
                 403,
                 r#"{"state":"pending","code":"KQ7DXM","zone":"America/New_York"}"#.into(),
@@ -862,7 +862,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_hubs_display_settings_reach_the_wall_and_a_pending_wall_drops_them() {
+    fn the_hubs_display_settings_reach_the_screen_and_a_pending_screen_drops_them() {
         let settings = json!({"rotate": 180, "edges": {"left": 2.5}, "textScale": 130});
         let fitted = fake(claimed_fitted(settings));
         let dir = state_dir("fitted");
@@ -873,7 +873,7 @@ pub(crate) mod tests {
         assert!(s.upside_down());
         assert_eq!((s.edges.left, s.text_scale), (2.5, 130));
         // They are kept on disk with the layout.
-        let saved: WallState =
+        let saved: ScreenState =
             serde_json::from_slice(&std::fs::read(dir.join("layout.json")).unwrap()).unwrap();
         assert_eq!(saved.display_settings, s);
         // The same key later waiting to be claimed again: the plain defaults.
@@ -889,9 +889,9 @@ pub(crate) mod tests {
 
     #[test]
     fn calibration_shows_the_card_until_its_time_and_identify_comes_first() {
-        let answer: WallAnswer = Box::new(|_| {
+        let answer: ScreenAnswer = Box::new(|_| {
             let v = json!({
-                "wall": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
+                "screen": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
                 "layout": kitchen_layout(),
                 "rev": 7,
                 "displaySettings": {"textScale": 115},
@@ -929,12 +929,12 @@ pub(crate) mod tests {
         assert_eq!(card(&s, &h.url, T0 + 301.0), None, "back to the rotation");
         drop(s);
         // The card is not kept on disk: a restart goes back to the rotation.
-        let saved: WallState =
+        let saved: ScreenState =
             serde_json::from_slice(&std::fs::read(dir.join("layout.json")).unwrap()).unwrap();
         assert_eq!(saved.calibrate_until, None);
         // Identify wins for its ten seconds.
         let mut s = shared.lock().unwrap();
-        s.wall = WallStatus::Claimed {
+        s.screen = ScreenStatus::Claimed {
             name: "Kitchen".into(),
             identify_until: Some(T0 + 10.0),
         };
@@ -942,8 +942,8 @@ pub(crate) mod tests {
             card(&s, &h.url, T0 + 5.0),
             Some(Card::Identify { name: "Kitchen" })
         );
-        // A wall waiting to be claimed never calibrates.
-        s.wall = WallStatus::Pending {
+        // A screen waiting to be claimed never calibrates.
+        s.screen = ScreenStatus::Pending {
             code: "KQ7DXM".into(),
             panel: None,
         };
@@ -953,14 +953,14 @@ pub(crate) mod tests {
     }
 
     /// A new revision from the hub is reported at once, not up to 30 seconds later, so the
-    /// panel does not see the wall behind while it is already drawing the change.
+    /// panel does not see the screen behind while it is already drawing the change.
     #[test]
     fn a_heartbeat_goes_at_once_when_a_new_revision_arrives() {
         let rev = Arc::new(std::sync::atomic::AtomicU64::new(7));
         let r = rev.clone();
-        let answer: WallAnswer = Box::new(move |_| {
+        let answer: ScreenAnswer = Box::new(move |_| {
             let v = json!({
-                "wall": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
+                "screen": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
                 "layout": kitchen_layout(),
                 "rev": r.load(Ordering::SeqCst),
             });
@@ -972,28 +972,28 @@ pub(crate) mod tests {
         let shared = Mutex::new(Shared::default());
         hub.cycle(&shared, T0).unwrap();
         hub.cycle(&shared, T0 + 10.0).unwrap();
-        assert_eq!(h.reqs("POST", "/api/v1/wall/heartbeat").len(), 1);
+        assert_eq!(h.reqs("POST", "/api/v1/screen/heartbeat").len(), 1);
         rev.store(8, Ordering::SeqCst);
         hub.cycle(&shared, T0 + 20.0).unwrap();
-        let beats = h.reqs("POST", "/api/v1/wall/heartbeat");
+        let beats = h.reqs("POST", "/api/v1/screen/heartbeat");
         assert_eq!(beats.len(), 2, "at once, not at T0 + 30");
         let b: Value = serde_json::from_str(&beats[1].body).unwrap();
         assert_eq!(b["rev"], 8);
         // The same revision again: no extra beat.
         hub.cycle(&shared, T0 + 25.0).unwrap();
-        assert_eq!(h.reqs("POST", "/api/v1/wall/heartbeat").len(), 2);
+        assert_eq!(h.reqs("POST", "/api/v1/screen/heartbeat").len(), 2);
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
-    fn a_heartbeat_goes_at_once_when_the_screen_changed() {
+    fn a_heartbeat_goes_at_once_when_the_page_changed() {
         let h = fake(claimed(None));
         let dir = state_dir("beat-now");
         let mut hub = Hub::open(opts(&h.url, &dir), T0).unwrap();
         let shared = Mutex::new(Shared::default());
         hub.cycle(&shared, T0).unwrap();
         hub.cycle(&shared, T0 + 10.0).unwrap();
-        assert_eq!(h.reqs("POST", "/api/v1/wall/heartbeat").len(), 1);
+        assert_eq!(h.reqs("POST", "/api/v1/screen/heartbeat").len(), 1);
         // A new mode from the panel: the beat goes at once and says the new size.
         {
             let mut s = shared.lock().unwrap();
@@ -1008,7 +1008,7 @@ pub(crate) mod tests {
             s.beat_now = true;
         }
         hub.cycle(&shared, T0 + 20.0).unwrap();
-        let beats = h.reqs("POST", "/api/v1/wall/heartbeat");
+        let beats = h.reqs("POST", "/api/v1/screen/heartbeat");
         assert_eq!(beats.len(), 2);
         assert!(!shared.lock().unwrap().beat_now);
         let b: Value = serde_json::from_str(&beats[1].body).unwrap();
@@ -1037,7 +1037,7 @@ pub(crate) mod tests {
         assert_eq!(ids, ["weather"]);
     }
 
-    /// A message up when the wall restarts is still up after it (until its own end), and the
+    /// A message up when the screen restarts is still up after it (until its own end), and the
     /// rotation's hold with it.
     #[test]
     fn messages_are_kept_on_disk_with_the_data() {
@@ -1095,12 +1095,12 @@ pub(crate) mod tests {
         assert_eq!(body["profile"]["depth"], "rgb");
         assert_eq!(body["profile"]["refreshSecs"], 1);
         assert_eq!(body["profile"]["animated"], true);
-        let wall = hub.reqs("GET", "/api/v1/wall");
-        assert_eq!(wall[0].key.as_deref(), Some(key.trim()));
+        let screen = hub.reqs("GET", "/api/v1/screen");
+        assert_eq!(screen[0].key.as_deref(), Some(key.trim()));
         let s = shared.lock().unwrap();
         assert_eq!(
-            s.wall,
-            WallStatus::Pending {
+            s.screen,
+            ScreenStatus::Pending {
                 code: "KQ7DXM".into(),
                 panel: None,
             }
@@ -1116,8 +1116,8 @@ pub(crate) mod tests {
         drop(s);
         assert!(
             hub.reqs("GET", "/api/v1/widgets").is_empty()
-                && hub.reqs("POST", "/api/v1/wall/heartbeat").is_empty(),
-            "a waiting wall reads no data and sends no heartbeat"
+                && hub.reqs("POST", "/api/v1/screen/heartbeat").is_empty(),
+            "a waiting screen reads no data and sends no heartbeat"
         );
 
         // Restarted: the same key, no second enrolment.
@@ -1144,7 +1144,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_claimed_wall_draws_its_layout_and_keeps_it_on_disk() {
+    fn a_claimed_screen_draws_its_layout_and_keeps_it_on_disk() {
         let hub = fake(claimed(None));
         let dir = state_dir("claimed");
         let mut h = Hub::open(opts(&hub.url, &dir), T0).unwrap();
@@ -1155,8 +1155,8 @@ pub(crate) mod tests {
         assert_eq!(s.hub_rev, 7);
         assert!(s.widgets.weather.is_some() && s.widgets.prayer.is_some());
         assert_eq!(
-            s.wall,
-            WallStatus::Claimed {
+            s.screen,
+            ScreenStatus::Claimed {
                 name: "Kitchen".into(),
                 identify_until: None
             }
@@ -1164,17 +1164,20 @@ pub(crate) mod tests {
         assert_eq!(
             card(&s, &hub.url, T0),
             None,
-            "a claimed wall shows its screens"
+            "a claimed screen shows its pages"
         );
         let rev = s.rev;
         drop(s);
         let widgets = hub.reqs("GET", "/api/v1/widgets");
-        assert!(widgets[0].key.is_some(), "data is read with the wall's key");
+        assert!(
+            widgets[0].key.is_some(),
+            "data is read with the screen's key"
+        );
 
-        let cached: WallState =
+        let cached: ScreenState =
             serde_json::from_slice(&std::fs::read(dir.join("layout.json")).unwrap()).unwrap();
         assert_eq!(cached.layout, kitchen_layout());
-        assert_eq!((cached.rev, cached.wall.name.as_str()), (7, "Kitchen"));
+        assert_eq!((cached.rev, cached.screen.name.as_str()), (7, "Kitchen"));
         let data: Value =
             serde_json::from_slice(&std::fs::read(dir.join("widgets.json")).unwrap()).unwrap();
         assert_eq!(WidgetSet::from_json(&data), shared.lock().unwrap().widgets);
@@ -1212,23 +1215,23 @@ pub(crate) mod tests {
         for dt in [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 61.0] {
             h.cycle(&shared, T0 + dt).unwrap();
         }
-        let beats = hub.reqs("POST", "/api/v1/wall/heartbeat");
+        let beats = hub.reqs("POST", "/api/v1/screen/heartbeat");
         assert_eq!(beats.len(), 3, "at 0, 30 and 61 s");
         let b: Value = serde_json::from_str(&beats[1].body).unwrap();
         assert_eq!(
             b,
-            json!({"version": "0.3.0", "screen": "sky", "screenSince": iso_utc(T0 - 6.0), "rev": 7, "width": 1680, "height": 1050, "uptimeSecs": 30})
+            json!({"version": "0.3.0", "page": "sky", "pageSince": iso_utc(T0 - 6.0), "rev": 7, "width": 1680, "height": 1050, "uptimeSecs": 30})
         );
         assert!(beats.iter().all(|r| r.key.is_some()));
     }
 
     #[test]
-    fn a_forgotten_wall_enrols_again_with_a_fresh_key() {
+    fn a_forgotten_screen_enrols_again_with_a_fresh_key() {
         let dir = state_dir("forgotten");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("key"), "old-key-the-hub-forgot").unwrap();
-        let cached = WallState {
-            wall: WallRef {
+        let cached = ScreenState {
+            screen: ScreenRef {
                 id: 1,
                 slug: "kitchen".into(),
                 name: "Kitchen".into(),
@@ -1246,7 +1249,7 @@ pub(crate) mod tests {
         .unwrap();
         let hub = fake(Box::new(|key| {
             if key == "old-key-the-hub-forgot" {
-                (401, r#"{"error":"unknown wall"}"#.into())
+                (401, r#"{"error":"unknown screen"}"#.into())
             } else {
                 (403, r#"{"state":"pending","code":"PX4RTW"}"#.into())
             }
@@ -1264,11 +1267,11 @@ pub(crate) mod tests {
         assert_eq!(body["key"], key.trim());
         assert!(
             !dir.join("layout.json").exists(),
-            "the forgotten wall's layout goes with its key"
+            "the forgotten screen's layout goes with its key"
         );
         assert_eq!(
-            shared.lock().unwrap().wall,
-            WallStatus::Pending {
+            shared.lock().unwrap().screen,
+            ScreenStatus::Pending {
                 code: "PX4RTW".into(),
                 panel: None,
             }
@@ -1276,7 +1279,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn an_unreachable_hub_starts_the_wall_from_its_disk_offline() {
+    fn an_unreachable_hub_starts_the_screen_from_its_disk_offline() {
         // A run with the hub up fills the cache.
         let hub = fake(claimed(None));
         let dir = state_dir("offline");
@@ -1293,12 +1296,12 @@ pub(crate) mod tests {
         assert_eq!(s.widgets, first.widgets);
         assert_eq!(s.hub_rev, 7);
         assert!(s.rev > 0, "the cache counts as a change to draw");
-        assert!(matches!(&s.wall, WallStatus::Claimed { name, .. } if name == "Kitchen"));
+        assert!(matches!(&s.screen, ScreenStatus::Claimed { name, .. } if name == "Kitchen"));
         let cached_at = s.cached_at.expect("when the cache was written");
         let shared = Mutex::new(s);
         assert!(h.cycle(&shared, T0 + 3600.0).is_err());
         let s = shared.lock().unwrap();
-        assert_eq!(card(&s, "x", T0 + 3600.0), None, "its screens, not a card");
+        assert_eq!(card(&s, "x", T0 + 3600.0), None, "its pages, not a card");
         assert_eq!(
             poll::link(&s, T0 + 3600.0),
             vesper_core::scene::Link::Offline {
@@ -1306,10 +1309,10 @@ pub(crate) mod tests {
             },
             "with the OFFLINE marker"
         );
-        // And the wall really prints it.
+        // And the screen really prints it.
         let model = vesper_core::scene::Model {
             link: poll::link(&s, T0 + 3600.0),
-            pin: Some(vesper_core::scene::Screen::Now),
+            pin: Some(vesper_core::scene::Page::Now),
             ..vesper_core::scene::Model::new(T0 + 3600.0, &s.layout, &s.widgets)
         };
         let mut r = vesper_core::scene::Renderer::new(640, 400);
@@ -1323,13 +1326,13 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_wall_never_claimed_and_no_hub_looks_for_the_hub() {
+    fn a_screen_never_claimed_and_no_hub_looks_for_the_hub() {
         let dir = state_dir("seeking");
         let url = dead_url();
         let mut h = Hub::open(opts(&url, &dir), T0).unwrap();
         let mut s = Shared::default();
         h.load_cache(&mut s);
-        assert_eq!(s.wall, WallStatus::Seeking);
+        assert_eq!(s.screen, ScreenStatus::Seeking);
         let shared = Mutex::new(s);
         assert!(h.cycle(&shared, T0).is_err());
         let s = shared.lock().unwrap();
@@ -1392,18 +1395,18 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_heartbeat_before_the_first_frame_leaves_screen_since_out() {
+    fn a_heartbeat_before_the_first_frame_leaves_page_since_out() {
         let hub = fake(claimed(None));
         let dir = state_dir("nosince");
         let mut h = Hub::open(opts(&hub.url, &dir), T0).unwrap();
         h.cycle(&Mutex::new(Shared::default()), T0).unwrap();
         let b: Value =
-            serde_json::from_str(&hub.reqs("POST", "/api/v1/wall/heartbeat")[0].body).unwrap();
-        assert!(b.get("screenSince").is_none(), "{b}");
+            serde_json::from_str(&hub.reqs("POST", "/api/v1/screen/heartbeat")[0].body).unwrap();
+        assert!(b.get("pageSince").is_none(), "{b}");
     }
 
     #[test]
-    fn a_claimed_wall_fetches_the_photo_up_now_and_the_next_and_holds_no_more() {
+    fn a_claimed_screen_fetches_the_photo_up_now_and_the_next_and_holds_no_more() {
         use vesper_core::photo::ANY;
         let f = fake(claimed(None));
         let dir = state_dir("photos");
@@ -1414,7 +1417,7 @@ pub(crate) mod tests {
         shared.lock().unwrap().photo_field = (64, 36);
         hub.fetch_photos(&shared, T0, ROUND);
         assert!(f
-            .reqs("GET", "/api/v1/wall/photo?visit=100&w=64&h=36")
+            .reqs("GET", "/api/v1/screen/photo?visit=100&w=64&h=36")
             .is_empty());
         hub.cycle(&shared, T0).unwrap();
         let rev = shared.lock().unwrap().rev;
@@ -1431,7 +1434,7 @@ pub(crate) mod tests {
             assert!(p.id.starts_with('"'));
             assert_eq!(s.rev, rev + 2, "each photo that arrives is drawn");
         }
-        let r = f.reqs("GET", "/api/v1/wall/photo?visit=100&w=64&h=36");
+        let r = f.reqs("GET", "/api/v1/screen/photo?visit=100&w=64&h=36");
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].key.as_deref(), Some(hub.key.as_str()));
         // The rotation moves on: 100 is dropped before 102 is fetched; 101 is not asked again.
@@ -1448,21 +1451,24 @@ pub(crate) mod tests {
             [101, 102]
         );
         assert_eq!(
-            f.reqs("GET", "/api/v1/wall/photo?visit=101&w=64&h=36")
+            f.reqs("GET", "/api/v1/screen/photo?visit=101&w=64&h=36")
                 .len(),
             1
         );
-        // Held on the photo screen: whichever photo is current, no visit sent.
+        // Held on the photo page: whichever photo is current, no visit sent.
         shared.lock().unwrap().photo_want = vec![ANY];
         hub.fetch_photos(&shared, T0 + 40.0, ROUND);
         assert_eq!(shared.lock().unwrap().photos.len(), 1);
-        assert_eq!(f.reqs("GET", "/api/v1/wall/photo?w=64&h=36").len(), 1);
+        assert_eq!(f.reqs("GET", "/api/v1/screen/photo?w=64&h=36").len(), 1);
         // None to show for a visit: asked again only after a while.
         shared.lock().unwrap().photo_want = vec![13];
         hub.fetch_photos(&shared, T0 + 50.0, ROUND);
         hub.fetch_photos(&shared, T0 + 51.0, ROUND);
         assert!(shared.lock().unwrap().photos.is_empty());
-        let asked = || f.reqs("GET", "/api/v1/wall/photo?visit=13&w=64&h=36").len();
+        let asked = || {
+            f.reqs("GET", "/api/v1/screen/photo?visit=13&w=64&h=36")
+                .len()
+        };
         assert_eq!(asked(), 1);
         hub.fetch_photos(&shared, T0 + 50.0 + PHOTO_RETRY + 1.0, ROUND);
         assert_eq!(asked(), 2);
@@ -1482,7 +1488,7 @@ pub(crate) mod tests {
         let shared = Mutex::new(Shared::default());
         {
             let mut s = shared.lock().unwrap();
-            s.wall = WallStatus::Claimed {
+            s.screen = ScreenStatus::Claimed {
                 name: "Kitchen".into(),
                 identify_until: None,
             };

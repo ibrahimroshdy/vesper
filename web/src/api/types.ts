@@ -7,8 +7,8 @@
  * plan" so the hub and the panel can be checked against each other in one place.
  */
 
-/** Screen ids on the wire: lowercase, in the wall's default order. */
-export const SCREENS = [
+/** Page ids on the wire: lowercase, in the screen's default order. */
+export const PAGES = [
   "now",
   "homelab",
   "world",
@@ -38,8 +38,8 @@ export type TempUnit = "c" | "f";
 export type Depth = "rgb" | "rgb565" | "gray" | "bw" | "three-colour";
 
 export interface Slot {
-  /** Not fixed by the plan: the spelling. Lowercase ids, as the panel's URLs use (`?screen=markets`). */
-  screen: string;
+  /** Not fixed by the plan: the spelling. Lowercase ids, as the panel's URLs use (`?page=markets`). */
+  page: string;
   enabled: boolean;
   /** 8..=60 seconds. */
   dwell: number;
@@ -96,10 +96,10 @@ export interface Layout {
    * key and `null` the same (no place: the hub derives it from `zones.home`).
    */
   home: Place | null;
-  /** Per built-in or custom screen id; a missing screen or region is the template's default. */
-  screens: Record<string, ScreenSpec>;
-  /** Screens made on the phone. */
-  custom: CustomScreen[];
+  /** Per built-in or custom page id; a missing page or region is the template's default. */
+  pages: Record<string, PageSpec>;
+  /** Pages made on the phone. */
+  custom: CustomPage[];
   /**
    * Your calendar (spec 2026-11-12-vesper-your-calendar): the daily rhythm, prayer settings and
    * holidays. Every field has a default on the hub; a layout without it reads as the default.
@@ -178,7 +178,7 @@ export interface Place {
 }
 
 /** C1: region id to the widget it holds. */
-export interface ScreenSpec {
+export interface PageSpec {
   regions: Record<string, WidgetSpec>;
 }
 
@@ -188,8 +188,8 @@ export interface WidgetSpec {
   options: Record<string, unknown>;
 }
 
-/** C1: a screen made on the phone. `id` is `custom-<n>`, n from 1; `name` 1 to 12 characters. */
-export interface CustomScreen {
+/** C1: a page made on the phone. `id` is `custom-<n>`, n from 1; `name` 1 to 12 characters. */
+export interface CustomPage {
   id: string;
   name: string;
   template: string;
@@ -203,7 +203,7 @@ export interface Profile {
   animated: boolean;
 }
 
-/* ---------- wall-facing ---------- */
+/* ---------- screen-facing ---------- */
 
 /** One mode a screen can show; `refreshHz` 0 when the display does not say. */
 export interface DisplayMode {
@@ -212,7 +212,7 @@ export interface DisplayMode {
   refreshHz: number;
 }
 export type DisplayKind = "drm" | "fbdev" | "png" | "browser" | "unknown";
-/** What a wall read about its screen (`vesper_types::DisplayInfo`). */
+/** What a screen read about its display (`vesper_types::DisplayInfo`). */
 export interface DisplayInfo {
   kind: DisplayKind;
   /** `HDMI-A-1`, DRM only. */
@@ -227,9 +227,9 @@ export interface DisplayInfo {
   sizeMm?: { width: number; height: number };
   /** A browser's devicePixelRatio. */
   pixelRatio?: number;
-  /** Set when the chosen mode would not set and the wall fell back to its best one. */
+  /** Set when the chosen mode would not set and the screen fell back to its best one. */
   fallback?: string;
-  /** What a browser wall measured about itself (`vesper_types::BrowserInfo`). */
+  /** What a browser screen measured about itself (`vesper_types::BrowserInfo`). */
   browser?: BrowserInfo;
 }
 
@@ -238,9 +238,9 @@ export interface Pixels {
   width: number;
   height: number;
 }
-/** How a browser wall keeps its screen from sleeping. */
+/** How a browser screen keeps its screen from sleeping. */
 export type WakeMethod = "wake-lock" | "video" | "none";
-/** What the browser wall's page (/display) measures and sends with every heartbeat; any may be missing. */
+/** What the browser screen's page (/display) measures and sends with every heartbeat; any may be missing. */
 export interface BrowserInfo {
   /** "Chrome", "Safari", "Samsung Internet". */
   name?: string;
@@ -251,7 +251,7 @@ export interface BrowserInfo {
   userAgent?: string;
   /** The whole screen, CSS pixels. */
   screen?: Pixels;
-  /** The window the wall fills, CSS pixels. */
+  /** The window the screen fills, CSS pixels. */
   window?: Pixels;
   orientation?: "landscape" | "portrait";
   /** Measured with requestAnimationFrame. */
@@ -277,7 +277,7 @@ export interface EnrolBody {
   display?: DisplayInfo;
 }
 
-/** How far in from each side the wall draws, percent (0 to 10, steps of 0.5): a TV's overscan. */
+/** How far in from each side the screen draws, percent (0 to 10, steps of 0.5): a TV's overscan. */
 export interface Edges {
   top: number;
   right: number;
@@ -285,29 +285,29 @@ export interface Edges {
   left: number;
 }
 export type TextScale = 100 | 115 | 130;
-/** How big the hub draws a browser wall's pictures, always at the screen's shape. */
+/** How big the hub draws a browser screen's pictures, always at the screen's shape. */
 export type RenderSize = "match" | "half" | "1280x720" | "1920x1080";
-/** How a wall drives its screen, per wall on the hub (`vesper_types::DisplaySettings`). */
+/** How a screen drives its display, per screen on the hub (`vesper_types::DisplaySettings`). */
 export interface DisplaySettings {
-  /** null: the screen's own best mode. */
+  /** null: the display's own best mode. */
   mode: DisplayMode | null;
   /** 0, or 180 for a screen hung upside down. */
   rotate: 0 | 180;
   edges: Edges;
   textScale: TextScale;
-  /** A browser wall's picture size; left out at its default, "match". */
+  /** A browser screen's picture size; left out at its default, "match". */
   renderSize?: RenderSize;
 }
-/** `PATCH /api/v1/walls/{slug}`: any of these; `display` is merged key by key. */
-export interface PatchWallBody {
+/** `PATCH /api/v1/screens/{slug}`: any of these; `display` is merged key by key. */
+export interface PatchScreenBody {
   name?: string;
   layout?: string;
   display?: Partial<Omit<DisplaySettings, "edges">> & { edges?: Partial<Edges> };
 }
-/** The code to show while waiting, or `claimed` (and no code) when the key is already a wall's. */
+/** The code to show while waiting, or `claimed` (and no code) when the key is already a screen's. */
 export type EnrolAnswer = { code: string; claimed?: false } | { claimed: true; code?: undefined };
-export interface WallState {
-  wall: { id: number; slug: string; name: string };
+export interface ScreenState {
+  screen: { id: number; slug: string; name: string };
   layout: Layout;
   rev: number;
   identifyUntil?: string;
@@ -316,7 +316,7 @@ export interface WallState {
 }
 export interface Heartbeat {
   version: string;
-  screen: string;
+  page: string;
   rev: number;
   width: number;
   height: number;
@@ -339,14 +339,14 @@ export interface LayoutRef {
   name: string;
 }
 
-export interface WallSummary {
+export interface ScreenSummary {
   id: number;
   slug: string;
   name: string;
   layout: LayoutRef;
   online: boolean;
   lastSeenAt: string | null;
-  screen: string | null;
+  page: string | null;
   rev: number | null;
   layoutRev: number;
   /** Online and still on an older revision a minute after the change (hubs from 2026-12-06). */
@@ -354,23 +354,23 @@ export interface WallSummary {
   version: string | null;
   profile: Profile;
   address: string | null;
-  /** What the wall last read about its screen; null for a wall that never said. */
+  /** What the screen last read about its display; null for a screen that never said. */
   display: DisplayInfo | null;
-  /** How it is set to drive that screen. */
+  /** How it is set to drive that page. */
   displaySettings: DisplaySettings;
-  /** While the panel fits the screen: until when the wall shows the calibration card. */
+  /** While the panel fits the display: until when the screen shows the calibration card. */
   calibrateUntil?: string;
   /**
    * How long its rotation has stood still under messages (W24), so the countdown follows the
-   * wall: absent from a hub before messages.
+   * screen: absent from a hub before messages.
    */
   hold?: Hold;
 }
 
-/** `WallSummary.hold`: seconds held under messages that have ended, and the run up now. */
+/** `ScreenSummary.hold`: seconds held under messages that have ended, and the run up now. */
 export interface Hold {
   secs: number;
-  /** When the messages up now began to cover the wall. */
+  /** When the messages up now began to cover the screen. */
   since?: string;
   /** When the last of them ends. */
   until?: string;
@@ -390,10 +390,10 @@ export interface MessageInfo {
   id: number;
   text: string;
   title?: string;
-  /** For every wall (one claimed while it is up too). */
-  everyWall: boolean;
-  /** The walls it names; empty when it is for every wall. */
-  walls: { slug: string; name: string }[];
+  /** For every screen (one claimed while it is up too). */
+  everyScreen: boolean;
+  /** The screens it names; empty when it is for every screen. */
+  screens: { slug: string; name: string }[];
   sender: "panel" | "token";
   since: string;
   until: string;
@@ -401,26 +401,26 @@ export interface MessageInfo {
   ended?: number[];
 }
 
-/** `POST /api/v1/messages`. `walls` by slug, name or id; none is every wall. */
+/** `POST /api/v1/messages`. `screens` by slug, name or id; none is every screen. */
 export interface SendMessageBody {
   text: string;
   title?: string;
-  walls?: (string | number)[];
+  screens?: (string | number)[];
   /** 5 to 43200; 60 when left out. */
   seconds?: number;
 }
 
-export interface PendingWall {
+export interface PendingScreen {
   code: string;
   profile: Profile;
   firstSeenAt: string;
   display?: DisplayInfo | null;
 }
 
-export interface WallsPage {
-  items: WallSummary[];
+export interface ScreensPage {
+  items: ScreenSummary[];
   total: number;
-  pending: PendingWall[];
+  pending: PendingScreen[];
 }
 
 export interface ClaimBody {
@@ -434,8 +434,8 @@ export interface LayoutListItem {
   slug: string;
   name: string;
   rev: number;
-  /** The names of the walls using it. */
-  walls: string[];
+  /** The names of the screens using it. */
+  screens: string[];
   updatedAt: string;
 }
 
@@ -449,7 +449,7 @@ export interface LayoutDetail {
   name: string;
   rev: number;
   layout: Layout;
-  walls: string[];
+  screens: string[];
   /** When its live version was written (the hub sends it, as on LayoutListItem). */
   updatedAt: string;
 }
@@ -473,7 +473,7 @@ export interface SaveAnswer {
 
 export interface VersionItem {
   id: number;
-  /** Not fixed by the plan: `{ slug, name }`, as WallSummary carries its layout. */
+  /** Not fixed by the plan: `{ slug, name }`, as ScreenSummary carries its layout. */
   layout: LayoutRef;
   rev: number;
   summary: string;
@@ -527,7 +527,7 @@ export interface NewTemplateBody {
 export const SIZES = ["hero", "L", "M", "S", "strip", "full"] as const;
 export type Size = (typeof SIZES)[number];
 
-/** C2: a rectangle on the wall in design units (1280 by 800) and its size class. */
+/** C2: a rectangle on the screen in design units (1280 by 800) and its size class. */
 export interface RegionDef {
   id: string;
   x: number;
@@ -538,14 +538,14 @@ export interface RegionDef {
 }
 
 /** C2 and C4: a fixed arrangement of regions. Not the same thing as a layout template (TemplateItem). */
-export interface ScreenTemplate {
+export interface PageTemplate {
   id: string;
   name: string;
   regions: RegionDef[];
 }
 
-/** C4: a screen the catalog knows: a built-in one, with its template and default widgets. */
-export interface ScreenDef {
+/** C4: a page the catalog knows: a built-in one, with its template and default widgets. */
+export interface PageDef {
   id: string;
   name: string;
   template: string;
@@ -610,10 +610,10 @@ export interface OptionSpec {
 /** The five prayers by option id, in the day's order (vesper-types `PRAYERS`). */
 export const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 
-/** A custom screen's name is its tab on the wall (vesper-types `MAX_SCREEN_NAME`). */
-export const MAX_SCREEN_NAME = 12;
+/** A custom page's name is its tab on the screen (vesper-types `MAX_PAGE_NAME`). */
+export const MAX_PAGE_NAME = 12;
 
-/** C4: a widget kind the wall can draw. */
+/** C4: a widget kind the screen can draw. */
 export interface WidgetDef {
   kind: string;
   name: string;
@@ -625,10 +625,10 @@ export interface WidgetDef {
 }
 
 export interface Catalog {
-  /** v2: screen templates. */
-  templates: ScreenTemplate[];
-  /** v2 (C4): the built-in screens with their templates and default widgets. Was `string[]` in v1. */
-  screens: ScreenDef[];
+  /** v2: page templates. */
+  templates: PageTemplate[];
+  /** v2 (C4): the built-in pages with their templates and default widgets. Was `string[]` in v1. */
+  pages: PageDef[];
   widgets: WidgetDef[];
   posters: { id: Poster; day: string; night: string }[];
   /** The calendar feeds' marker colours, always drawn on black (W18; hubs with calendar feeds). */
@@ -639,7 +639,7 @@ export interface Catalog {
   zones: string[];
   depths: Depth[];
   /** v0.1.25 keys the panel reads when present. */
-  screenPosters?: Record<string, Poster[]>;
+  pagePosters?: Record<string, Poster[]>;
   dwell?: { min: number; max: number; default: number };
   /** The hub also sends these: now's time in each clock format, the themes, the most tickers a board holds. */
   clockExamples?: Partial<Record<ClockFormat, string>>;
@@ -650,8 +650,8 @@ export interface Catalog {
   /** The dates and times to pick by example, written for today (hubs from 2026-11-12). */
   datePresets?: DatePreset[];
   timePresets?: TimePreset[];
-  /** What the hub knows about itself (hubs from 2026-12-06): the address walls reach it at, `VESPER_WALL_URL`, null when unset. */
-  hub?: { wallUrl: string | null };
+  /** What the hub knows about itself (hubs from 2026-12-06): the address screens reach it at, `VESPER_HUB_URL`, null when unset. */
+  hub?: { hubUrl: string | null };
 }
 
 /* ---------- calendar feeds (W17, W18) ---------- */
@@ -821,7 +821,7 @@ export interface SymbolHit {
 }
 
 /**
- * One widget's data as `GET /api/v1/widgets` serves it (the wall's own route; vesper-server
+ * One widget's data as `GET /api/v1/widgets` serves it (the screen's own route; vesper-server
  * routes.rs): every number with its source and time. The panel reads the homelab checks and the
  * machines from it until the hub has search routes for them.
  */
@@ -845,19 +845,19 @@ export interface Rect {
 }
 
 /**
- * C6: `GET /api/v1/versions/{id}/changed?screen=` answers `{ rects, screen, before }` (the hub
- * always sends all three): `screen` is the one the rects are on (the one asked for, else the
+ * C6: `GET /api/v1/versions/{id}/changed?page=` answers `{ rects, page, before }` (the hub
+ * always sends all three): `page` is the one the rects are on (the one asked for, else the
  * first that changed, else the one that moved or the first switched on), `before` the previous
  * version's id, null for a layout's first, so History draws a before and after pair from one call.
  */
 export interface ChangedAnswer {
   rects: Rect[];
-  screen: string;
+  page: string;
   before: number | null;
 }
 
 export type VersionKind = "version" | "snapshot";
-export type WallStatus = "online" | "offline";
+export type ScreenStatus = "online" | "offline";
 
 /**
  * Not fixed by the plan: how many items a `page=` holds. The panel reads `total` and
@@ -865,7 +865,7 @@ export type WallStatus = "online" | "offline";
  */
 export const PAGE_SIZE = 20;
 
-export const SCREEN_NAMES: Record<string, string> = {
+export const PAGE_NAMES: Record<string, string> = {
   now: "NOW",
   homelab: "HOMELAB",
   world: "WORLD",
@@ -876,4 +876,4 @@ export const SCREEN_NAMES: Record<string, string> = {
   ahead: "AHEAD",
 };
 
-export const screenName = (id: string): string => SCREEN_NAMES[id] ?? id.toUpperCase();
+export const pageName = (id: string): string => PAGE_NAMES[id] ?? id.toUpperCase();

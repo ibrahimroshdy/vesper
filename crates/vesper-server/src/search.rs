@@ -56,8 +56,8 @@ struct GeoHit {
     country_code: Option<String>,
 }
 
-/// A geocoder answer as places. A result with no time zone the wall knows is left out: a place
-/// the wall cannot keep the time of is no use on it.
+/// A geocoder answer as places. A result with no time zone the screen knows is left out: a place
+/// the screen cannot keep the time of is no use on it.
 pub fn parse_places(body: &str) -> Result<Vec<Place>, String> {
     let a: GeoAnswer = serde_json::from_str(body)
         .map_err(|e| format!("Open-Meteo geocoding answer failed validation: {e}"))?;
@@ -394,7 +394,7 @@ mod tests {
             );
             assert!(!format!("{e:?}").contains('\u{b7}'), "no middle dots");
         }
-        // Every symbol the wall's boards draw today is in it, in its group.
+        // Every symbol the screen's boards draw today is in it, in its group.
         for (sym, _, _) in crate::widgets::markets::BOARD {
             assert!(c.iter().any(|e| e.symbol == sym), "{sym} missing");
         }

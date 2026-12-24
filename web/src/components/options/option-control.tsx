@@ -1,6 +1,6 @@
 /**
  * The editor, drawn from the catalog's option schema (plan C3) and nothing else: one control per
- * option type, chosen by `type`. No screen or widget is named here. Nothing is typed but a
+ * option type, chosen by `type`. No page or widget is named here. Nothing is typed but a
  * `text` option (names); everything else is a tap (spec B1.3, A2):
  *
  *   toggle      a switch
@@ -8,7 +8,7 @@
  *   multi       tiles with icons, on or off, within min and max
  *   count       a stepper with preset chips
  *   poster      swatches, only the posters the widget clears in this region
- *   place       a city: the place picker (search, recents, on your walls)
+ *   place       a city: the place picker (search, recents, on your screens)
  *   places      cities as chips you hold to move, "Add a city" opens the picker
  *   symbol      a market: the symbol picker
  *   symbols     the board as chips you hold to move, "Add" opens the picker
@@ -54,8 +54,8 @@ const INHERIT = "__layout";
 export interface OptionContext {
   layout: Layout;
   catalog: Catalog;
-  screen: string;
-  screenName: string;
+  page: string;
+  pageName: string;
   size: Size;
   def: WidgetDef;
   colour: (p: Poster) => string;
@@ -463,7 +463,7 @@ function SymbolsControl({ o, value, set, setError, ctx }: Inner) {
     <div className="grid gap-2">
       {board.length ? (
         <SortableChips
-          label={`${ctx.screenName} board`}
+          label={`${ctx.pageName} board`}
           items={board.map((s) => ({ id: s, label: ctx.symbolName(s) }))}
           onMove={(a, b) => set(moveIn(board, a, b))}
           onRemove={(id) => set(board.filter((x) => x !== id))}
@@ -483,7 +483,7 @@ function SymbolsControl({ o, value, set, setError, ctx }: Inner) {
         open={open}
         onClose={() => setOpen(false)}
         anchor={anchor}
-        title={`${ctx.screenName} board`}
+        title={`${ctx.pageName} board`}
         board={board}
         max={max}
         names={ctx.symbolName}
@@ -508,7 +508,7 @@ function LiveListControl({ o, value, set, ctx }: Inner) {
   const kind = o.type === "machines" ? "machines" : o.type === "feeds" ? "feeds" : "checks";
   const words = LIVE_WORDS[kind];
   const picked = (value as string[] | null) ?? null;
-  // From the wall's own widgets route: the hub has no search for checks, machines or feeds yet.
+  // From the screen's own widgets route: the hub has no search for checks, machines or feeds yet.
   const widgets = useQuery({ queryKey: ["widgets"], queryFn: () => api.widgets(), staleTime: 30_000 });
   const read = kind === "machines" ? machinesFrom : kind === "feeds" ? feedsFrom : checksFrom;
   const all = { data: widgets.data ? read(widgets.data) : undefined, isPending: widgets.isPending };
@@ -548,7 +548,7 @@ function LiveListControl({ o, value, set, ctx }: Inner) {
         picked={picked ?? []}
         max={o.max}
         onChange={(l) => set(l)}
-        what={ctx.screenName}
+        what={ctx.pageName}
       />
     </div>
   );

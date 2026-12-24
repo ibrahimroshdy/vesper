@@ -1,5 +1,5 @@
 //! `/api/v1/messages` through the real router: who may send (the owner's session, the message
-//! token, nothing else), every limit, the cap, expiry, ending early, and what reaches the walls.
+//! token, nothing else), every limit, the cap, expiry, ending early, and what reaches the screens.
 
 use super::tests::{call, cfg, claimed, enrol, hub, login, KEY_A, KEY_B, T};
 use super::*;
@@ -46,8 +46,8 @@ fn sent(t: &T) -> (u64, u64) {
     t.state.hub.as_ref().unwrap().messages_sent.totals()
 }
 
-/// The messages widget a wall gets with its data.
-async fn wall_items(t: &T, key: &str) -> Value {
+/// The messages widget a screen gets with its data.
+async fn screen_items(t: &T, key: &str) -> Value {
     let r = call(
         &t.state,
         Method::GET,
@@ -81,7 +81,7 @@ async fn the_owner_sends_lists_and_ends_messages() {
     let m = r.json();
     assert_eq!(m["text"], "Dinner's ready");
     assert_eq!(m["title"], "Kitchen");
-    assert_eq!(m["everyWall"], true);
+    assert_eq!(m["everyScreen"], true);
     assert_eq!(m["sender"], "panel");
     assert_eq!(m["since"], store::iso(now));
     assert_eq!(m["until"], store::iso(now + 60), "a minute when not said");
@@ -96,10 +96,10 @@ async fn the_owner_sends_lists_and_ends_messages() {
     .await;
     assert_eq!(list.status, StatusCode::OK);
     assert_eq!(list.json().as_array().unwrap().len(), 1);
-    // The wall has it with its data.
-    let w = wall_items(&t, KEY_A).await;
+    // The screen has it with its data.
+    let w = screen_items(&t, KEY_A).await;
     assert_eq!(w["payload"]["items"][0]["text"], "Dinner's ready");
-    // Ended early: gone from the list and from the wall's data; a second end is a 404.
+    // Ended early: gone from the list and from the screen's data; a second end is a 404.
     let uri = format!("/api/v1/messages/{}", m["id"]);
     let r = call(&t.state, Method::DELETE, &uri, &[("cookie", &cookie)], None).await;
     assert_eq!(r.status, StatusCode::NO_CONTENT);
@@ -114,7 +114,7 @@ async fn the_owner_sends_lists_and_ends_messages() {
     )
     .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
-    assert_eq!(wall_items(&t, KEY_A).await["payload"]["items"], json!([]));
+    assert_eq!(screen_items(&t, KEY_A).await["payload"]["items"], json!([]));
     for text in ["One", "Two"] {
         send(&t, ("cookie", &cookie), json!({ "text": text })).await;
     }
@@ -177,7 +177,7 @@ async fn the_token_sends_and_opens_nothing_else() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Office", "layout": "living-room" })),
     )
@@ -187,13 +187,13 @@ async fn the_token_sends_and_opens_nothing_else() {
     let r = send(
         &t,
         ("authorization", &auth),
-        json!({ "text": "Build finished", "walls": ["office"], "seconds": 300 }),
+        json!({ "text": "Build finished", "screens": ["office"], "seconds": 300 }),
     )
     .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.json());
     assert_eq!(r.json()["sender"], "token");
     assert_eq!(
-        r.json()["walls"],
+        r.json()["screens"],
         json!([{ "slug": "office", "name": "Office" }])
     );
     assert_eq!(sent(&t), (0, 1));
@@ -212,19 +212,19 @@ async fn the_token_sends_and_opens_nothing_else() {
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     // The token opens nothing but the messages.
     for (m, uri) in [
-        (Method::GET, "/api/v1/walls"),
-        (Method::GET, "/api/v1/walls/office"),
+        (Method::GET, "/api/v1/screens"),
+        (Method::GET, "/api/v1/screens/office"),
         (Method::GET, "/api/v1/layouts"),
         (Method::GET, "/api/v1/auth/me"),
         (Method::GET, "/api/v1/auth/sessions"),
         (Method::GET, "/api/v1/export"),
         (Method::GET, "/api/v1/widgets"),
         (Method::GET, "/api/v1/config"),
-        (Method::GET, "/api/v1/wall"),
-        (Method::GET, "/api/v1/wall/frame"),
-        (Method::GET, "/api/v1/walls/office/mirror.png"),
-        (Method::DELETE, "/api/v1/walls/office"),
-        (Method::POST, "/api/v1/walls/office/identify"),
+        (Method::GET, "/api/v1/screen"),
+        (Method::GET, "/api/v1/screen/frame"),
+        (Method::GET, "/api/v1/screens/office/mirror.png"),
+        (Method::DELETE, "/api/v1/screens/office"),
+        (Method::POST, "/api/v1/screens/office/identify"),
     ] {
         let r = call(&t.state, m.clone(), uri, &[("authorization", &auth)], None).await;
         assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{m} {uri}");
@@ -233,14 +233,14 @@ async fn the_token_sends_and_opens_nothing_else() {
         call(
             &t.state,
             Method::GET,
-            "/api/v1/walls/office",
+            "/api/v1/screens/office",
             &[("cookie", &cookie)],
             None
         )
         .await
         .status,
         StatusCode::OK,
-        "the wall is still there"
+        "the screen is still there"
     );
 }
 
@@ -278,11 +278,11 @@ async fn every_limit_is_refused_naming_the_field() {
         (json!({ "text": "Hi", "seconds": -5 }), "seconds"),
         (json!({ "text": "Hi", "seconds": 2.5 }), "seconds"),
         (
-            json!({ "text": "Hi", "walls": ["kitchen", "garage"] }),
-            "walls[1]",
+            json!({ "text": "Hi", "screens": ["kitchen", "garage"] }),
+            "screens[1]",
         ),
-        (json!({ "text": "Hi", "walls": [99] }), "walls[0]"),
-        (json!({ "text": "Hi", "walls": [true] }), "walls[0]"),
+        (json!({ "text": "Hi", "screens": [99] }), "screens[0]"),
+        (json!({ "text": "Hi", "screens": [true] }), "screens[0]"),
         (json!({ "text": 5 }), "text"),
     ];
     for (body, key) in cases {
@@ -292,15 +292,15 @@ async fn every_limit_is_refused_naming_the_field() {
     }
     let r = send(&t, c, json!({ "text": "Door open 🚪" })).await;
     assert!(r.json()["error"].as_str().unwrap().contains('🚪'));
-    let r = send(&t, c, json!({ "text": "Hi", "walls": ["garage"] })).await;
+    let r = send(&t, c, json!({ "text": "Hi", "screens": ["garage"] })).await;
     assert!(r.json()["error"].as_str().unwrap().contains("garage"));
     let r = send(&t, c, json!({ "text": "Hi", "colour": "red" })).await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
     // At the limits exactly, it goes.
     for body in [
         json!({ "text": "a".repeat(140), "title": "T".repeat(32), "seconds": 5 }),
-        json!({ "text": "Café crème à 18:30 – “Straße”", "seconds": 43_200, "walls": ["Kitchen"] }),
-        json!({ "text": "Hi", "walls": [] }),
+        json!({ "text": "Café crème à 18:30 – “Straße”", "seconds": 43_200, "screens": ["Kitchen"] }),
+        json!({ "text": "Hi", "screens": [] }),
     ] {
         let r = send(&t, c, body.clone()).await;
         assert_eq!(r.status, StatusCode::CREATED, "{body}: {:?}", r.json());
@@ -388,16 +388,16 @@ async fn past_twenty_the_oldest_ends() {
     assert_eq!(list[0]["text"], "newest");
 }
 
-/// A message goes on its own at its end; a wall it does not name never gets it.
+/// A message goes on its own at its end; a screen it does not name never gets it.
 #[tokio::test]
-async fn a_message_expires_and_goes_only_to_the_walls_it_names() {
+async fn a_message_expires_and_goes_only_to_the_screens_it_names() {
     let t = hub();
     let cookie = claimed(&t.state, KEY_A).await;
     let code = enrol(&t.state, KEY_B).await;
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
@@ -406,25 +406,25 @@ async fn a_message_expires_and_goes_only_to_the_walls_it_names() {
     let r = send(
         &t,
         ("cookie", &cookie),
-        json!({ "text": "Hall only", "walls": ["Hall"], "seconds": 30 }),
+        json!({ "text": "Hall only", "screens": ["Hall"], "seconds": 30 }),
     )
     .await;
     assert_eq!(r.status, StatusCode::CREATED);
     assert_eq!(
-        wall_items(&t, KEY_B).await["payload"]["items"][0]["text"],
+        screen_items(&t, KEY_B).await["payload"]["items"][0]["text"],
         "Hall only"
     );
-    let kitchen = wall_items(&t, KEY_A).await;
+    let kitchen = screen_items(&t, KEY_A).await;
     assert_eq!(
         kitchen["payload"]["items"],
         json!([]),
-        "sent to a claimed wall even empty"
+        "sent to a claimed screen even empty"
     );
-    // The panel's wall summary carries the hold for its countdown.
+    // The panel's screen summary carries the hold for its countdown.
     let hall = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/hall",
+        "/api/v1/screens/hall",
         &[("cookie", &cookie)],
         None,
     )
@@ -444,13 +444,13 @@ async fn a_message_expires_and_goes_only_to_the_walls_it_names() {
     )
     .await;
     assert_eq!(list.json(), json!([]));
-    let hall = wall_items(&t, KEY_B).await;
+    let hall = screen_items(&t, KEY_B).await;
     assert_eq!(hall["payload"]["items"], json!([]));
     assert_eq!(hall["payload"]["heldSecs"], 30);
     let hall = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/hall",
+        "/api/v1/screens/hall",
         &[("cookie", &cookie)],
         None,
     )
@@ -459,7 +459,7 @@ async fn a_message_expires_and_goes_only_to_the_walls_it_names() {
     assert_eq!(hall["hold"], json!({ "secs": 30 }));
 }
 
-/// A still frame wall's tag changes when a message comes, when it ends early and when it runs
+/// A still picture frame's tag changes when a message comes, when it ends early and when it runs
 /// out: the next poll draws it.
 #[tokio::test]
 async fn a_still_frame_changes_its_tag_when_messages_change() {
@@ -477,7 +477,7 @@ async fn a_still_frame_changes_its_tag_when_messages_change() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
@@ -488,7 +488,7 @@ async fn a_still_frame_changes_its_tag_when_messages_change() {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall/frame",
+            "/api/v1/screen/frame",
             &[("authorization", &auth)],
             None,
         )
@@ -538,7 +538,7 @@ async fn a_still_frame_changes_its_tag_when_messages_change() {
     assert!(id.is_i64());
 }
 
-/// The mirror shows what the wall shows: the card while a message is up.
+/// The mirror shows what the screen shows: the card while a message is up.
 #[tokio::test]
 async fn the_mirror_shows_the_message() {
     let t = hub();
@@ -547,7 +547,7 @@ async fn the_mirror_shows_the_message() {
         call(
             &t.state,
             Method::GET,
-            "/api/v1/walls/kitchen/mirror.png",
+            "/api/v1/screens/kitchen/mirror.png",
             &[("cookie", &cookie)],
             None,
         )
@@ -563,7 +563,7 @@ async fn the_mirror_shows_the_message() {
     .await;
     let with = mirror().await;
     assert_ne!(plain, with);
-    // The bottom corner: the tab bar under the screens, the card's amber field under a message
+    // The bottom corner: the tab bar under the pages, the card's amber field under a message
     // (amber is red over blue at every hour; the bar's black is neither).
     let corner = |png: &[u8]| {
         let (w, h, px) = image_rgb(png);

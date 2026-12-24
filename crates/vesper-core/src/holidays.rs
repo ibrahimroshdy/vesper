@@ -1,6 +1,6 @@
 //! Holidays: the Christian dates worked out here (both Easters, both Christmases), the five
 //! Islamic days by their Hijri date, and how lists from several sources and countries become one
-//! (spec 2026-11-12-vesper-your-calendar). The hub assembles a wall's list with these; the wall
+//! (spec 2026-11-12-vesper-your-calendar). The hub assembles a screen's list with these; the screen
 //! only draws it.
 
 use vesper_types::{date_of, day_number, Holiday, HolidayKind};

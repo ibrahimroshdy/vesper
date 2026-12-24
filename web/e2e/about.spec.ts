@@ -1,11 +1,11 @@
 /**
- * Settings' About (the version, the licence, where the wall's readings come from) and the place
+ * Settings' About (the version, the licence, where the screen's readings come from) and the place
  * picker's credit to its geocoder.
  */
 import { expect, test } from "@playwright/test";
 import { expectNoEllipsis, expectNoSideScroll, reset, shot, signIn } from "./helpers";
 
-test("Settings says the licence and where the wall's readings come from", async ({ page }) => {
+test("Settings says the licence and where the screen's readings come from", async ({ page }) => {
   await reset(page, "demo");
   await signIn(page, "/settings");
   const about = page.getByRole("region", { name: "About" });

@@ -3,9 +3,9 @@
 //!
 //! Per widget: whether the last read worked, whether the payload is stale, when
 //! the upstream was last read successfully. Plus the hub machine's own vitals taken
-//! from the `host` widget. With the hub on, per wall (by its slug): seen lately or not,
+//! from the `host` widget. With the hub on, per screen (by its slug): seen lately or not,
 //! seconds since, and the revision it draws against its layout's; the pictures the hub drew
-//! and the time that took; and the messages sent to the walls, by who sent them (the panel or
+//! and the time that took; and the messages sent to the screens, by who sent them (the panel or
 //! the message token).
 
 use serde_json::Value;
@@ -22,23 +22,23 @@ pub struct Inputs<'a> {
     pub now: f64,
     /// The nightly backup, when it is switched on (`BACKUP_DIR` set); `None` = off.
     pub backup: Option<BackupInputs>,
-    /// Every wall, with the hub on; `None` = no hub.
-    pub walls: Option<&'a [WallInputs<'a>]>,
+    /// Every screen, with the hub on; `None` = no hub.
+    pub screens: Option<&'a [ScreenInputs<'a>]>,
     /// The hub's pictures, with the hub on.
     pub frames: Option<FrameInputs>,
     /// Messages sent since start, (panel, token), with the hub on.
     pub messages: Option<(u64, u64)>,
 }
 
-/// One wall as `/metrics` tells it.
+/// One screen as `/metrics` tells it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WallInputs<'a> {
+pub struct ScreenInputs<'a> {
     pub slug: &'a str,
     /// A heartbeat within the hub's online window (90 seconds).
     pub online: bool,
     /// Unix seconds of its last heartbeat; `None` = never.
     pub last_seen: Option<f64>,
-    /// The revision it says it draws (a browser wall's is its layout's); `None` = not said yet.
+    /// The revision it says it draws (a browser screen's is its layout's); `None` = not said yet.
     pub rev: Option<u64>,
     pub layout_rev: u64,
     /// Online and still on another revision a minute after the change.
@@ -116,14 +116,14 @@ pub fn render(i: &Inputs) -> String {
         let _ = writeln!(o, "vesper_process_resident_memory_bytes {r}");
     }
 
-    if let Some(walls) = i.walls {
-        render_walls(&mut o, walls, i.now);
+    if let Some(screens) = i.screens {
+        render_screens(&mut o, screens, i.now);
     }
     if let Some(f) = i.frames {
         family(
             &mut o,
             "vesper_frames_drawn_total",
-            "Pictures the hub drew (mirrors, previews, frame walls) since it started.",
+            "Pictures the hub drew (mirrors, previews, picture frames) since it started.",
             "counter",
         );
         let _ = writeln!(o, "vesper_frames_drawn_total {}", f.drawn);
@@ -139,7 +139,7 @@ pub fn render(i: &Inputs) -> String {
         family(
             &mut o,
             "vesper_messages_sent_total",
-            "Messages sent to the walls since the hub started, by sender (panel or token).",
+            "Messages sent to the screens since the hub started, by sender (panel or token).",
             "counter",
         );
         let _ = writeln!(o, "vesper_messages_sent_total{{sender=\"panel\"}} {panel}");
@@ -163,7 +163,7 @@ pub fn render(i: &Inputs) -> String {
     family(
         &mut o,
         "vesper_widget_stale",
-        "1 when the wall is showing a last-good payload because the upstream failed.",
+        "1 when the screen is showing a last-good payload because the upstream failed.",
         "gauge",
     );
     for w in i.widgets {
@@ -254,7 +254,7 @@ pub fn render(i: &Inputs) -> String {
                 family(
                     &mut o,
                     "vesper_homelab_checks",
-                    "Gatus checks the wall's footnote summarises, by state.",
+                    "Gatus checks the screen's footnote summarises, by state.",
                     "gauge",
                 );
                 let _ = writeln!(o, "vesper_homelab_checks{{state=\"up\"}} {up}");
@@ -269,70 +269,70 @@ pub fn render(i: &Inputs) -> String {
     o
 }
 
-fn render_walls(o: &mut String, walls: &[WallInputs], now: f64) {
+fn render_screens(o: &mut String, screens: &[ScreenInputs], now: f64) {
     family(
         o,
-        "vesper_wall_up",
-        "1 when the wall sent a heartbeat within the last 90 seconds.",
+        "vesper_screen_up",
+        "1 when the screen sent a heartbeat within the last 90 seconds.",
         "gauge",
     );
-    for w in walls {
+    for w in screens {
         let _ = writeln!(
             o,
-            "vesper_wall_up{{wall=\"{}\"}} {}",
+            "vesper_screen_up{{screen=\"{}\"}} {}",
             esc(w.slug),
             w.online as u8
         );
     }
     family(
         o,
-        "vesper_wall_last_seen_seconds",
-        "Seconds since the wall's last heartbeat (-1 = never).",
+        "vesper_screen_last_seen_seconds",
+        "Seconds since the screen's last heartbeat (-1 = never).",
         "gauge",
     );
-    for w in walls {
+    for w in screens {
         let age = w.last_seen.map_or(-1.0, |t| (now - t).max(0.0));
         let _ = writeln!(
             o,
-            "vesper_wall_last_seen_seconds{{wall=\"{}\"}} {age:.0}",
+            "vesper_screen_last_seen_seconds{{screen=\"{}\"}} {age:.0}",
             esc(w.slug)
         );
     }
     family(
         o,
-        "vesper_wall_rev",
-        "The layout revision the wall says it draws.",
+        "vesper_screen_rev",
+        "The layout revision the screen says it draws.",
         "gauge",
     );
-    for w in walls {
+    for w in screens {
         if let Some(r) = w.rev {
-            let _ = writeln!(o, "vesper_wall_rev{{wall=\"{}\"}} {r}", esc(w.slug));
+            let _ = writeln!(o, "vesper_screen_rev{{screen=\"{}\"}} {r}", esc(w.slug));
         }
     }
     family(
         o,
-        "vesper_wall_layout_rev",
-        "The live revision of the wall's layout.",
+        "vesper_screen_layout_rev",
+        "The live revision of the screen's layout.",
         "gauge",
     );
-    for w in walls {
+    for w in screens {
         let _ = writeln!(
             o,
-            "vesper_wall_layout_rev{{wall=\"{}\"}} {}",
+            "vesper_screen_layout_rev{{screen=\"{}\"}} {}",
             esc(w.slug),
             w.layout_rev
         );
     }
     family(
         o,
-        "vesper_wall_behind",
-        "1 when the wall is online and still on another revision a minute after its layout changed.",
+        "vesper_screen_behind",
+        "1 when the screen is online and still on another revision a minute after its layout changed.",
         "gauge",
     );
-    for w in walls {
+    for w in screens {
         let _ = writeln!(
             o,
-            "vesper_wall_behind{{wall=\"{}\"}} {}",
+            "vesper_screen_behind{{screen=\"{}\"}} {}",
             esc(w.slug),
             w.behind as u8
         );
@@ -387,19 +387,19 @@ mod tests {
             rss_bytes: Some(3_000_000),
             now: 1_792_620_000.0,
             backup: None,
-            walls: None,
+            screens: None,
             frames: None,
             messages: None,
         }
     }
 
-    /// With the hub on, each wall by its slug: whether it was seen lately, how long ago, and
+    /// With the hub on, each screen by its slug: whether it was seen lately, how long ago, and
     /// the revision it draws against its layout's; and how many pictures the hub drew and how
     /// long that took.
     #[test]
-    fn walls_and_frames_are_series_of_their_own() {
-        let walls = [
-            WallInputs {
+    fn screens_and_frames_are_series_of_their_own() {
+        let screens = [
+            ScreenInputs {
                 slug: "kitchen",
                 online: true,
                 last_seen: Some(1_792_619_990.0),
@@ -407,7 +407,7 @@ mod tests {
                 layout_rev: 8,
                 behind: true,
             },
-            WallInputs {
+            ScreenInputs {
                 slug: "hall",
                 online: false,
                 last_seen: None,
@@ -417,7 +417,7 @@ mod tests {
             },
         ];
         let mut i = inputs(&[]);
-        i.walls = Some(&walls);
+        i.screens = Some(&screens);
         i.frames = Some(FrameInputs {
             drawn: 42,
             draw_seconds: 3.5,
@@ -425,15 +425,15 @@ mod tests {
         i.messages = Some((5, 2));
         let out = render(&i);
         for want in [
-            "# TYPE vesper_wall_up gauge",
-            "\nvesper_wall_up{wall=\"kitchen\"} 1\n",
-            "\nvesper_wall_up{wall=\"hall\"} 0\n",
-            "\nvesper_wall_last_seen_seconds{wall=\"kitchen\"} 10\n",
-            "\nvesper_wall_last_seen_seconds{wall=\"hall\"} -1\n",
-            "\nvesper_wall_rev{wall=\"kitchen\"} 7\n",
-            "\nvesper_wall_layout_rev{wall=\"kitchen\"} 8\n",
-            "\nvesper_wall_layout_rev{wall=\"hall\"} 3\n",
-            "\nvesper_wall_behind{wall=\"kitchen\"} 1\n",
+            "# TYPE vesper_screen_up gauge",
+            "\nvesper_screen_up{screen=\"kitchen\"} 1\n",
+            "\nvesper_screen_up{screen=\"hall\"} 0\n",
+            "\nvesper_screen_last_seen_seconds{screen=\"kitchen\"} 10\n",
+            "\nvesper_screen_last_seen_seconds{screen=\"hall\"} -1\n",
+            "\nvesper_screen_rev{screen=\"kitchen\"} 7\n",
+            "\nvesper_screen_layout_rev{screen=\"kitchen\"} 8\n",
+            "\nvesper_screen_layout_rev{screen=\"hall\"} 3\n",
+            "\nvesper_screen_behind{screen=\"kitchen\"} 1\n",
             "# TYPE vesper_frames_drawn_total counter",
             "\nvesper_frames_drawn_total 42\n",
             "# TYPE vesper_frame_draw_seconds_total counter",
@@ -444,12 +444,12 @@ mod tests {
         ] {
             assert!(out.contains(want), "{want:?} not in {out}");
         }
-        // A wall that never said which revision it draws has no rev line.
-        assert!(!out.contains("vesper_wall_rev{wall=\"hall\"}"), "{out}");
+        // A screen that never said which revision it draws has no rev line.
+        assert!(!out.contains("vesper_screen_rev{screen=\"hall\"}"), "{out}");
         // Without the hub, none of them.
         let out = render(&inputs(&[]));
         assert!(
-            !out.contains("vesper_wall_")
+            !out.contains("vesper_screen_")
                 && !out.contains("vesper_frame")
                 && !out.contains("vesper_messages"),
             "{out}"

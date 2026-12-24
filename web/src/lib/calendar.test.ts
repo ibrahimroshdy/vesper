@@ -24,7 +24,7 @@ import {
 
 const cat = JSON.parse(readFileSync(new URL("../../../fixtures/hub/catalog.json", import.meta.url), "utf8")) as Catalog;
 const cal = cat.calendar as CalendarCatalog;
-const base = (): Layout => ({ ...defaultLayout(), screens: {}, custom: [] });
+const base = (): Layout => ({ ...defaultLayout(), pages: {}, custom: [] });
 const london: Place = { name: "London", country: "United Kingdom", admin: "England", lat: 51.5, lon: -0.12, zone: "Europe/London" };
 
 describe("your calendar", () => {

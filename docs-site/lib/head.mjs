@@ -3,17 +3,17 @@
 // Applied by src/route-data.ts; kept free of Astro so tests/head.test.mjs can run it.
 
 /** The landing page's title: Starlight's own would be "Vesper | Vesper". */
-export const HOME_TITLE = 'Vesper: self-hosted wall dashboard for any screen';
+export const HOME_TITLE = 'Vesper: self-hosted screen dashboard for any page';
 
 /** What follows a page's own title. */
-const SUFFIX = 'Vesper wall dashboard';
+const SUFFIX = 'Vesper screen dashboard';
 
 /** The picture a shared link shows (public/): the repository's own share picture, 1200 wide. */
 export const SOCIAL_IMAGE = {
   file: 'social.jpg',
   width: 1200,
   height: 675,
-  alt: 'A wall on the NOW screen: the date, the clock, the weather, the sun and the moon. In front of it, the panel on a phone, editing a screen.',
+  alt: 'A screen on the NOW page: the date, the clock, the weather, the sun and the moon. In front of it, the panel on a phone, editing a page.',
 };
 
 const meta = (key, name, content) => ({ tag: 'meta', attrs: { [key]: name, content }, content: '' });

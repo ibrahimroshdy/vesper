@@ -1,15 +1,15 @@
-//! The message card (decisions W23 and W24): a message sent to this wall, over its screens until
-//! it ends. The wall's own black top bar stays, with its clock ticking; below it one flat amber
+//! The message card (decisions W23 and W24): a message sent to this screen, over its pages until
+//! it ends. The screen's own black top bar stays, with its clock ticking; below it one flat amber
 //! field edge to edge, the title in heavy capitals, the text as big as fits, "+2 MORE" when more
 //! than one is up. No rounded corners, shadows or gradients; nothing under 22 design units.
 //!
 //! The text wraps on spaces and steps down in size until it fits; only a word wider than the
 //! whole line is broken, by letters, and never cut short. The hub's limits (140 characters of
 //! text, 32 of title, only characters the fonts draw) make every message fit every canvas the
-//! wall draws on (tested in `tests/messages.rs` at the extremes).
+//! screen draws on (tested in `tests/messages.rs` at the extremes).
 //!
 //! While messages are up the rotation stands still (W24): `rotation_now` is the clock the
-//! rotation runs on, the wall's clock less every second spent under messages, so the screens
+//! rotation runs on, the screen's clock less every second spent under messages, so the pages
 //! come back exactly where they stopped.
 //!
 //! `plan` lays the card out as lines with their sizes and places; `draw` paints exactly that.
@@ -36,7 +36,7 @@ pub const TITLE_MAX: f32 = 52.0;
 pub const TITLE_MIN: f32 = 30.0;
 /// "+2 MORE" under the text.
 pub const MORE_SIZE: f32 = 30.0;
-/// Nothing on a wall is drawn smaller (the design's floor).
+/// Nothing on a screen is drawn smaller (the design's floor).
 pub const FLOOR: f32 = 22.0;
 /// Room above a baseline (capitals with an accent: É) and below it (descenders), per unit of size.
 const ASCENT: f32 = 0.95;
@@ -46,7 +46,7 @@ const TITLE_LH: f32 = 1.1;
 const TITLE_GAP: f32 = 24.0;
 const MORE_GAP: f32 = 24.0;
 
-/// The message a wall shows at `now` and how many others are up with it.
+/// The message a screen shows at `now` and how many others are up with it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shown<'a> {
     pub item: &'a MessageItem,
@@ -54,13 +54,13 @@ pub struct Shown<'a> {
     pub more: usize,
 }
 
-/// Up at `now` on the wall's clock. When it was sent does not matter: the hub sends only those
-/// already sent, and a wall whose clock is a little behind the hub's still shows it at once.
+/// Up at `now` on the screen's clock. When it was sent does not matter: the hub sends only those
+/// already sent, and a screen whose clock is a little behind the hub's still shows it at once.
 fn up(i: &MessageItem, now: f64) -> bool {
     parse_iso(&i.until).is_some_and(|u| now < u)
 }
 
-/// The newest message up at `now` (a message ends on the wall's own clock, between two polls),
+/// The newest message up at `now` (a message ends on the screen's own clock, between two polls),
 /// with the count of the others. `None` when none is up, or the hub sent none.
 pub fn showing(w: &WidgetSet, now: f64) -> Option<Shown<'_>> {
     let p = &w.messages.as_ref()?.payload;
@@ -90,7 +90,7 @@ pub fn key(w: &WidgetSet, now: f64) -> u64 {
     h.finish() | 1
 }
 
-/// The clock the rotation runs on at `now`: the wall's clock less the seconds it stood still
+/// The clock the rotation runs on at `now`: the screen's clock less the seconds it stood still
 /// under messages (W24). Without the messages widget it is `now` itself.
 pub fn rotation_now(w: &WidgetSet, now: f64) -> f64 {
     match w.messages.as_ref() {
@@ -100,7 +100,7 @@ pub fn rotation_now(w: &WidgetSet, now: f64) -> f64 {
 }
 
 /// `rotation_now` from the payload: before the current run of messages, its start less what was
-/// held before; during it, standing still there; after its last message has ended (the wall's
+/// held before; during it, standing still there; after its last message has ended (the screen's
 /// clock may pass it before the next poll says so), going again from where it stopped.
 pub fn rotation_now_of(p: &MessagesPayload, now: f64) -> f64 {
     let held = p.held_secs.max(0) as f64;
@@ -255,7 +255,7 @@ pub fn more_words(more: usize) -> String {
     format!("+{more} MORE")
 }
 
-/// Lay the card out on a canvas of `dw` by `dh` design units (the wall's own, at its text size):
+/// Lay the card out on a canvas of `dw` by `dh` design units (the screen's own, at its text size):
 /// the title, the text and "+N MORE", left-aligned, the words centred in the field's height.
 pub fn plan(
     item: &MessageItem,
@@ -371,7 +371,7 @@ mod tests {
         );
         let s = showing(&w, at("2026-12-14T12:00:25Z")).unwrap();
         assert_eq!((s.item.id, s.more), (3, 2));
-        // One has ended on the wall's clock: the count drops before the next poll.
+        // One has ended on the screen's clock: the count drops before the next poll.
         let s = showing(&w, at("2026-12-14T12:00:40Z")).unwrap();
         assert_eq!((s.item.id, s.more), (3, 1));
         // The newest ends: the next newest shows.
@@ -399,13 +399,13 @@ mod tests {
         assert_eq!(rotation_now(&w, start - 10.0), start - 50.0);
         assert_eq!(rotation_now(&w, start), start - 40.0);
         assert_eq!(rotation_now(&w, start + 59.0), start - 40.0);
-        // Ended on the wall's clock: on again from where it stopped.
+        // Ended on the screen's clock: on again from where it stopped.
         assert_eq!(rotation_now(&w, start + 60.0), start - 40.0);
         assert_eq!(rotation_now(&w, start + 75.0), start - 25.0);
         // The hub's next answer folds the minute in: the same clock.
         let after = set(json!([]), 100, None);
         assert_eq!(rotation_now(&after, start + 75.0), start - 25.0);
-        // No widget (a hub before messages, a layout preview): the wall's clock.
+        // No widget (a hub before messages, a layout preview): the screen's clock.
         assert_eq!(rotation_now(&WidgetSet::default(), start), start);
     }
 

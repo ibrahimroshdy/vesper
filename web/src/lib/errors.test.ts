@@ -5,8 +5,8 @@ import { errorMessage } from "./errors";
 describe("one error mapping", () => {
   it("keeps the hub's sentence for a refusal", () => {
     expect(errorMessage(new HubError(409, "Kitchen uses this layout"))).toBe("Kitchen uses this layout");
-    expect(errorMessage(new HubError(422, "A screen stays 8 to 60 seconds", "rotation[1].dwell"))).toBe(
-      "A screen stays 8 to 60 seconds",
+    expect(errorMessage(new HubError(422, "A page stays 8 to 60 seconds", "rotation[1].dwell"))).toBe(
+      "A page stays 8 to 60 seconds",
     );
   });
   it("never shows a status code", () => {

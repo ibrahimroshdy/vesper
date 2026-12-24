@@ -17,8 +17,8 @@ function offsetMinutes(zone: string, at: number): number {
     hourCycle: "h23",
   }).formatToParts(at);
   const n = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  const wall = Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"));
-  return Math.round((wall - Math.floor(at / 60_000) * 60_000) / 60_000);
+  const screen = Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"));
+  return Math.round((screen - Math.floor(at / 60_000) * 60_000) / 60_000);
 }
 
 export function offsetWords(zone: string, home: string, at = Date.now()): string {

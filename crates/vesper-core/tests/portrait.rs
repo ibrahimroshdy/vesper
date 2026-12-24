@@ -1,8 +1,8 @@
-//! Browser walls (spec "browser walls", 2026-11-13): a browser at `/display` is drawn at the shape
+//! Browser screens (spec "browser screens", 2026-11-13): a browser at `/display` is drawn at the shape
 //! its window reports, so an iPad or a phone held upright, or a TV turned on its side, reaches
-//! the renderer as a tall panel. The screens are checked at those shapes in tests/display_fit.rs;
-//! here the cards a browser wall shows (the claim card above all: it is the first thing a new
-//! screen shows) keep the low-vision rule, stay on the canvas, and their QR still scans.
+//! the renderer as a tall panel. The pages are checked at those shapes in tests/display_fit.rs;
+//! here the cards a browser screen shows (the claim card above all: it is the first thing a new
+//! page shows) keep the low-vision rule, stay on the canvas, and their QR still scans.
 use vesper_core::scene::{claim_url, Card, Model, Renderer};
 use vesper_types::{Layout, WidgetSet};
 
@@ -41,7 +41,7 @@ fn cards() -> Vec<Card<'static>> {
         },
         Card::Identify { name: "Kitchen" },
         Card::Identify {
-            name: "The big wall in the living room by the window, the one Mum looks at",
+            name: "The big screen in the living room by the window, the one Mum looks at",
         },
         Card::Seeking {
             hub: "http://192.168.1.21:30790",

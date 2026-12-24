@@ -25,7 +25,7 @@ pub use widget::*;
 
 /// This build's release label: `APP_VERSION` baked in when it was built (CI passes the release
 /// tag, `vX.Y.Z`), else `v<workspace version>-dev`, so a build from source never passes for a
-/// release. The hub, the wall, the User-Agent and `vesper version` all report this one label
+/// release. The hub, the screen, the User-Agent and `vesper version` all report this one label
 /// (the hub lets a runtime `APP_VERSION` win, as the image sets it too).
 pub fn release_label() -> &'static str {
     match option_env!("APP_VERSION") {
@@ -47,7 +47,7 @@ mod release_label_tests {
 }
 
 /// ISO-8601 epoch used when a widget has never been read successfully, so the
-/// screen can say "never" instead of inventing a time.
+/// page can say "never" instead of inventing a time.
 pub const EPOCH: &str = "1970-01-01T00:00:00.000Z";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,7 +80,7 @@ impl<P> WidgetData<P> {
 
 impl WidgetData<Value> {
     /// A failed read: stale, the error named, no payload. A previous read keeps
-    /// its ORIGINAL timestamp — the screen must never claim a stale number was
+    /// its ORIGINAL timestamp — the page must never claim a stale number was
     /// just fetched.
     pub fn failed(id: &str, source: &str, updated_at: Option<&str>, error: &str) -> Self {
         Self {
@@ -109,17 +109,17 @@ pub struct WidgetSet {
     pub homelab: Option<WidgetData<HomelabPayload>>,
     pub calendar: Option<WidgetData<CalendarPayload>>,
     pub cluster: Option<WidgetData<ClusterPayload>>,
-    /// The holidays the wall's layout asks for (spec 2026-11-12-vesper-your-calendar).
+    /// The holidays the screen's layout asks for (spec 2026-11-12-vesper-your-calendar).
     pub holidays: Option<WidgetData<HolidaysPayload>>,
-    /// The messages showing on this wall (W23); the hub sends it to a claimed wall only.
+    /// The messages showing on this screen (W23); the hub sends it to a claimed screen only.
     pub messages: Option<WidgetData<MessagesPayload>>,
     /// The hub's photo sources (widget `photos`): how many photos there are to show.
     pub photos: Option<WidgetData<PhotosPayload>>,
 }
 
 impl WidgetSet {
-    /// The set without the clock widget: it is read every second and no screen draws from it,
-    /// so it is left out of what a wall compares, keeps on disk, and what a still frame's tag is
+    /// The set without the clock widget: it is read every second and no page draws from it,
+    /// so it is left out of what a screen compares, keeps on disk, and what a still frame's tag is
     /// worked out from.
     pub fn without_clock(&self) -> WidgetSet {
         WidgetSet {

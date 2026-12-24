@@ -1,4 +1,4 @@
-//! Everything the wall draws, with no I/O: sun and moon maths, the sun-driven
+//! Everything the screen draws, with no I/O: sun and moon maths, the sun-driven
 //! palette, and the scene renderer. Rendering is a pure function of its inputs,
 //! so it is testable with golden images and runs identically on a Mac, in CI
 //! and on the Pi.

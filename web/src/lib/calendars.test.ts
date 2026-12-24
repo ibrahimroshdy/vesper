@@ -175,7 +175,7 @@ describe("signing in to an account", () => {
     let picks = picksFrom(found.calendars);
     expect(picks.every((p) => !p.ticked)).toBe(true);
     picks = tick(tick(picks, picks[0]!.id, true), picks[1]!.id, true);
-    // The server's second name is too long for a wall: the sheet asks for a shorter one.
+    // The server's second name is too long for a screen: the sheet asks for a shorter one.
     const taken = (await api.calendars()).feeds.map((f) => f.name);
     expect(pickProblems(picks, taken)).toEqual({ [picks[1]!.id]: "At most 16 characters; this is 18" });
     picks = renamePick(picks, picks[1]!.id, "Shared");

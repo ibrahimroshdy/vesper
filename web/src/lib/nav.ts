@@ -9,7 +9,7 @@ export interface NavItem {
 
 /** Four tabs (spec, "The panel's design"). Templates sit inside Layouts. */
 export const NAV: NavItem[] = [
-  { to: "/walls", label: "Walls" },
+  { to: "/screens", label: "Screens" },
   { to: "/layouts", label: "Layouts" },
   { to: "/history", label: "History" },
   { to: "/settings", label: "Settings" },
@@ -23,13 +23,13 @@ export interface PageMeta {
 
 /** What the top bar says. Longer paths first, or a sub-page takes its parent's title. */
 export function pageMeta(pathname: string): PageMeta {
-  if (/^\/walls\/[^/]+\/mirror$/.test(pathname))
+  if (/^\/screens\/[^/]+\/mirror$/.test(pathname))
     return { title: "Mirror", back: pathname.replace(/\/mirror$/, "") };
-  if (/^\/walls\/[^/]+$/.test(pathname)) return { title: "Wall", back: "/walls" };
-  if (pathname.startsWith("/walls")) return { title: "Walls" };
-  if (pathname.startsWith("/messages")) return { title: "Messages", back: "/walls" };
-  const screen = pathname.match(/^(\/layouts\/[^/]+)\/screens\/[^/]+$/);
-  if (screen) return { title: "Screen", back: screen[1] };
+  if (/^\/screens\/[^/]+$/.test(pathname)) return { title: "Screen", back: "/screens" };
+  if (pathname.startsWith("/screens")) return { title: "Screens" };
+  if (pathname.startsWith("/messages")) return { title: "Messages", back: "/screens" };
+  const page = pathname.match(/^(\/layouts\/[^/]+)\/pages\/[^/]+$/);
+  if (page) return { title: "Page", back: page[1] };
   if (pathname.startsWith("/layouts/")) return { title: "Layout", back: "/layouts" };
   if (pathname.startsWith("/layouts")) return { title: "Layouts" };
   if (pathname.startsWith("/templates")) return { title: "Templates", back: "/layouts" };
@@ -38,9 +38,9 @@ export function pageMeta(pathname: string): PageMeta {
   return { title: "Vesper" };
 }
 
-/** Which tab lights for a path: Templates belongs to Layouts, Messages to Walls (D39). */
+/** Which tab lights for a path: Templates belongs to Layouts, Messages to Screens (D39). */
 export function tabFor(pathname: string): string | null {
   if (pathname.startsWith("/templates")) return "/layouts";
-  if (pathname.startsWith("/messages")) return "/walls";
+  if (pathname.startsWith("/messages")) return "/screens";
   return NAV.find((n) => pathname === n.to || pathname.startsWith(`${n.to}/`))?.to ?? null;
 }

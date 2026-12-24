@@ -1,6 +1,6 @@
 /**
  * A poster's colour in the panel's palette now (day or night), from the catalog's pairs, so a
- * swatch is the colour the wall wears at this hour.
+ * swatch is the colour the screen wears at this hour.
  */
 import { useEffect, useState } from "react";
 import type { Catalog, Poster } from "../api/types";

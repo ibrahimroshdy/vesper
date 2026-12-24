@@ -1,14 +1,14 @@
-//! What a wall and the hub say to each other (JSON, camelCase). The owner-facing bodies live in
+//! What a screen and the hub say to each other (JSON, camelCase). The owner-facing bodies live in
 //! the server; these are the ones the kiosk reads and writes too.
 //!
-//! Times are RFC 3339 strings in UTC. Fields a wall leaves out take their defaults and unknown
-//! fields are ignored, so a wall one release behind the hub still talks to it.
+//! Times are RFC 3339 strings in UTC. Fields a screen leaves out take their defaults and unknown
+//! fields are ignored, so a screen one release behind the hub still talks to it.
 
 use crate::display::{short, DisplayInfo, DisplaySettings};
 use crate::layout::{Layout, Profile};
 use serde::{Deserialize, Serialize};
 
-/// `POST /api/v1/enrol`: a wall introduces itself with the key it made on first boot.
+/// `POST /api/v1/enrol`: a screen introduces itself with the key it made on first boot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Enrol {
@@ -16,16 +16,16 @@ pub struct Enrol {
     pub profile: Profile,
     #[serde(default)]
     pub version: String,
-    /// The installer's `--name`: shown with the waiting wall and prefilled when it is claimed.
+    /// The installer's `--name`: shown with the waiting screen and prefilled when it is claimed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggested_name: Option<String>,
-    /// What the wall read about its screen (an older wall says nothing).
+    /// What the screen read about its display (an older screen says nothing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display: Option<DisplayInfo>,
 }
 
 impl Enrol {
-    /// What the wall says about itself, within reason ([`DisplayInfo::tidy`]).
+    /// What the screen says about itself, within reason ([`DisplayInfo::tidy`]).
     pub fn tidy(&mut self) {
         self.version = short(&self.version, 64);
         if let Some(d) = self.display.as_mut() {
@@ -35,7 +35,7 @@ impl Enrol {
 }
 
 /// The answer to `Enrol`: the code to show while waiting, or `claimed` when the key already
-/// belongs to a wall (it should go straight to `GET /api/v1/wall`).
+/// belongs to a screen (it should go straight to `GET /api/v1/screen`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnrolReply {
@@ -47,16 +47,16 @@ pub struct EnrolReply {
     /// QR and address. `None` when the hub does not know it: the card then shows only the code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel_url: Option<String>,
-    /// The hub's home time zone, for the claim card's clock: a waiting wall has no layout yet.
+    /// The hub's home time zone, for the claim card's clock: a waiting screen has no layout yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<String>,
 }
 
-/// `GET /api/v1/wall` with status 403: not claimed yet.
+/// `GET /api/v1/screen` with status 403: not claimed yet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingState {
-    /// Always `"pending"` from the hub; a wall needs only the code.
+    /// Always `"pending"` from the hub; a screen needs only the code.
     #[serde(default)]
     pub state: String,
     pub code: String,
@@ -68,27 +68,29 @@ pub struct PendingState {
     pub zone: Option<String>,
 }
 
-/// Which wall this is.
+/// Which screen this is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WallRef {
+pub struct ScreenRef {
     pub id: i64,
     pub slug: String,
     pub name: String,
 }
 
-/// `GET /api/v1/wall` with status 200: what to draw.
+/// `GET /api/v1/screen` with status 200: what to draw.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WallState {
-    pub wall: WallRef,
+pub struct ScreenState {
+    /// `wall` in what a device wrote to its disk before 0.7.
+    #[serde(alias = "wall")]
+    pub screen: ScreenRef,
     pub layout: Layout,
     /// The layout's revision; it goes up by one with every change.
     pub rev: u64,
-    /// Show the wall's name full screen until then.
+    /// Show the screen's name full screen until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identify_until: Option<String>,
-    /// How to drive the screen: the mode, upside down or not, the edges, the text size. An
+    /// How to drive the display: the mode, upside down or not, the edges, the text size. An
     /// older hub sends none: the defaults.
     #[serde(default)]
     pub display_settings: DisplaySettings,
@@ -98,32 +100,34 @@ pub struct WallState {
     pub calibrate_until: Option<String>,
 }
 
-/// `POST /api/v1/wall/heartbeat`, every 30 seconds.
+/// `POST /api/v1/screen/heartbeat`, every 30 seconds.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Heartbeat {
     pub version: String,
-    /// The screen id it is showing (`"markets"`).
-    pub screen: String,
-    /// When it switched to `screen` (RFC 3339), so the panel can say how long is left.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub screen_since: Option<String>,
+    /// The page id it is showing (`"markets"`). A device from before 0.7 says `screen`.
+    #[serde(alias = "screen")]
+    pub page: String,
+    /// When it switched to `page` (RFC 3339), so the panel can say how long is left. Before 0.7:
+    /// `screenSince`.
+    #[serde(alias = "screenSince", skip_serializing_if = "Option::is_none")]
+    pub page_since: Option<String>,
     /// The layout revision it is drawing.
     pub rev: u64,
     pub width: u32,
     pub height: u32,
     pub uptime_secs: u64,
-    /// The screen as the wall reads it now (its mode can change from the panel).
+    /// The display as the screen reads it now (its mode can change from the panel).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display: Option<DisplayInfo>,
 }
 
 impl Heartbeat {
-    /// What the wall says about itself, within reason ([`DisplayInfo::tidy`]).
+    /// What the screen says about itself, within reason ([`DisplayInfo::tidy`]).
     pub fn tidy(&mut self) {
         self.version = short(&self.version, 64);
-        self.screen = short(&self.screen, 64);
-        self.screen_since = self.screen_since.take().map(|s| short(&s, 40));
+        self.page = short(&self.page, 64);
+        self.page_since = self.page_since.take().map(|s| short(&s, 40));
         if let Some(d) = self.display.as_mut() {
             d.tidy();
         }
@@ -137,11 +141,11 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_walls_own_words_are_cut_short() {
+    fn a_screens_own_words_are_cut_short() {
         let mut hb = Heartbeat {
             version: "9".repeat(9000),
-            screen: "s".repeat(9000),
-            screen_since: Some("2".repeat(9000)),
+            page: "s".repeat(9000),
+            page_since: Some("2".repeat(9000)),
             display: Some(DisplayInfo {
                 connector: Some("H".repeat(9000)),
                 ..Default::default()
@@ -202,7 +206,7 @@ mod tests {
         assert_eq!(bare.version, "");
         assert_eq!(
             bare.display, None,
-            "an older wall says nothing about its screen"
+            "an older screen says nothing about its screen"
         );
         assert_eq!(v_display(&e), "png");
     }
@@ -215,9 +219,9 @@ mod tests {
     }
 
     #[test]
-    fn wall_state_and_heartbeat_round_trip() {
-        let s = WallState {
-            wall: WallRef {
+    fn screen_state_and_heartbeat_round_trip() {
+        let s = ScreenState {
+            screen: ScreenRef {
                 id: 1,
                 slug: "kitchen".into(),
                 name: "Kitchen".into(),
@@ -235,16 +239,16 @@ mod tests {
         assert_eq!(v["identifyUntil"], "2026-11-11T12:00:10Z");
         assert_eq!(v["displaySettings"]["textScale"], 115);
         assert_eq!(v["calibrateUntil"], "2026-11-11T12:05:00Z");
-        assert_eq!(serde_json::from_value::<WallState>(v).unwrap(), s);
+        assert_eq!(serde_json::from_value::<ScreenState>(v).unwrap(), s);
         let hb: Heartbeat =
-            serde_json::from_value(json!({"screen": "now", "uptimeSecs": 5, "extra": 1})).unwrap();
-        assert_eq!((hb.screen.as_str(), hb.uptime_secs, hb.rev), ("now", 5, 0));
-        assert_eq!(hb.screen_since, None);
+            serde_json::from_value(json!({"page": "now", "uptimeSecs": 5, "extra": 1})).unwrap();
+        assert_eq!((hb.page.as_str(), hb.uptime_secs, hb.rev), ("now", 5, 0));
+        assert_eq!(hb.page_since, None);
         assert_eq!(hb.display, None);
         let hb: Heartbeat =
-            serde_json::from_value(json!({"screenSince": "2026-11-11T12:00:00Z"})).unwrap();
+            serde_json::from_value(json!({"pageSince": "2026-11-11T12:00:00Z"})).unwrap();
         assert_eq!(
-            serde_json::to_value(&hb).unwrap()["screenSince"],
+            serde_json::to_value(&hb).unwrap()["pageSince"],
             "2026-11-11T12:00:00Z"
         );
         let r: EnrolReply = serde_json::from_value(json!({"code": "KQ7DXM"})).unwrap();
@@ -252,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn a_wall_reads_the_hub_leniently() {
+    fn a_screen_reads_the_hub_leniently() {
         // A claimed key: no code. An empty answer reads as the default.
         let r: EnrolReply = serde_json::from_value(json!({"claimed": true})).unwrap();
         assert_eq!((r.code, r.claimed), (None, true));
@@ -260,7 +264,7 @@ mod tests {
             EnrolReply::default(),
             serde_json::from_value(json!({})).unwrap()
         );
-        // The code is what a pending wall needs; `state` may be left out.
+        // The code is what a pending screen needs; `state` may be left out.
         let p: PendingState = serde_json::from_value(json!({"code": "KQ7DXM"})).unwrap();
         assert_eq!(p.code, "KQ7DXM");
         let p: PendingState =

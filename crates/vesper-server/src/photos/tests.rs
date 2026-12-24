@@ -212,7 +212,7 @@ async fn a_source_that_cannot_be_listed_is_tried_again_within_a_minute() {
 }
 
 #[tokio::test]
-async fn nothing_the_panel_or_a_wall_reads_carries_the_key_or_an_address() {
+async fn nothing_the_panel_or_a_screen_reads_carries_the_key_or_an_address() {
     let r = rig("secret", two_photos(), 1, 50);
     r.photos.refresh(true).await;
     r.down.store(true, Ordering::SeqCst);
@@ -244,7 +244,7 @@ async fn every_visit_gets_a_prepared_picture_once_and_the_cache_answers_again() 
     let unique: HashSet<&String> = names.iter().collect();
     assert_eq!(unique.len(), 5, "five photos, five visits, none twice");
     assert_eq!(r.photos.prepared(), 5);
-    // The same visit again (a second wall, a mirror): the same picture, from the cache.
+    // The same visit again (a second screen, a mirror): the same picture, from the cache.
     let again = r.photos.photo(Some((7, 2)), field).await.unwrap();
     assert_eq!(again.name, names[2]);
     assert_eq!(r.photos.prepared(), 5);
@@ -253,7 +253,7 @@ async fn every_visit_gets_a_prepared_picture_once_and_the_cache_answers_again() 
     assert_eq!(r.photos.prepared(), 6);
     let p = r.photos.payload();
     assert!(p.cache_used > 0 && p.cache_cap == 50 * 1024 * 1024);
-    // A held screen shows the last one dealt (visit 4's), dealing nothing.
+    // A held page shows the last one dealt (visit 4's), dealing nothing.
     let held = r.photos.photo(None, (64, 36)).await.unwrap();
     assert_eq!(
         held.name,
@@ -483,7 +483,7 @@ async fn a_preview_looks_a_photo_up_and_deals_none() {
         let again = r.photos.looked_up(Some((5, v)), field).await.unwrap();
         assert_eq!(again.name, first.name, "visit {v}");
     }
-    // A wall's first visit gets that card all the same.
+    // A screen's first visit gets that card all the same.
     assert_eq!(
         r.photos.photo(Some((7, 1)), field).await.unwrap().name,
         first.name
@@ -505,7 +505,7 @@ async fn a_preview_looks_a_photo_up_and_deals_none() {
 async fn the_hub_keeps_its_decoded_photos_for_every_size_it_draws() {
     let r = rig("sizes", two_photos(), 1, 50);
     r.photos.refresh(true).await;
-    // Five frame walls of five sizes, each drawn twice.
+    // Five picture frames of five sizes, each drawn twice.
     let fields = [(64, 36), (80, 45), (96, 54), (112, 63), (128, 72)];
     for _ in 0..2 {
         for (i, f) in fields.iter().enumerate() {

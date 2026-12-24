@@ -10,7 +10,7 @@ use crate::widgets::{Opts, Region, Scope, Widget};
 use chrono::{Datelike, Duration, NaiveDate};
 use vesper_types::{CalendarItem, DataKey, Layout, OptionSpec, Size};
 
-use super::Screen;
+use super::Page;
 
 /// Room around things: the gap between rows, between days, and the text's inset.
 const GAP: f32 = 6.0;
@@ -26,7 +26,7 @@ fn ymd(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
 }
 
-/// An event's name as the wall can say it: a name with no letter or digit the fonts have (in
+/// An event's name as the screen can say it: a name with no letter or digit the fonts have (in
 /// Arabic, say, or an emoji alone) is an event all the same.
 pub(super) fn event_name<'a>(cx: &Ctx, summary: &'a str) -> &'a str {
     if can_say(cx, summary) {
@@ -159,7 +159,7 @@ impl Widget for Agenda {
             OptionSpec::count("days", "Days", 3, 1, 7).presets(&[1, 3, 5, 7]),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         vec![DataKey::Calendar]
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {

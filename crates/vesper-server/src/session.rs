@@ -1,6 +1,6 @@
 //! A clock's parts in an IANA zone: its date, weekday, minutes and offset at an instant. DST is
 //! the tz database's problem, not ours (it is exercised across US and Egypt shifts). The market
-//! session state that lived here fed clock fields no wall drew; it went on 2026-12-06.
+//! session state that lived here fed clock fields no screen drew; it went on 2026-12-06.
 
 use chrono::{DateTime, Datelike, Offset, Timelike, Utc};
 use chrono_tz::Tz;

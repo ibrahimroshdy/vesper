@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
 
 /**
- * Vesper's look: the wall's colours (tokens.css, generated from palette.rs), Inter, flat
+ * Vesper's look: the screen's colours (tokens.css, generated from palette.rs), Inter, flat
  * signage. The theme is replaced, not extended, where the rules are closed: colours, the type
  * scale, radius (none) and shadows (none), so an off-rule class does not exist to be used.
  */

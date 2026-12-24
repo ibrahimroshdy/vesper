@@ -1,7 +1,7 @@
 //! The prayer widget: Aladhan, keyless.
 //!
 //! The correctness trap is the date: Aladhan answers for a calendar DATE, and
-//! the wall must ask for the date as the configured zone sees it, not the
+//! the screen must ask for the date as the configured zone sees it, not the
 //! host's. Asking for the UTC date at 01:00 Cairo would show yesterday's times,
 //! which look entirely plausible and are entirely wrong.
 

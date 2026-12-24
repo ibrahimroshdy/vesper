@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vesper">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/display/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/display/icon-192.png">
+<link rel="icon" href="/display/icon-192.png" type="image/png">
+<title>Vesper screen</title>
+<style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; }
+body { font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); }
+.idle, .idle * { cursor: none !important; }
+#pic { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+#note { position: fixed; left: 0; right: 0; top: 40%; margin: 0; padding: 0 24px; text-align: center; font-size: 32px; font-size: 5vmin; }
+#code { position: fixed; left: 0; top: 0; right: 0; bottom: 0; display: none; padding: 6vmin; background: #000; }
+#code p { margin: 0 0 3vmin 0; font-size: 32px; font-size: 5vmin; }
+#code .code { color: #FFD400; font-weight: 900; font-size: 120px; font-size: 18vmin; letter-spacing: 0.08em; }
+#offline { position: fixed; right: 0; top: 0; display: none; margin: 0; padding: 8px 16px; background: #C9161C; color: #fff; font-size: 24px; font-size: 3.5vmin; z-index: 20; }
+#go { position: fixed; left: 0; right: 0; bottom: 0; display: none; width: 100%; margin: 0; padding: 4vmin 24px; border: 0; border-top: 8px solid #000; border-radius: 0; background: #FFD400; color: #0B0B0C; font: inherit; font-weight: 900; font-size: 40px; font-size: 9vmin; line-height: 1.1; text-align: center; z-index: 30; }
+#go:focus { outline: 8px solid #fff; outline-offset: -16px; }
+#go small { display: block; margin-top: 1vmin; font-weight: 700; font-size: 20px; font-size: 3.5vmin; }
+#corner { position: fixed; right: 12px; bottom: 12px; display: none; width: 56px; height: 56px; margin: 0; padding: 0; border: 3px solid #fff; border-radius: 0; background: #0B0B0C; color: #fff; z-index: 25; }
+#corner:focus { outline: 4px solid #FFD400; }
+#corner svg { display: block; width: 32px; height: 32px; margin: 9px; }
+#keep { position: fixed; left: 0; top: 0; width: 2px; height: 2px; z-index: 5; pointer-events: none; }
+</style>
+</head>
+<body>
+<img id="pic" alt="">
+<p id="note">Connecting to Vesper</p>
+<div id="code" role="img" aria-label="Claim this screen"><p>Claim this screen</p><p class="code" id="code-text"></p><p>Type the code in Vesper, under Screens, then Claim.</p></div>
+<p id="offline">Offline, showing the last picture</p>
+<button id="go" type="button"><span id="go-text">Tap for full screen</span><small id="go-small"></small></button>
+<button id="corner" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button>
+<script>window.VESPER_VERSION = "@@VERSION@@";</script>
+<script src="/display/display.js"></script>
+</body>
+</html>

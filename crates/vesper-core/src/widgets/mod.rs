@@ -1,18 +1,18 @@
 //! The widget registry (spec 2026-11-12, contract C2): templates of regions, the widgets that
-//! draw into them, and what each built-in screen holds by default.
+//! draw into them, and what each built-in page holds by default.
 //!
-//! A screen is a template; each of its regions holds one widget; each widget declares its
-//! options as typed fields (`vesper_types::OptionSpec`) and the data it needs. The eight screens
-//! the wall always had are templates filled with their old drawing, so the default layout draws
+//! A page is a template; each of its regions holds one widget; each widget declares its
+//! options as typed fields (`vesper_types::OptionSpec`) and the data it needs. The eight pages
+//! the screen always had are templates filled with their old drawing, so the default layout draws
 //! the same pixels as before (the golden frames prove it).
 //!
 //! Pure and serialisable: the hub's catalog serves `templates()`, `widgets()` and
-//! `screen_defaults()` as they are, and `validate` is the one check a layout must pass.
+//! `page_defaults()` as they are, and `validate` is the one check a layout must pass.
 
 mod templates;
 
 use crate::palette::{Palette, Rgb};
-use crate::scene::{Ctx, Screen};
+use crate::scene::{Ctx, Page};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,7 +21,7 @@ use vesper_types::{
     Rhythm, Size, Spot, WidgetSet,
 };
 
-pub use templates::{builtin, templates, BuiltinScreen, BUILTIN};
+pub use templates::{builtin, templates, BuiltinPage, BUILTIN};
 
 /// A rectangle of a template, in design units (the 1280x800 grid), and its size class.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -124,7 +124,7 @@ pub struct Template {
     /// One or two words.
     pub name: &'static str,
     pub regions: &'static [Region],
-    /// The widget each region holds on a new custom screen, by region id.
+    /// The widget each region holds on a new custom page, by region id.
     #[serde(skip)]
     pub defaults: &'static [(&'static str, &'static str)],
 }
@@ -155,7 +155,7 @@ pub fn fits_region(w: &dyn Widget, r: &Region) -> bool {
     w.sizes().contains(&r.size) && r.w >= mw && r.h >= mh
 }
 
-/// Something a widget draws straight onto the screen's field rather than onto a block of its
+/// Something a widget draws straight onto the page's field rather than onto a block of its
 /// own: that is what a poster colour has to carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OnField {
@@ -168,15 +168,15 @@ pub enum OnField {
     PickedText,
 }
 
-/// Which widget data a screen reads, to say whether a widget has anything to show and what it
+/// Which widget data a page reads, to say whether a widget has anything to show and what it
 /// needs fetched.
 #[derive(Clone, Copy)]
 pub struct Scope<'a> {
     pub layout: &'a Layout,
     pub widgets: &'a WidgetSet,
-    /// The screen the widget is on (MONEY's board reads `layout.money`, every other board
+    /// The page the widget is on (MONEY's board reads `layout.money`, every other board
     /// `layout.markets`).
-    pub screen: Screen,
+    pub page: Page,
 }
 
 /// A widget: a kind that renders into some size classes, with typed options and data needs.
@@ -190,12 +190,12 @@ pub trait Widget: Sync {
     fn sizes(&self) -> &'static [Size];
     /// The options the panel shows, in order.
     fn options(&self) -> Vec<OptionSpec>;
-    /// The fetches it needs, with these options, in this layout, on this screen.
-    fn needs(&self, opts: &Opts, layout: &Layout, screen: Screen) -> Vec<DataKey>;
-    /// Whether it has anything to show. A screen with nothing to show leaves the rotation.
+    /// The fetches it needs, with these options, in this layout, on this page.
+    fn needs(&self, opts: &Opts, layout: &Layout, page: Page) -> Vec<DataKey>;
+    /// Whether it has anything to show. A page with nothing to show leaves the rotation.
     fn has_data(&self, opts: &Opts, scope: Scope) -> bool;
-    /// Whether it draws from the layout's holidays (the hub then assembles them for the wall).
-    fn shows_holidays(&self, _opts: &Opts, _layout: &Layout, _screen: Screen) -> bool {
+    /// Whether it draws from the layout's holidays (the hub then assembles them for the screen).
+    fn shows_holidays(&self, _opts: &Opts, _layout: &Layout, _page: Page) -> bool {
         false
     }
     /// Draws inside `region` only; returns the height it used (flow regions follow it).
@@ -204,7 +204,7 @@ pub trait Widget: Sync {
     fn min_size(&self, _size: Size) -> (f32, f32) {
         (0.0, 0.0)
     }
-    /// What it draws straight onto the screen's field (the rest sits on its own blocks).
+    /// What it draws straight onto the page's field (the rest sits on its own blocks).
     fn on_field(&self, _p: &Palette) -> Vec<(Rgb, OnField)> {
         Vec::new()
     }
@@ -223,7 +223,7 @@ pub trait Widget: Sync {
     }
     /// The per-second layer (NOW's seconds).
     fn draw_seconds(&self, _cx: &mut Ctx, _region: &Region, _opts: &Opts) {}
-    /// What a custom screen of it says when it has nothing to show, in its own words; `None`
+    /// What a custom page of it says when it has nothing to show, in its own words; `None`
     /// says "Nothing to show yet".
     fn empty(&self) -> Option<&'static str> {
         None
@@ -347,7 +347,7 @@ impl Opts {
 
 /// Where the layout is: its home place, else the city of its home zone. `None` when neither says
 /// where (a home zone of UTC): nothing is read or worked out for a place then, and never for some
-/// other city. A wall has one weather and one set of prayer times, for this place: no weather or
+/// other city. A screen has one weather and one set of prayer times, for this place: no weather or
 /// prayer widget has a place of its own.
 pub fn home_spot(layout: &Layout) -> Option<Spot> {
     match &layout.home {
@@ -374,7 +374,7 @@ pub fn date_of(opts: &Opts, key: &str, layout: &Layout) -> DateFormat {
     serde_json::from_value(opts.get(key).clone()).unwrap_or(layout.formats.date)
 }
 
-/// One region of a screen with the widget it holds and that widget's options.
+/// One region of a page with the widget it holds and that widget's options.
 #[derive(Clone)]
 pub struct Placed {
     pub region: Region,
@@ -392,42 +392,42 @@ impl std::fmt::Debug for Placed {
     }
 }
 
-/// The template a screen uses in this layout.
-pub fn screen_template(layout: &Layout, screen: Screen) -> Option<&'static Template> {
-    match screen {
-        Screen::Custom(_) => template(&layout.custom_screen(&screen.id())?.template),
+/// The template a page uses in this layout.
+pub fn page_template(layout: &Layout, page: Page) -> Option<&'static Template> {
+    match page {
+        Page::Custom(_) => template(&layout.custom_page(&page.id())?.template),
         s => template(builtin(s.id().as_ref())?.template),
     }
 }
 
-/// What a region holds when the layout does not choose: the built-in screen's widget, or the
-/// template's default on a custom screen.
-fn default_kind(screen: Screen, t: &Template, region: &str) -> Option<&'static str> {
-    let list = match screen {
-        Screen::Custom(_) => t.defaults,
+/// What a region holds when the layout does not choose: the built-in page's widget, or the
+/// template's default on a custom page.
+fn default_kind(page: Page, t: &Template, region: &str) -> Option<&'static str> {
+    let list = match page {
+        Page::Custom(_) => t.defaults,
         s => builtin(s.id().as_ref()).map(|b| b.widgets).unwrap_or(&[]),
     };
     list.iter().find(|(r, _)| *r == region).map(|(_, k)| *k)
 }
 
-/// A screen's widgets on a design canvas of `dw` by `dh` units: `placements` with every region
-/// fitted to it (`Region::on`). This is what the wall draws.
-pub fn placements_on(layout: &Layout, screen: Screen, dw: f32, dh: f32) -> Vec<Placed> {
-    let mut out = placements(layout, screen);
+/// A page's widgets on a design canvas of `dw` by `dh` units: `placements` with every region
+/// fitted to it (`Region::on`). This is what the screen draws.
+pub fn placements_on(layout: &Layout, page: Page, dw: f32, dh: f32) -> Vec<Placed> {
+    let mut out = placements(layout, page);
     for p in &mut out {
         p.region = p.region.on(dw, dh);
     }
     out
 }
 
-/// A screen's regions, each with its widget and options, in drawing order. A kind this wall
+/// A page's regions, each with its widget and options, in drawing order. A kind this screen
 /// does not know (a newer hub) draws the region's default widget instead. Regions are on the
 /// 1280 by 800 canvas the templates are drawn for (`placements_on` fits them to another).
-pub fn placements(layout: &Layout, screen: Screen) -> Vec<Placed> {
-    let Some(t) = screen_template(layout, screen) else {
+pub fn placements(layout: &Layout, page: Page) -> Vec<Placed> {
+    let Some(t) = page_template(layout, page) else {
         return Vec::new();
     };
-    let chosen = layout.screens.get(screen.id().as_ref());
+    let chosen = layout.pages.get(page.id().as_ref());
     let empty = Map::new();
     t.regions
         .iter()
@@ -435,9 +435,9 @@ pub fn placements(layout: &Layout, screen: Screen) -> Vec<Placed> {
             let spec = chosen.and_then(|s| s.regions.get(r.id));
             let (w, given) = match spec.and_then(|s| widget(&s.kind).map(|w| (w, &s.options))) {
                 Some(found) => found,
-                None => (widget(default_kind(screen, t, r.id)?)?, &empty),
+                None => (widget(default_kind(page, t, r.id)?)?, &empty),
             };
-            let (w, given) = match instead_of_prayer(layout, screen, w, r) {
+            let (w, given) = match instead_of_prayer(layout, page, w, r) {
                 Some(other) => (other, &empty),
                 None => (w, given),
             };
@@ -455,15 +455,15 @@ pub fn placements(layout: &Layout, screen: Screen) -> Vec<Placed> {
 /// prayers' list, each only where it fits (else the moon, else nothing changes).
 fn instead_of_prayer(
     layout: &Layout,
-    screen: Screen,
+    page: Page,
     w: &dyn Widget,
     r: &Region,
 ) -> Option<&'static dyn Widget> {
     if layout.calendar.rhythm != Rhythm::Off {
         return None;
     }
-    let pick = match screen {
-        Screen::Sky => layout.calendar.instead.sky.as_str(),
+    let pick = match page {
+        Page::Sky => layout.calendar.instead.sky.as_str(),
         _ => layout.calendar.instead.now.as_str(),
     };
     let order: &[&str] = match w.kind() {
@@ -477,13 +477,13 @@ fn instead_of_prayer(
         .find(|x| fits_region(*x, r))
 }
 
-/// A screen's widget per region: (kind, options) by region id.
+/// A page's widget per region: (kind, options) by region id.
 pub type RegionDefaults = BTreeMap<&'static str, (&'static str, Map<String, Value>)>;
 
-/// What a built-in screen holds by default: its template and the widget in each region (with
+/// What a built-in page holds by default: its template and the widget in each region (with
 /// the options left to the widget's defaults).
-pub fn screen_defaults(screen: &str) -> Option<(&'static str, RegionDefaults)> {
-    let b = builtin(screen)?;
+pub fn page_defaults(page: &str) -> Option<(&'static str, RegionDefaults)> {
+    let b = builtin(page)?;
     Some((
         b.template,
         b.widgets
@@ -493,27 +493,27 @@ pub fn screen_defaults(screen: &str) -> Option<(&'static str, RegionDefaults)> {
     ))
 }
 
-/// Whether `poster` reads on this screen in this layout: every widget on it fits. The homelab
+/// Whether `poster` reads on this page in this layout: every widget on it fits. The homelab
 /// wears its status and takes none.
-pub fn screen_fits(layout: &Layout, screen: Screen, poster: Poster) -> bool {
-    if screen == Screen::Homelab {
+pub fn page_fits(layout: &Layout, page: Page, poster: Poster) -> bool {
+    if page == Page::Homelab {
         return false;
     }
-    placements(layout, screen)
+    placements(layout, page)
         .iter()
         .all(|p| p.widget.fits(p.region.size, poster))
 }
 
-/// Every fetch the layout's screens need, each once: the hub fetches the union over its walls.
-/// Screens switched off need nothing.
+/// Every fetch the layout's pages need, each once: the hub fetches the union over its screens.
+/// Pages switched off need nothing.
 pub fn needs(layout: &Layout) -> BTreeSet<DataKey> {
     let mut out = BTreeSet::new();
     for slot in layout.rotation.iter().filter(|s| s.enabled) {
-        let Some(screen) = Screen::from_id(&slot.screen) else {
+        let Some(page) = Page::from_id(&slot.page) else {
             continue;
         };
-        for p in placements(layout, screen) {
-            out.extend(p.widget.needs(&p.opts, layout, screen));
+        for p in placements(layout, page) {
+            out.extend(p.widget.needs(&p.opts, layout, page));
         }
     }
     out
@@ -522,14 +522,14 @@ pub fn needs(layout: &Layout) -> BTreeSet<DataKey> {
 /// A new layout, as a newly seeded hub makes its first one and its built-in template: nobody's
 /// own defaults. At `home` (the hub's configured place) in `zone`, no strip of other cities,
 /// the sun's rhythm, AHEAD from the calendar and the holidays without the curated US economic
-/// releases, MARKETS and MONEY switched off (`OPT_IN_SCREENS`), MONEY's board without one
+/// releases, MARKETS and MONEY switched off (`OPT_IN_PAGES`), MONEY's board without one
 /// country's index or currency (`NEUTRAL_MONEY`). Every field is written out, so the layout
 /// means the same whatever later releases make of a missing field. `Layout::default()`, what
 /// a stored layout's missing fields mean, stays as it was.
 pub fn fresh_layout(home: Option<Place>, zone: &str) -> Layout {
     let mut l = Layout::default();
     for s in &mut l.rotation {
-        s.enabled = !vesper_types::OPT_IN_SCREENS.contains(&s.screen.as_str());
+        s.enabled = !vesper_types::OPT_IN_PAGES.contains(&s.page.as_str());
     }
     l.zones = vesper_types::LayoutZones {
         home: home.as_ref().map_or(zone, |p| p.zone.as_str()).to_owned(),
@@ -552,27 +552,27 @@ pub fn fresh_layout(home: Option<Place>, zone: &str) -> Layout {
             options,
         },
     );
-    l.screens
-        .insert("ahead".into(), vesper_types::ScreenSpec { regions });
+    l.pages
+        .insert("ahead".into(), vesper_types::PageSpec { regions });
     l
 }
 
-/// Whether any enabled screen draws the layout's holidays: the hub assembles a `holidays` widget
-/// for the wall only then.
+/// Whether any enabled page draws the layout's holidays: the hub assembles a `holidays` widget
+/// for the screen only then.
 pub fn shows_holidays(layout: &Layout) -> bool {
     layout.calendar.holidays.any()
         && layout.rotation.iter().filter(|s| s.enabled).any(|slot| {
-            Screen::from_id(&slot.screen).is_some_and(|screen| {
-                placements(layout, screen)
+            Page::from_id(&slot.page).is_some_and(|page| {
+                placements(layout, page)
                     .iter()
-                    .any(|p| p.widget.shows_holidays(&p.opts, layout, screen))
+                    .any(|p| p.widget.shows_holidays(&p.opts, layout, page))
             })
         })
 }
 
-/// The full check a layout must pass: `Layout::validate`, then every screen's widgets (they
+/// The full check a layout must pass: `Layout::validate`, then every page's widgets (they
 /// exist, fit their regions, their options hold) and every poster against the widgets it would
-/// sit behind. Errors name the dotted key: `screens.weather.regions.tiles.options.show[2]`.
+/// sit behind. Errors name the dotted key: `pages.weather.regions.tiles.options.show[2]`.
 pub fn validate(layout: &Layout) -> Result<(), LayoutError> {
     layout.validate()?;
     for (i, c) in layout.custom.iter().enumerate() {
@@ -591,15 +591,15 @@ pub fn validate(layout: &Layout) -> Result<(), LayoutError> {
             ));
         }
     }
-    for (id, spec) in &layout.screens {
-        let Some(screen) = Screen::from_id(id) else {
+    for (id, spec) in &layout.pages {
+        let Some(page) = Page::from_id(id) else {
             continue; // Layout::validate named it already
         };
-        let Some(t) = screen_template(layout, screen) else {
+        let Some(t) = page_template(layout, page) else {
             continue;
         };
         for (rid, w) in &spec.regions {
-            let at = format!("screens.{id}.regions.{rid}");
+            let at = format!("pages.{id}.regions.{rid}");
             let Some(r) = t.region(rid) else {
                 return Err(LayoutError::new(
                     at,
@@ -650,16 +650,16 @@ pub fn validate(layout: &Layout) -> Result<(), LayoutError> {
             .map_err(|e| LayoutError::new(format!("bar.{k}"), e.message))?;
     }
     for (i, s) in layout.rotation.iter().enumerate() {
-        let (Some(c), Some(screen)) = (s.colour, Screen::from_id(&s.screen)) else {
+        let (Some(c), Some(page)) = (s.colour, Page::from_id(&s.page)) else {
             continue;
         };
-        if screen != Screen::Homelab && !screen_fits(layout, screen, c) {
+        if page != Page::Homelab && !page_fits(layout, page, c) {
             return Err(LayoutError::new(
                 format!("rotation[{i}].colour"),
                 format!(
-                    "{} leaves too little contrast for what the {} screen draws on it",
+                    "{} leaves too little contrast for what the {} page draws on it",
                     c.id(),
-                    s.screen
+                    s.page
                 ),
             ));
         }

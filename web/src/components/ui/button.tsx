@@ -1,7 +1,7 @@
 /**
  * Button: flat signage. Square, solid, 44 px to a thumb, a 0.97 press. `primary` is the act
- * colour (the wall's yellow, ink text); `secondary` an ink outline on paper; `danger` the
- * wall's red with white text; `bar` sits on the black bars. Words in sentence case as typed.
+ * colour (the screen's yellow, ink text); `secondary` an ink outline on paper; `danger` the
+ * screen's red with white text; `bar` sits on the black bars. Words in sentence case as typed.
  */
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";

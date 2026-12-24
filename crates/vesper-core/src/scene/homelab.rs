@@ -1,8 +1,8 @@
 //! HOMELAB: the machines (CPU, memory, disk), a black "needs a look" band listing whatever is
 //! faulty, and every Gatus check as a chip, grouped. The poster colour is the verdict. The top bar
-//! shows it on every screen only when something is wrong; then this screen comes round more often.
+//! shows it on every page only when something is wrong; then this page comes round more often.
 
-use super::{names, old_at, stack, Ctx, Link, Model, Row, Screen};
+use super::{names, old_at, stack, Ctx, Link, Model, Page, Row};
 use crate::font::{Anchor, Face};
 use crate::palette::{Palette, Rgb};
 use crate::timez;
@@ -32,14 +32,14 @@ pub struct Status {
 const OLD: f64 = 300.0;
 
 /// When `w` was read ("Mon 14:05") and who has not answered since, once it is too old to vouch
-/// for anything: its own source (or `what`, unnamed), or the hub when the wall has lost it.
+/// for anything: its own source (or `what`, unnamed), or the hub when the screen has lost it.
 fn silent<P>(
     m: &Model,
     w: Option<&vesper_types::WidgetData<P>>,
     what: &str,
 ) -> Option<(String, String)> {
     let w = w?;
-    // By the minute, as the screens are drawn, so a tick never disagrees with the frame.
+    // By the minute, as the pages are drawn, so a tick never disagrees with the frame.
     let now = (m.now / 60.0).floor() * 60.0;
     let mut t = old_at(&Model { now, ..*m }, w, OLD)?;
     let mut who = if w.source.is_empty() { what } else { &w.source };
@@ -157,7 +157,7 @@ fn hub_too_hot(w: &WidgetSet) -> bool {
         .is_some_and(|h| h.payload.cpu_temp_c.is_some_and(|t| t > 80.0))
 }
 
-/// The leading part every node's name shares, to leave off on the wall: whole parts (cut at
+/// The leading part every node's name shares, to leave off on the screen: whole parts (cut at
 /// `-`, `_` or `.`), only when there are two names or more, and never so much that a name is
 /// left with fewer than two parts (`site-homelab-01` and `site-homelab-02` drop `site-` and
 /// show `homelab-01` and `homelab-02`; `node-a` and `node-b` stay whole).
@@ -180,7 +180,7 @@ fn shared_prefix<'a>(names: &[&'a str]) -> &'a str {
     best
 }
 
-/// A node's name as the wall shows it: without the prefix every node shares.
+/// A node's name as the screen shows it: without the prefix every node shares.
 fn short_name(n: &str, prefix: &str) -> String {
     n.strip_prefix(prefix).unwrap_or(n).to_string()
 }
@@ -260,7 +260,7 @@ fn machines(m: &Model) -> Vec<Machine> {
         let p = &h.payload;
         out.push(Machine {
             cpu_label: "LOAD",
-            // The host widget is the machine the hub runs on, not a wall.
+            // The host widget is the machine the hub runs on, not a screen.
             id: "Hub".into(),
             name: "Hub".into(),
             sub: join(vec![
@@ -697,7 +697,7 @@ enum Chip {
     },
 }
 
-/// The groups the checks are shown in, by option id and title, in the wall's default order.
+/// The groups the checks are shown in, by option id and title, in the screen's default order.
 const GROUPS: [(&str, &str); 3] = [
     ("apps", "APPS"),
     ("platform", "PLATFORM"),
@@ -760,7 +760,7 @@ fn headline(m: &Model, services: bool, pods: bool) -> String {
     out.join(", ")
 }
 
-/// The headline: the two counts that matter, big, straight on the status field. The screen's
+/// The headline: the two counts that matter, big, straight on the status field. The page's
 /// name is in the top bar.
 pub struct HomelabStatus;
 
@@ -793,7 +793,7 @@ impl Widget for HomelabStatus {
             2,
         )]
     }
-    fn needs(&self, o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         let mut out = Vec::new();
         if o.has("parts", "services") {
             out.push(DataKey::Checks);
@@ -907,7 +907,7 @@ impl Widget for Machines {
             ),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         vec![DataKey::Cluster, DataKey::Host]
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
@@ -1023,7 +1023,7 @@ impl Widget for NeedsALook {
     fn options(&self) -> Vec<OptionSpec> {
         vec![OptionSpec::count("lines", "Lines", 2, 1, 3).presets(&[1, 2, 3])]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         vec![DataKey::Checks, DataKey::Cluster, DataKey::Host]
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
@@ -1158,7 +1158,7 @@ impl Widget for ServiceChecks {
             ),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         vec![DataKey::Checks]
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {
@@ -1214,7 +1214,7 @@ impl Widget for ServiceChecks {
         let mut ops: Vec<Chip> = Vec::new();
         let mut shown = 0usize;
         // Old results say when they are from, unless a widget beside them does.
-        let said = crate::widgets::placements(cx.m.layout, cx.sch.screen)
+        let said = crate::widgets::placements(cx.m.layout, cx.sch.page)
             .iter()
             .any(|w| matches!(w.widget.kind(), "homelab-status" | "needs-a-look"));
         let is_old = old.is_some();

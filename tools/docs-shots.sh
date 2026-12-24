@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# The documentation's pictures, all real: the wall drawn by vesper-core from the recorded payloads
+# The documentation's pictures, all real: the screen drawn by vesper-core from the recorded payloads
 # (fixtures/live) with the demo set over them (fixtures/demo/widgets.json: generic machines,
 # service checks and no alerts, so no picture shows anyone's own homelab), and the panel
 # photographed by Playwright against a real hub on this machine.
 #
-#   tools/docs-shots.sh            # wall renders, cards and panel screenshots
-#   tools/docs-shots.sh wall       # only the wall renders: the screens, the shapes and text sizes,
+#   tools/docs-shots.sh            # screen renders, cards and panel screenshots
+#   tools/docs-shots.sh screen       # only the screen renders: the pages, the shapes and text sizes,
 #                                  # the claim and offline cards
-#   tools/docs-shots.sh cards      # only what a hub draws for a frame wall made here with curl:
-#                                  # the identify and calibration cards, a message, an Agenda screen
+#   tools/docs-shots.sh cards      # only what a hub draws for a picture frame made here with curl:
+#                                  # the identify and calibration cards, a message, an Agenda page
 #   tools/docs-shots.sh panel      # only the panel
 #
-# Writes WebP files to docs-site/src/assets/{wall,panel}/. The README's own pictures (docs/assets/) and
+# Writes WebP files to docs-site/src/assets/{screen,panel}/. The README's own pictures (docs/assets/) and
 # the docs' share picture (docs-site/public/social.jpg) are not made here.
 # The hub is a throwaway: DATA_DIR in a temporary folder, bound to 127.0.0.1 only, a random
 # password made here, hashed with the binary's own `hash-password`, passed to the browser
-# script through the environment and never written down. Two walls are this machine's kiosk
-# drawing to PNG files (no screen, no device): one claimed as "Living room", one left waiting.
+# script through the environment and never written down. Two screens are this machine's kiosk
+# drawing to PNG files (no page, no device): one claimed as "Living room", one left waiting.
 # The hub reads its widgets' upstreams (Open-Meteo, Aladhan, Yahoo) as it always does. Its place is
-# a city where it is the middle of the day now (daytime_city), so the panel's pictures of the wall
+# a city where it is the middle of the day now (daytime_city), so the panel's pictures of the screen
 # are in the day colours at whatever hour this runs. The two calendars are made here and served
 # from this machine: made-up events, nobody's own.
 #
@@ -29,7 +29,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 WHAT="${1:-all}"
-WALL_OUT="$ROOT/docs-site/src/assets/wall"
+SCREEN_OUT="$ROOT/docs-site/src/assets/screen"
 PANEL_OUT="$ROOT/docs-site/src/assets/panel"
 PORT="${VESPER_SHOTS_PORT:-7931}"
 HUB="http://127.0.0.1:$PORT"
@@ -144,9 +144,9 @@ demo_at() {
   printf '%s' "$f"
 }
 
-# ---------------------------------------------------------------- the wall
-if [ "$WHAT" = all ] || [ "$WHAT" = wall ]; then
-  mkdir -p "$WALL_OUT"
+# ---------------------------------------------------------------- the screen
+if [ "$WHAT" = all ] || [ "$WHAT" = screen ]; then
+  mkdir -p "$SCREEN_OUT"
   cargo build -q --release -p vesper-core --example preview
   PREVIEW="$ROOT/target/release/examples/preview"
   # Day: 12:30 in Cairo, and 17:30 for MARKETS, when New York is open. Night: 21:30, the night
@@ -156,37 +156,37 @@ if [ "$WHAT" = all ] || [ "$WHAT" = wall ]; then
   for s in now homelab world sky weather markets money ahead; do
     at=2026-10-22T09:30:00Z
     [ "$s" = markets ] && at=2026-10-22T14:30:00Z
-    "$PREVIEW" "$WORK/day-$s.png" --screen "$s" --size 1280x800 --at "$at" --theme day --data "$(demo_at "$at")" --layout "$DEMO_LAYOUT" 2>/dev/null
-    "$PREVIEW" "$WORK/night-$s.png" --screen "$s" --size 1280x800 --at 2026-10-22T18:30:00Z --theme night --data "$EVENING" --layout "$DEMO_LAYOUT" 2>/dev/null
-    webp "$WORK/day-$s.png" "$WALL_OUT/day-$s.webp"
-    webp "$WORK/night-$s.png" "$WALL_OUT/night-$s.webp"
+    "$PREVIEW" "$WORK/day-$s.png" --page "$s" --size 1280x800 --at "$at" --theme day --data "$(demo_at "$at")" --layout "$DEMO_LAYOUT" 2>/dev/null
+    "$PREVIEW" "$WORK/night-$s.png" --page "$s" --size 1280x800 --at 2026-10-22T18:30:00Z --theme night --data "$EVENING" --layout "$DEMO_LAYOUT" 2>/dev/null
+    webp "$WORK/day-$s.png" "$SCREEN_OUT/day-$s.webp"
+    webp "$WORK/night-$s.png" "$SCREEN_OUT/night-$s.webp"
   done
-  # Shapes: NOW at 16:9, 4:3 and 21:9 (16:10 is day-now above), the canvas following the screen.
+  # Shapes: NOW at 16:9, 4:3 and 21:9 (16:10 is day-now above), the canvas following the page.
   # Text sizes: NOW and WEATHER at 115 and 130 percent on 16:10.
   for shape in 16x9:1280x720 4x3:1024x768 21x9:1680x720; do
-    "$PREVIEW" "$WORK/shape-${shape%%:*}.png" --screen now --size "${shape#*:}" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
-    webp "$WORK/shape-${shape%%:*}.png" "$WALL_OUT/shape-${shape%%:*}.webp"
+    "$PREVIEW" "$WORK/shape-${shape%%:*}.png" --page now --size "${shape#*:}" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+    webp "$WORK/shape-${shape%%:*}.png" "$SCREEN_OUT/shape-${shape%%:*}.webp"
   done
   for s in now weather; do
     for scale in 115 130; do
-      "$PREVIEW" "$WORK/scale-$s-$scale.png" --screen "$s" --size 1280x800 --scale "$scale" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
-      webp "$WORK/scale-$s-$scale.png" "$WALL_OUT/scale-$s-$scale.webp"
+      "$PREVIEW" "$WORK/scale-$s-$scale.png" --page "$s" --size 1280x800 --scale "$scale" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+      webp "$WORK/scale-$s-$scale.png" "$SCREEN_OUT/scale-$s-$scale.webp"
     done
   done
   "$PREVIEW" "$WORK/claim.png" --claim KQ7DXM --panel https://vesper.example.com --size 1280x800 --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
-  webp "$WORK/claim.png" "$WALL_OUT/claim.webp"
-  "$PREVIEW" "$WORK/offline.png" --screen now --offline --size 1280x800 --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
-  webp "$WORK/offline.png" "$WALL_OUT/offline.webp"
-  echo "wall: $(ls "$WALL_OUT" | wc -l | tr -d ' ') files in docs-site/src/assets/wall"
+  webp "$WORK/claim.png" "$SCREEN_OUT/claim.webp"
+  "$PREVIEW" "$WORK/offline.png" --page now --offline --size 1280x800 --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+  webp "$WORK/offline.png" "$SCREEN_OUT/offline.webp"
+  echo "screen: $(ls "$SCREEN_OUT" | wc -l | tr -d ' ') files in docs-site/src/assets/screen"
 fi
 
 # ---------------------------------------------------------------- the cards
-# Identify and calibration are drawn by the hub only (a wall shows them when the panel asks), so a
-# throwaway hub draws them here for a frame wall enrolled with curl: claimed as "Kitchen", asked to
-# identify, then to show the calibration card, then sent a message. Last, an Agenda screen made
-# from the Hero template, over the two calendars. Nothing runs on a screen.
+# Identify and calibration are drawn by the hub only (a screen shows them when the panel asks), so a
+# throwaway hub draws them here for a picture frame enrolled with curl: claimed as "Kitchen", asked to
+# identify, then to show the calibration card, then sent a message. Last, an Agenda page made
+# from the Hero template, over the two calendars. Nothing runs on a page.
 if [ "$WHAT" = all ] || [ "$WHAT" = cards ]; then
-  mkdir -p "$WALL_OUT"
+  mkdir -p "$SCREEN_OUT"
   cargo build -q --release -p vesper
   BIN="$ROOT/target/release/vesper"
   CARDS_PORT=$((PORT + 1))
@@ -209,36 +209,36 @@ if [ "$WHAT" = all ] || [ "$WHAT" = cards ]; then
   jq -n --arg p "$CARDS_PASSWORD" '{password: $p}' |
     curl -fsS -c "$CJAR" -H 'content-type: application/json' --data-binary @- "$CHUB/api/v1/auth/login" >/dev/null
   jq -n --arg c "$CCODE" '{code: $c, name: "Kitchen", layout: "living-room"}' |
-    curl -fsS -b "$CJAR" -H 'content-type: application/json' --data-binary @- "$CHUB/api/v1/walls/claim" >"$WORK/claimed.json"
+    curl -fsS -b "$CJAR" -H 'content-type: application/json' --data-binary @- "$CHUB/api/v1/screens/claim" >"$WORK/claimed.json"
   SLUG="$(jq -r .slug "$WORK/claimed.json")"
-  curl -fsS -b "$CJAR" -X POST "$CHUB/api/v1/walls/$SLUG/identify" >/dev/null
-  curl -fsS -H "authorization: Bearer $KEY" "$CHUB/api/v1/wall/frame" -o "$WORK/identify.png"
-  curl -fsS -b "$CJAR" -X POST "$CHUB/api/v1/walls/$SLUG/calibrate" >/dev/null
+  curl -fsS -b "$CJAR" -X POST "$CHUB/api/v1/screens/$SLUG/identify" >/dev/null
+  curl -fsS -H "authorization: Bearer $KEY" "$CHUB/api/v1/screen/frame" -o "$WORK/identify.png"
+  curl -fsS -b "$CJAR" -X POST "$CHUB/api/v1/screens/$SLUG/calibrate" >/dev/null
   # Identify lasts ten seconds and wins over the calibration card meanwhile.
   sleep 11
-  curl -fsS -H "authorization: Bearer $KEY" "$CHUB/api/v1/wall/frame" -o "$WORK/calibrate.png"
-  curl -fsS -b "$CJAR" -X DELETE "$CHUB/api/v1/walls/$SLUG/calibrate" >/dev/null
-  webp "$WORK/identify.png" "$WALL_OUT/identify.webp"
-  webp "$WORK/calibrate.png" "$WALL_OUT/calibrate.webp"
+  curl -fsS -H "authorization: Bearer $KEY" "$CHUB/api/v1/screen/frame" -o "$WORK/calibrate.png"
+  curl -fsS -b "$CJAR" -X DELETE "$CHUB/api/v1/screens/$SLUG/calibrate" >/dev/null
+  webp "$WORK/identify.png" "$SCREEN_OUT/identify.webp"
+  webp "$WORK/calibrate.png" "$SCREEN_OUT/calibrate.webp"
   jq -n '{title: "Kitchen", text: "Dinner is ready", seconds: 60}' |
     curl -fsS -b "$CJAR" -H 'content-type: application/json' --data-binary @- "$CHUB/api/v1/messages" >/dev/null
-  curl -fsS -H "authorization: Bearer $KEY" "$CHUB/api/v1/wall/frame" -o "$WORK/message.png"
+  curl -fsS -H "authorization: Bearer $KEY" "$CHUB/api/v1/screen/frame" -o "$WORK/message.png"
   curl -fsS -b "$CJAR" -X DELETE "$CHUB/api/v1/messages" >/dev/null
-  webp "$WORK/message.png" "$WALL_OUT/message.webp"
+  webp "$WORK/message.png" "$SCREEN_OUT/message.webp"
   add_calendars "$CHUB" "$CJAR"
-  # The layout with the Agenda screen, drawn as the panel previews a change: nothing is saved.
+  # The layout with the Agenda page, drawn as the panel previews a change: nothing is saved.
   curl -fsS -b "$CJAR" "$CHUB/api/v1/layouts/living-room" |
     jq '.layout | .custom = [{id: "custom-1", name: "Agenda", template: "hero"}]
-        | .screens["custom-1"] = {regions: {hero: {kind: "agenda", options: {days: 3}}}}
-        | .rotation += [{screen: "custom-1", enabled: true, dwell: 14, colour: "blue"}]' >"$WORK/agenda.json"
+        | .pages["custom-1"] = {regions: {hero: {kind: "agenda", options: {days: 3}}}}
+        | .rotation += [{page: "custom-1", enabled: true, dwell: 14, colour: "blue"}]' >"$WORK/agenda.json"
   for _ in $(seq 1 40); do
     [ "$(curl -fsS -b "$CJAR" "$CHUB/api/v1/calendars" | jq '[.. | objects | select(has("events")) | .events] | map(select(type == "number" and . > 0)) | length')" -ge 2 ] && break
     sleep 0.5
   done
   curl -fsS -b "$CJAR" -H 'content-type: application/json' --data-binary @"$WORK/agenda.json" \
-    "$CHUB/api/v1/layouts/living-room/preview.png?screen=custom-1&wall=$SLUG" -o "$WORK/agenda.png"
-  webp "$WORK/agenda.png" "$WALL_OUT/agenda.webp"
-  echo "cards: identify, calibrate, message and agenda .webp in docs-site/src/assets/wall"
+    "$CHUB/api/v1/layouts/living-room/preview.png?page=custom-1&screen=$SLUG" -o "$WORK/agenda.png"
+  webp "$WORK/agenda.png" "$SCREEN_OUT/agenda.webp"
+  echo "cards: identify, calibrate, message and agenda .webp in docs-site/src/assets/screen"
 fi
 
 # ---------------------------------------------------------------- the panel
@@ -254,16 +254,16 @@ if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
 
   shots_config
   [ -n "${CAL_PROXY:-}" ] || serve_calendars
-  HTTP_PROXY="$CAL_PROXY" DATA_DIR="$WORK/data" VESPER_PASSWORD_HASH="$HASH" VESPER_WALL_URL="$HUB" HOST=127.0.0.1 PORT="$PORT" \
+  HTTP_PROXY="$CAL_PROXY" DATA_DIR="$WORK/data" VESPER_PASSWORD_HASH="$HASH" VESPER_HUB_URL="$HUB" HOST=127.0.0.1 PORT="$PORT" \
     CONFIG_PATH="$WORK/dashboard.yaml" LOG_LEVEL=warn "$BIN" serve >"$WORK/hub.log" 2>&1 &
   PIDS+=($!)
   for _ in $(seq 1 60); do curl -fsS "$HUB/api/v1/health" >/dev/null 2>&1 && break; sleep 0.5; done
   curl -fsS "$HUB/api/v1/health" >/dev/null || { cat "$WORK/hub.log" >&2; exit 1; }
 
-  # Two walls on this machine, drawing to PNG files: "Living room" gets claimed below, "Kitchen"
+  # Two screens on this machine, drawing to PNG files: "Living room" gets claimed below, "Kitchen"
   # stays waiting for the claim pictures.
   for name in "Living room" Kitchen; do
-    dir="$WORK/wall-${name// /-}"
+    dir="$WORK/screen-${name// /-}"
     mkdir -p "$dir/png"
     "$BIN" kiosk --hub "$HUB" --state "$dir" --display "png:$dir/png" --size 1280x800 --suggest-name "$name" \
       >"$dir/log" 2>&1 &
@@ -274,14 +274,14 @@ if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
   jq -n --arg p "$VESPER_SHOTS_PASSWORD" '{password: $p}' |
     curl -fsS -c "$JAR" -H 'content-type: application/json' --data-binary @- "$HUB/api/v1/auth/login" >/dev/null
   for _ in $(seq 1 60); do
-    [ "$(curl -fsS -b "$JAR" "$HUB/api/v1/walls" | jq '.pending | length')" -ge 2 ] && break
+    [ "$(curl -fsS -b "$JAR" "$HUB/api/v1/screens" | jq '.pending | length')" -ge 2 ] && break
     sleep 0.5
   done
-  CODE="$(curl -fsS -b "$JAR" "$HUB/api/v1/walls" | jq -r '.pending[] | select(.suggestedName == "Living room") | .code')"
+  CODE="$(curl -fsS -b "$JAR" "$HUB/api/v1/screens" | jq -r '.pending[] | select(.suggestedName == "Living room") | .code')"
   jq -n --arg c "$CODE" '{code: $c, name: "Living room", layout: "living-room"}' |
-    curl -fsS -b "$JAR" -H 'content-type: application/json' --data-binary @- "$HUB/api/v1/walls/claim" >/dev/null
+    curl -fsS -b "$JAR" -H 'content-type: application/json' --data-binary @- "$HUB/api/v1/screens/claim" >/dev/null
   add_calendars "$HUB" "$JAR"
-  # A first heartbeat, so the wall's card says what it shows.
+  # A first heartbeat, so the screen's card says what it shows.
   sleep 12
 
   HUB="$HUB" OUT="$WORK/panel" node "$ROOT/tools/docs-shots.mjs"
@@ -291,4 +291,4 @@ if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
   echo "panel: $(ls "$PANEL_OUT" | wc -l | tr -d ' ') files in docs-site/src/assets/panel"
 fi
 
-du -ch "$WALL_OUT" "$PANEL_OUT" 2>/dev/null | tail -1
+du -ch "$SCREEN_OUT" "$PANEL_OUT" 2>/dev/null | tail -1

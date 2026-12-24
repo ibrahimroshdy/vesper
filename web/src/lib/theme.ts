@@ -1,5 +1,5 @@
 /**
- * The panel's palette: the wall's day palette or its night ember palette, following the
+ * The panel's palette: the screen's day palette or its night ember palette, following the
  * system unless the owner pins one (Settings). The pre-paint script in index.html applies
  * the same rule before the first frame. The status bar takes the top bar's black.
  */

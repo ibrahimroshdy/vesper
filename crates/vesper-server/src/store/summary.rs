@@ -6,7 +6,7 @@ use vesper_types::{
     TempUnit, ThemeChoice, WeekdayStyle, WindUnit,
 };
 
-fn screen(id: &str) -> String {
+fn page(id: &str) -> String {
     id.to_ascii_uppercase()
 }
 
@@ -76,30 +76,30 @@ fn cap_first(s: &str) -> String {
 /// Every change from `old` to `new`, in the order a reader cares about.
 pub fn changes(old: &Layout, new: &Layout) -> Vec<String> {
     let mut out = Vec::new();
-    // The rotation: screens added or removed, the order, then each screen's settings.
+    // The rotation: pages added or removed, the order, then each page's settings.
     let ids = |l: &Layout| {
         l.rotation
             .iter()
-            .map(|s| s.screen.clone())
+            .map(|s| s.page.clone())
             .collect::<Vec<_>>()
     };
     let (oi, ni) = (ids(old), ids(new));
     for s in ni.iter().filter(|s| !oi.contains(s)) {
-        out.push(format!("{} added to the rotation", screen(s)));
+        out.push(format!("{} added to the rotation", page(s)));
     }
     for s in oi.iter().filter(|s| !ni.contains(s)) {
-        out.push(format!("{} removed from the rotation", screen(s)));
+        out.push(format!("{} removed from the rotation", page(s)));
     }
-    match moved(&oi, &ni, screen) {
+    match moved(&oi, &ni, page) {
         None => {}
         Some(Some(m)) => out.push(m),
         Some(None) => out.push("Rotation reordered".into()),
     }
     for n in &new.rotation {
-        let Some(o) = old.slot(&n.screen) else {
+        let Some(o) = old.slot(&n.page) else {
             continue;
         };
-        let name = screen(&n.screen);
+        let name = page(&n.page);
         if o.enabled != n.enabled {
             out.push(format!(
                 "{name} switched {}",
@@ -217,10 +217,10 @@ pub fn changes(old: &Layout, new: &Layout) -> Vec<String> {
             .into(),
         );
     }
-    // Screens made on the phone, by name.
+    // Pages made on the phone, by name.
     for c in &new.custom {
         match old.custom.iter().find(|o| o.id == c.id) {
-            None => out.push(format!("Screen {} added", c.name)),
+            None => out.push(format!("Page {} added", c.name)),
             Some(o) if o.name != c.name => out.push(format!("{} renamed {}", o.name, c.name)),
             Some(o) if o.template != c.template => {
                 out.push(format!("{} on another template", c.name))
@@ -233,24 +233,24 @@ pub fn changes(old: &Layout, new: &Layout) -> Vec<String> {
         .iter()
         .filter(|o| !new.custom.iter().any(|c| c.id == o.id))
     {
-        out.push(format!("Screen {} removed", o.name));
+        out.push(format!("Page {} removed", o.name));
     }
-    // A screen's widgets or their options (the panel says which; this says where).
+    // A page's widgets or their options (the panel says which; this says where).
     let name_of = |id: &str| {
         new.custom
             .iter()
             .chain(old.custom.iter())
             .find(|c| c.id == id)
             .map(|c| c.name.to_uppercase())
-            .unwrap_or_else(|| screen(id))
+            .unwrap_or_else(|| page(id))
     };
-    let mut ids: Vec<&String> = old.screens.keys().chain(new.screens.keys()).collect();
+    let mut ids: Vec<&String> = old.pages.keys().chain(new.pages.keys()).collect();
     ids.sort();
     ids.dedup();
     for id in ids {
         let gone =
             !new.custom.iter().any(|c| &c.id == id) && old.custom.iter().any(|c| &c.id == id);
-        if old.screens.get(id) != new.screens.get(id) && !gone {
+        if old.pages.get(id) != new.pages.get(id) && !gone {
             out.push(format!("{} widgets changed", name_of(id)));
         }
     }
@@ -386,7 +386,7 @@ pub fn summarize(old: &Layout, new: &Layout) -> String {
     }
 }
 
-/// "Dwell on SKY" stays as it is; "Theme pinned" becomes "theme pinned" mid-sentence. Screen
+/// "Dwell on SKY" stays as it is; "Theme pinned" becomes "theme pinned" mid-sentence. Page
 /// names and tickers (all capitals) are left alone.
 fn lower_first(s: &str) -> String {
     let first_word = s.split(' ').next().unwrap_or("");
@@ -412,11 +412,11 @@ mod tests {
     }
 
     fn pos(l: &Layout, id: &str) -> usize {
-        l.rotation.iter().position(|s| s.screen == id).unwrap()
+        l.rotation.iter().position(|s| s.page == id).unwrap()
     }
 
     #[test]
-    fn a_reorder_names_the_screen_that_moved_and_where() {
+    fn a_reorder_names_the_page_that_moved_and_where() {
         assert_eq!(
             with(|l| {
                 let money = l.rotation.remove(pos(l, "money"));
@@ -537,25 +537,25 @@ mod tests {
             with(|l| l.units.rain = vesper_types::RainUnit::In),
             "Rain in inches"
         );
-        let spec: vesper_types::ScreenSpec = serde_json::from_value(serde_json::json!({
+        let spec: vesper_types::PageSpec = serde_json::from_value(serde_json::json!({
             "regions": {"tiles": {"kind": "weather-tiles", "options": {"show": ["wind"]}}}
         }))
         .unwrap();
         assert_eq!(
             with(|l| {
-                l.screens.insert("weather".into(), spec.clone());
+                l.pages.insert("weather".into(), spec.clone());
             }),
             "WEATHER widgets changed"
         );
         assert_eq!(
             with(|l| {
-                l.custom.push(vesper_types::CustomScreen {
+                l.custom.push(vesper_types::CustomPage {
                     id: "custom-1".into(),
                     name: "Kitchen".into(),
                     template: "hero".into(),
                 });
             }),
-            "Screen Kitchen added"
+            "Page Kitchen added"
         );
     }
 
@@ -612,7 +612,8 @@ mod tests {
         assert_eq!(summarize(&old, &new), "am and pm in small letters");
         let mut new = Layout::default();
         new.bar.insert("date".into(), serde_json::json!(false));
-        new.bar.insert("left".into(), serde_json::json!("screen"));
+        new.bar
+            .insert("left".into(), serde_json::json!("page-name"));
         assert_eq!(summarize(&old, &new), "Top bar: date, left side");
     }
 }

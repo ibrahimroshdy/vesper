@@ -1,9 +1,9 @@
-//! The photo screen (decisions W29 to W33): edge to edge between the bars, the visit's own
+//! The photo page (decisions W29 to W33): edge to edge between the bars, the visit's own
 //! photo, dimmer at night but never dark, out of the rotation while there are no photos, and
 //! plain words when there are none.
 use serde_json::json;
 use vesper_core::photo::{Photo, ANY};
-use vesper_core::scene::{rotation, schedule, Model, Renderer, Screen};
+use vesper_core::scene::{rotation, schedule, Model, Page, Renderer};
 use vesper_core::widgets::Region;
 use vesper_types::{Layout, Size, WidgetSet};
 
@@ -20,7 +20,7 @@ fn layout(rotation_on: bool) -> Layout {
         // The photos alone in the rotation.
         l.rotation.clear();
         l.rotation.push(
-            serde_json::from_value(json!({"screen": "custom-1", "enabled": true, "dwell": 30}))
+            serde_json::from_value(json!({"page": "custom-1", "enabled": true, "dwell": 30}))
                 .unwrap(),
         );
     }
@@ -55,7 +55,7 @@ fn draw(l: &Layout, w: &WidgetSet, now: f64, photos: &[Photo], pin: bool) -> Ren
     m.rev = 1;
     m.photos = photos;
     if pin {
-        m.pin = Screen::from_id("custom-1");
+        m.pin = Page::from_id("custom-1");
     }
     let mut r = Renderer::new(1280, 800);
     r.record_text(true);
@@ -136,14 +136,14 @@ fn each_visit_draws_its_own_photo() {
 }
 
 #[test]
-fn a_photo_screen_with_no_photos_leaves_the_rotation_and_says_so_when_held() {
+fn a_photo_page_with_no_photos_leaves_the_rotation_and_says_so_when_held() {
     let mut l = layout(true);
-    // NOW stays in, so there is a screen to show.
+    // NOW stays in, so there is a page to show.
     l.rotation.insert(
         0,
-        serde_json::from_value(json!({"screen": "now", "enabled": true, "dwell": 30})).unwrap(),
+        serde_json::from_value(json!({"page": "now", "enabled": true, "dwell": 30})).unwrap(),
     );
-    let photos = Screen::from_id("custom-1").unwrap();
+    let photos = Page::from_id("custom-1").unwrap();
     assert!(!rotation(&with_count(0), &l).contains(&photos));
     assert!(!rotation(&WidgetSet::default(), &l).contains(&photos));
     assert!(rotation(&with_count(3), &l).contains(&photos));
@@ -165,7 +165,7 @@ fn a_photo_not_here_yet_says_so_rather_than_a_blank_box() {
 #[test]
 fn the_caption_is_the_day_taken_in_the_layouts_date_format() {
     let mut l = layout(false);
-    l.screens
+    l.pages
         .entry("custom-1".into())
         .or_default()
         .regions
@@ -191,21 +191,21 @@ fn the_caption_is_the_day_taken_in_the_layouts_date_format() {
 }
 
 #[test]
-fn a_wall_asks_for_the_visit_up_now_the_one_sliding_out_and_the_next() {
+fn a_screen_asks_for_the_visit_up_now_the_one_sliding_out_and_the_next() {
     use vesper_core::scene::photo_visits;
     // The photos and NOW take turns, 30 seconds each: slots alternate.
     let mut l = layout(true);
     l.rotation.push(
-        serde_json::from_value(json!({"screen": "now", "enabled": true, "dwell": 30})).unwrap(),
+        serde_json::from_value(json!({"page": "now", "enabled": true, "dwell": 30})).unwrap(),
     );
     let w = with_count(3);
     let at = |now: f64| {
         let m = Model::new(now, &l, &w);
         (schedule(&m), photo_visits(&m))
     };
-    // Find a moment settled on the photo screen.
+    // Find a moment settled on the photo page.
     let mut t0 = t("2026-10-22T09:00:00+03:00");
-    while at(t0).0.screen != Screen::from_id("custom-1").unwrap() {
+    while at(t0).0.page != Page::from_id("custom-1").unwrap() {
         t0 += 30.0;
     }
     let (s, v) = at(t0 + 10.0);
@@ -215,7 +215,7 @@ fn a_wall_asks_for_the_visit_up_now_the_one_sliding_out_and_the_next() {
     let (s, v) = at(t0 + 40.0);
     assert!(v.drawn.is_empty());
     assert_eq!(v.next, Some(s.index + 1));
-    // Alone in the rotation, a photo screen slides from its last visit to this one.
+    // Alone in the rotation, a photo page slides from its last visit to this one.
     let only = layout(true);
     let m = Model::new(t0, &only, &w);
     let s = schedule(&m);
@@ -223,9 +223,9 @@ fn a_wall_asks_for_the_visit_up_now_the_one_sliding_out_and_the_next() {
     assert!(s.slide.is_some());
     assert_eq!(v.drawn, vec![s.index - 1, s.index]);
     assert_eq!(v.next, Some(s.index + 1));
-    // Held on the photo screen (named in the panel): whichever photo is current.
+    // Held on the photo page (named in the panel): whichever photo is current.
     let mut m = Model::new(t0, &only, &w);
-    m.pin = Screen::from_id("custom-1");
+    m.pin = Page::from_id("custom-1");
     assert_eq!(
         photo_visits(&m),
         vesper_core::scene::PhotoVisits {

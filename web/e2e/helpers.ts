@@ -7,7 +7,7 @@ export async function reset(page: Page, seed: "plain" | "demo" = "plain") {
   expect(r.status()).toBe(204);
 }
 
-export async function signIn(page: Page, next = "/walls") {
+export async function signIn(page: Page, next = "/screens") {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -83,7 +83,7 @@ export async function openRegion(page: Page, id: string) {
 export async function live(page: Page, slug = "living-room") {
   return (await (await page.request.get(`/api/v1/layouts/${slug}`)).json()) as {
     rev: number;
-    layout: Record<string, unknown> & { screens: Record<string, { regions: Record<string, { kind: string; options: Record<string, unknown> }> }> };
+    layout: Record<string, unknown> & { pages: Record<string, { regions: Record<string, { kind: string; options: Record<string, unknown> }> }> };
   };
 }
 

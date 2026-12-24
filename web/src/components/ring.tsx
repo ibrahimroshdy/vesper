@@ -1,4 +1,4 @@
-/** The countdown ring (spec B4): how much of a screen's dwell is left, as a square-capped arc. */
+/** The countdown ring (spec B4): how much of a page's dwell is left, as a square-capped arc. */
 export function Ring({ left, of, size = 16 }: { left: number; of: number; size?: number }) {
   const r = 9;
   const c = 2 * Math.PI * r;

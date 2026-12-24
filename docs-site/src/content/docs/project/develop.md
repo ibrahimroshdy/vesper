@@ -21,8 +21,8 @@ cargo fmt --check
 CONFIG_PATH=config/dashboard.example.yaml PORT=7900 cargo run --release -p vesper -- serve
 
 # One frame from the recorded payloads.
-cargo run --release -p vesper-core --example preview -- out.png --screen homelab
-cargo run --release -p vesper -- kiosk --hub http://localhost:7900 --state /tmp/vesper-wall --display png:/tmp/wall
+cargo run --release -p vesper-core --example preview -- out.png --page homelab
+cargo run --release -p vesper -- kiosk --hub http://localhost:7900 --state /tmp/vesper-screen --display png:/tmp/screen
 
 # The panel against its mock hub, no Rust.
 (cd web && VITE_MOCK=1 npm run dev)
@@ -34,7 +34,7 @@ tools/docs-shots.sh
 A hub from a checkout needs `DATA_DIR` (and `VESPER_PASSWORD_HASH` to sign in):
 
 ```bash
-DATA_DIR=/tmp/vesper-data VESPER_PASSWORD_HASH='$argon2id$...' VESPER_WALL_URL=http://192.168.1.10:7900 \
+DATA_DIR=/tmp/vesper-data VESPER_PASSWORD_HASH='$argon2id$...' VESPER_HUB_URL=http://192.168.1.10:7900 \
   CONFIG_PATH=config/dashboard.example.yaml PORT=7900 cargo run --release -p vesper -- serve
 ```
 
@@ -42,10 +42,10 @@ DATA_DIR=/tmp/vesper-data VESPER_PASSWORD_HASH='$argon2id$...' VESPER_WALL_URL=h
 
 | Crate | Job |
 |---|---|
-| `vesper-types` | The wire contract: every payload carries its source and read time; the layout; what a wall and the hub say |
-| `vesper-core` | Sun and moon maths, the sun-coloured palette, the screens, widgets and templates. Pure: same inputs, same pixels |
-| `vesper-server` | The API, widgets with stale-on-error caching, and the hub: SQLite, sign-in, owner and wall routes, pictures, backups, the installer |
-| `vesper-kiosk` | The wall: poller and hub client, DRM, fbdev and PNG displays |
+| `vesper-types` | The wire contract: every payload carries its source and read time; the layout; what a screen and the hub say |
+| `vesper-core` | Sun and moon maths, the sun-coloured palette, the pages, widgets and templates. Pure: same inputs, same pixels |
+| `vesper-server` | The API, widgets with stale-on-error caching, and the hub: SQLite, sign-in, owner and screen routes, pictures, backups, the installer |
+| `vesper-kiosk` | The screen: poller and hub client, DRM, fbdev and PNG displays |
 | `vesper` | The binary: `serve`, `kiosk`, `preview`, `probe`, `hash-password`, `notices`, `version`. Embeds the panel and these docs |
 
 The renderer keeps one invariant above all: a per-second partial update equals a full redraw.
@@ -74,7 +74,7 @@ These are read when the docs are built, never by the `vesper` binary. Run `npm t
 same `VESPER_DOCS_BASE` the build had. `.github/workflows/docs-pages.yml` publishes a copy to
 GitHub Pages, by hand and only from a public repository.
 
-The pictures are real: `tools/docs-shots.sh wall` renders the wall with the preview example from
+The pictures are real: `tools/docs-shots.sh screen` renders the screen with the preview example from
 `fixtures/live`, with the demo homelab in `fixtures/demo` over it; `cards` has a throwaway hub
 draw the identify and calibration cards; `panel` photographs the panel against a throwaway hub
 on this machine, bound to 127.0.0.1, with a random password it never writes down.

@@ -316,7 +316,7 @@ mod tests {
         };
         let saved = a.save_layout("living-room", &night, 1, None).unwrap();
         a.snapshot(saved.version_id, "Ramadan").unwrap();
-        a.create_template("Night wall", TemplateFrom::Layout("living-room".into()))
+        a.create_template("Night screen", TemplateFrom::Layout("living-room".into()))
             .unwrap();
         a.create_layout("Desk", None).unwrap();
         let yaml = a.export_yaml().unwrap();
@@ -339,7 +339,7 @@ mod tests {
         assert_eq!(b.layout("living-room").unwrap().layout, night);
         assert_eq!(b.snapshots(None).unwrap()[0].name, "Ramadan");
         assert_eq!(
-            b.template("night-wall").unwrap().1.theme,
+            b.template("night-screen").unwrap().1.theme,
             ThemeChoice::Night
         );
         // The same file again changes nothing.

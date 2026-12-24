@@ -1,8 +1,8 @@
-//! A wall's screen as the wall reads it (spec "display fit"): which output it drives, the mode on
+//! A screen's display as the screen reads it (spec "display fit"): which output it drives, the mode on
 //! now, every mode the output offers and, when the kernel knows it, the panel's physical size.
 //!
-//! A drawing wall (`vesper kiosk`) reports it in its enrolment and every heartbeat; a browser wall
-//! (`/display`) reports its window. The hub keeps the last report per wall and the panel reads it
+//! A installed screen (`vesper kiosk`) reports it in its enrolment and every heartbeat; a browser screen
+//! (`/display`) reports its window. The hub keeps the last report per screen and the panel reads it
 //! to say what was detected and to offer only modes the screen can show.
 
 use serde::{Deserialize, Serialize};
@@ -50,7 +50,7 @@ pub fn sort_modes(modes: &mut Vec<DisplayMode>) {
     modes.dedup();
 }
 
-/// What drives the screen.
+/// What drives the display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DisplayKind {
@@ -62,7 +62,7 @@ pub enum DisplayKind {
     Png,
     /// A browser at `/display`.
     Browser,
-    /// A wall that did not say (an older one).
+    /// A screen that did not say (an older one).
     #[default]
     Unknown,
 }
@@ -75,7 +75,7 @@ pub struct SizeMm {
     pub height: u32,
 }
 
-/// What a wall knows about its screen.
+/// What a screen knows about its display.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DisplayInfo {
@@ -83,13 +83,13 @@ pub struct DisplayInfo {
     /// The output it drives, as the kernel names it (`HDMI-A-1`); DRM only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub connector: Option<String>,
-    /// The mode on now: the pixels the wall draws. A browser's is its window in device pixels.
+    /// The mode on now: the pixels the screen draws. A browser's is its window in device pixels.
     pub mode: Option<DisplayMode>,
     /// The mode the screen says suits it best (DRM's preferred flag).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preferred: Option<DisplayMode>,
     /// Every mode the output offers, each once, most pixels first (`sort_modes`). Empty when the
-    /// wall cannot change its mode (a framebuffer, a PNG directory, a browser).
+    /// screen cannot change its mode (a framebuffer, a PNG directory, a browser).
     pub modes: Vec<DisplayMode>,
     /// The panel's physical size when the kernel gives it (the connector's EDID); `None` for a
     /// framebuffer, a PNG directory, a browser, or a screen that reports 0 by 0.
@@ -98,12 +98,12 @@ pub struct DisplayInfo {
     /// A browser's `devicePixelRatio`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pixel_ratio: Option<f32>,
-    /// Set when the mode asked for could not be set and the wall fell back to the preferred one:
+    /// Set when the mode asked for could not be set and the screen fell back to the preferred one:
     /// what it tried, in words.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fallback: Option<String>,
-    /// What a browser wall measured about itself (spec "browser walls"); `None` for every other
-    /// wall and for a browser wall older than these fields.
+    /// What a browser screen measured about itself (spec "browser screens"); `None` for every other
+    /// screen and for a browser screen older than these fields.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub browser: Option<BrowserInfo>,
 }
@@ -121,12 +121,12 @@ impl DisplayInfo {
         }
     }
 
-    /// Whether the wall offered this mode.
+    /// Whether the screen offered this mode.
     pub fn offers(&self, m: &DisplayMode) -> bool {
         self.modes.contains(m)
     }
 
-    /// Keep what a wall said within reason before it is stored: anyone on the network can enrol
+    /// Keep what a screen said within reason before it is stored: anyone on the network can enrol
     /// one, so its words are cut short, control characters dropped, its modes kept to as many as
     /// a screen could have, and a reading out of any real range (a pixel ratio of infinity, a
     /// screen 100,000 pixels wide) is no reading.
@@ -163,7 +163,7 @@ impl Pixels {
     }
 }
 
-/// Which way up a browser wall's screen is.
+/// Which way up a browser screen's display is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Orientation {
@@ -171,7 +171,7 @@ pub enum Orientation {
     Portrait,
 }
 
-/// How a browser wall keeps its screen from sleeping.
+/// How a browser screen keeps its screen from sleeping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WakeMethod {
@@ -184,13 +184,13 @@ pub enum WakeMethod {
     None,
 }
 
-/// What a browser wall (`/display`) measures about itself and sends in its enrolment and every
+/// What a browser screen (`/display`) measures about itself and sends in its enrolment and every
 /// heartbeat, so the panel can say what the device is and how well it keeps up. Every field may
-/// be left out; the hub keeps the last report with the wall's screen.
+/// be left out; the hub keeps the last report with the screen's display.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct BrowserInfo {
-    /// The browser, from its user agent on the wall: `Chrome`, `Safari`, `Samsung Internet`.
+    /// The browser, from its user agent on the screen: `Chrome`, `Safari`, `Samsung Internet`.
     pub name: String,
     /// Its version as the user agent gives it: `38.0.2125.102`.
     pub version: String,
@@ -201,7 +201,7 @@ pub struct BrowserInfo {
     /// The whole screen, CSS pixels (`screen.width` by `screen.height`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<Pixels>,
-    /// The window the wall fills, CSS pixels.
+    /// The window the screen fills, CSS pixels.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<Pixels>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -327,7 +327,7 @@ mod tests {
     }
 }
 
-/// How far in from each side of the panel the wall draws, percent of the panel's width (left,
+/// How far in from each side of the panel the screen draws, percent of the panel's width (left,
 /// right) or height (top, bottom): a TV's overscan crops the edges, and this brings the picture
 /// back inside. The margin is the black of the bars.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -343,10 +343,10 @@ pub struct Edges {
 pub const EDGE_MAX: f32 = 10.0;
 /// Edges move in steps of this, percent.
 pub const EDGE_STEP: f32 = 0.5;
-/// The text sizes a wall can be set to, percent.
+/// The text sizes a screen can be set to, percent.
 pub const TEXT_SCALES: [u16; 3] = [100, 115, 130];
 
-/// How big the hub draws a browser wall's pictures: the screen's own pixels, or fewer for a
+/// How big the hub draws a browser screen's pictures: the display's own pixels, or fewer for a
 /// slow TV. Always at the screen's shape, so the picture fills it exactly; the browser scales it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RenderSize {
@@ -390,18 +390,18 @@ impl RenderSize {
     }
 }
 
-/// How the owner set a wall to drive its screen (per wall, on the hub; not part of a layout).
+/// How the owner set a screen to drive its display (per screen, on the hub; not part of a layout).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DisplaySettings {
-    /// The mode to set; `None` is the screen's own best (its preferred mode).
+    /// The mode to set; `None` is the display's own best (its preferred mode).
     pub mode: Option<DisplayMode>,
     /// 0, or 180 for a screen hung upside down. Portrait (90, 270) is not supported yet.
     pub rotate: u16,
     pub edges: Edges,
-    /// 100, 115 or 130: everything on the wall that much bigger, for reading from further away.
+    /// 100, 115 or 130: everything on the screen that much bigger, for reading from further away.
     pub text_scale: u16,
-    /// A browser wall's picture size; off the wire at its default, so older walls and hubs
+    /// A browser screen's picture size; off the wire at its default, so older screens and hubs
     /// read the settings as before.
     #[serde(skip_serializing_if = "RenderSize::is_match")]
     pub render_size: RenderSize,
@@ -430,8 +430,8 @@ impl DisplaySettings {
         self.rotate == 180
     }
 
-    /// The settings a wall can use: rotate 0 or 180, each edge 0 to 10 percent in steps of 0.5,
-    /// a text size of 100, 115 or 130, and a mode the wall's screen offered (`screen`, its last
+    /// The settings a screen can use: rotate 0 or 180, each edge 0 to 10 percent in steps of 0.5,
+    /// a text size of 100, 115 or 130, and a mode the screen's display offered (`screen`, its last
     /// report). Errors name the dotted key (`display.edges.left`).
     pub fn validate(&self, screen: Option<&DisplayInfo>) -> Result<(), crate::LayoutError> {
         use crate::LayoutError as E;
@@ -464,7 +464,7 @@ impl DisplaySettings {
         if !self.render_size.is_match() && !screen.is_some_and(|s| s.kind == DisplayKind::Browser) {
             return Err(E::new(
                 "display.renderSize",
-                "only a browser wall is drawn at a chosen size; this one draws its own pictures",
+                "only a browser screen is drawn at a chosen size; this one draws its own pictures",
             ));
         }
         if let Some(m) = &self.mode {
@@ -628,7 +628,7 @@ mod browser_tests {
     }
 
     #[test]
-    fn a_browser_wall_says_what_it_measured_and_an_older_one_still_parses() {
+    fn a_browser_screen_says_what_it_measured_and_an_older_one_still_parses() {
         let v = json!({
             "kind": "browser",
             "mode": {"width": 1920, "height": 1080, "refreshHz": 60},
@@ -657,7 +657,7 @@ mod browser_tests {
         assert_eq!(back["browser"]["wake"], "video");
         assert_eq!(back["browser"]["userAgent"], v["browser"]["userAgent"]);
         assert!(back["browser"].get("later").is_none());
-        // Every field may be left out: an older browser wall, a wall that is not a browser.
+        // Every field may be left out: an older browser screen, a screen that is not a browser.
         let bare: DisplayInfo =
             serde_json::from_value(json!({"kind": "browser", "browser": {}})).unwrap();
         assert_eq!(bare.browser, Some(BrowserInfo::default()));
@@ -732,10 +732,10 @@ mod browser_tests {
         assert_eq!(ok, before);
     }
 
-    /// Anyone on the network can enrol a wall, so a drawing wall's words are no safer than a
+    /// Anyone on the network can enrol a screen, so a installed screen's words are no safer than a
     /// browser's.
     #[test]
-    fn what_a_drawing_wall_says_is_kept_short_too() {
+    fn what_a_drawing_screen_says_is_kept_short_too() {
         let mut d = DisplayInfo {
             connector: Some("H".repeat(5000)),
             fallback: Some("x".repeat(5000)),
@@ -787,7 +787,7 @@ mod browser_tests {
     }
 
     #[test]
-    fn a_render_size_is_a_browser_walls_setting_and_off_the_wire_by_default() {
+    fn a_render_size_is_a_browser_screens_setting_and_off_the_wire_by_default() {
         let d = DisplaySettings::default();
         assert!(serde_json::to_value(d).unwrap().get("renderSize").is_none());
         let half = DisplaySettings {

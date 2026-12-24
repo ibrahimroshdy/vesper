@@ -1,17 +1,17 @@
 /**
- * The mock hub's copy of `Layout::validate` as the plans state it: known screens (built in or
+ * The mock hub's copy of `Layout::validate` as the plans state it: known pages (built in or
  * the layout's own custom ones), no duplicates, at least one enabled, dwell 8 to 60 s, real IANA
- * zones, tickers without spaces; and for v2 (plan C1): units, the home place, every screen's
+ * zones, tickers without spaces; and for v2 (plan C1): units, the home place, every page's
  * regions against its template, every widget against the region's size, every option against
- * its schema (C3), a poster only where every widget on the screen clears it. Keys are dotted:
- * `screens.weather.regions.tiles.options.show[2]`.
+ * its schema (C3), a poster only where every widget on the page clears it. Keys are dotted:
+ * `pages.weather.regions.tiles.options.show[2]`.
  *
  * `normalize` fills the v2 fields a v1 layout lacks, as serde's defaults do on the real hub.
  */
-import { type Catalog, type Layout, MAX_SCREEN_NAME, type OptionSpec, type Place, POSTERS, SCREENS } from "../api/types";
+import { type Catalog, type Layout, MAX_PAGE_NAME, type OptionSpec, type Place, POSTERS, PAGES } from "../api/types";
 import { calendarOf } from "../lib/calendar";
-import { checkOption, resolveScreen, screenPosters } from "../lib/widgets";
-import { BUILTIN_SCREENS, CALENDAR, TEMPLATES, TOP_BAR_DEF, WIDGETS } from "./catalog";
+import { checkOption, resolvePage, pagePosters } from "../lib/widgets";
+import { BUILTIN_PAGES, CALENDAR, TEMPLATES, TOP_BAR_DEF, WIDGETS } from "./catalog";
 import { knownZone } from "./zones";
 
 export { allZones, knownZone } from "./zones";
@@ -21,10 +21,10 @@ export interface LayoutError {
   message: string;
 }
 
-/** Enough of the catalog to resolve screens: what validate needs, without dates or zones. */
+/** Enough of the catalog to resolve pages: what validate needs, without dates or zones. */
 const CAT = {
   templates: TEMPLATES,
-  screens: BUILTIN_SCREENS,
+  pages: BUILTIN_PAGES,
   widgets: WIDGETS,
   posters: [],
   dateFormats: [],
@@ -40,7 +40,7 @@ export function normalize(l: Layout): Layout {
     ...l,
     units: x.units ?? { wind: "kmh", rain: "mm" },
     home: x.home ?? null,
-    screens: x.screens ?? {},
+    pages: x.pages ?? {},
     custom: x.custom ?? [],
     calendar: calendarOf(l),
   };
@@ -84,40 +84,40 @@ export function validate(input: unknown): LayoutError | null {
   if (!Array.isArray(raw.rotation)) return { key: "rotation", message: "The rotation is missing" };
   const x = normalize(raw as Layout);
 
-  // v2 first: the rotation may name a custom screen.
-  if (!Array.isArray(x.custom)) return { key: "custom", message: "The custom screens are missing" };
+  // v2 first: the rotation may name a custom page.
+  if (!Array.isArray(x.custom)) return { key: "custom", message: "The custom pages are missing" };
   const customIds = new Set<string>();
   for (const [i, c] of x.custom.entries()) {
     if (!/^custom-\d+$/.test(c.id) || customIds.has(c.id))
-      return { key: `custom[${i}].id`, message: "A custom screen is custom-1, custom-2 and so on" };
+      return { key: `custom[${i}].id`, message: "A custom page is custom-1, custom-2 and so on" };
     customIds.add(c.id);
-    if (!c.name?.trim()) return { key: `custom[${i}].name`, message: "Give the screen a name" };
-    if ([...c.name].length > MAX_SCREEN_NAME) return { key: `custom[${i}].name`, message: `At most ${MAX_SCREEN_NAME} letters: it is the screen's tab` };
+    if (!c.name?.trim()) return { key: `custom[${i}].name`, message: "Give the page a name" };
+    if ([...c.name].length > MAX_PAGE_NAME) return { key: `custom[${i}].name`, message: `At most ${MAX_PAGE_NAME} letters: it is the page's tab` };
     if (!TEMPLATES.some((t) => t.id === c.template)) return { key: `custom[${i}].template`, message: `There is no template ${c.template}` };
   }
 
   const seen = new Set<string>();
   for (const [i, s] of x.rotation.entries()) {
     const k = `rotation[${i}]`;
-    if (!(SCREENS as readonly string[]).includes(s.screen) && !customIds.has(s.screen))
-      return { key: `${k}.screen`, message: `There is no screen called ${s.screen}` };
-    if (seen.has(s.screen))
-      return { key: `${k}.screen`, message: `${s.screen.toUpperCase()} is in the rotation twice` };
-    seen.add(s.screen);
+    if (!(PAGES as readonly string[]).includes(s.page) && !customIds.has(s.page))
+      return { key: `${k}.page`, message: `There is no page called ${s.page}` };
+    if (seen.has(s.page))
+      return { key: `${k}.page`, message: `${s.page.toUpperCase()} is in the rotation twice` };
+    seen.add(s.page);
     if (!Number.isInteger(s.dwell) || s.dwell < 8 || s.dwell > 60)
-      return { key: `${k}.dwell`, message: "A screen stays 8 to 60 seconds" };
+      return { key: `${k}.dwell`, message: "A page stays 8 to 60 seconds" };
     if (s.colour != null) {
       if (!(POSTERS as readonly string[]).includes(s.colour))
         return { key: `${k}.colour`, message: `There is no colour called ${s.colour}` };
-      const r = resolveScreen(x, CAT, s.screen);
-      if (r && !screenPosters(CAT, r).includes(s.colour))
+      const r = resolvePage(x, CAT, s.page);
+      if (r && !pagePosters(CAT, r).includes(s.colour))
         return {
           key: `${k}.colour`,
-          message: s.screen === "homelab" ? "HOMELAB wears the status colour" : `${r.name} is not readable on ${s.colour}`,
+          message: s.page === "homelab" ? "HOMELAB wears the status colour" : `${r.name} is not readable on ${s.colour}`,
         };
     }
   }
-  if (!x.rotation.some((s) => s.enabled)) return { key: "rotation", message: "At least one screen has to be on" };
+  if (!x.rotation.some((s) => s.enabled)) return { key: "rotation", message: "At least one page has to be on" };
   if (!x.theme || !["auto", "day", "night", "deep"].includes(x.theme)) return { key: "theme", message: "Pick a theme" };
   if (!x.formats) return { key: "formats", message: "Formats are missing" };
   if (!["weekday-day-month", "day-month-year", "month-day-year", "iso", "day-mon-year", "month-day-slash", "day-month-dot"].includes(x.formats.date))
@@ -170,11 +170,11 @@ export function validate(input: unknown): LayoutError | null {
     if ((cal.holidays.countries ?? []).indexOf(c) !== i) return { key: k, message: `${c} is already there` };
   }
 
-  for (const [sid, spec] of Object.entries(x.screens)) {
-    const sk = `screens.${sid}`;
-    const builtin = BUILTIN_SCREENS.find((b) => b.id === sid);
+  for (const [sid, spec] of Object.entries(x.pages)) {
+    const sk = `pages.${sid}`;
+    const builtin = BUILTIN_PAGES.find((b) => b.id === sid);
     const custom = x.custom.find((c) => c.id === sid);
-    if (!builtin && !custom) return { key: sk, message: `There is no screen called ${sid}` };
+    if (!builtin && !custom) return { key: sk, message: `There is no page called ${sid}` };
     const template = TEMPLATES.find((t) => t.id === (custom?.template ?? builtin?.template))!;
     for (const [rid, w] of Object.entries(spec?.regions ?? {})) {
       const rk = `${sk}.regions.${rid}`;

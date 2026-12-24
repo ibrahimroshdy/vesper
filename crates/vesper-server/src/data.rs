@@ -1,17 +1,17 @@
-//! Data per wall (plan C5): one cached read per [`DataKey`], shared by every wall that needs it.
+//! Data per screen (plan C5): one cached read per [`DataKey`], shared by every screen that needs it.
 //!
 //! The default set is the registry the server always had: the config's weather and prayer
-//! times, today's boards, the homelab, the calendar. A caller with no wall key (the Pi's legacy
-//! path) reads exactly that, and so does a wall whose layout needs nothing else. What a layout
+//! times, today's boards, the homelab, the calendar. A caller with no screen key (the Pi's legacy
+//! path) reads exactly that, and so does a screen whose layout needs nothing else. What a layout
 //! needs beyond it (weather and prayer times at its own place, weather in other units, tickers
-//! off today's boards) is read here: once per key however many walls want it, on the key's own
+//! off today's boards) is read here: once per key however many screens want it, on the key's own
 //! schedule, with the same stale-on-error rules as every widget (it is a one-widget
-//! [`Registry`]), and dropped after an hour nobody asked for it. A wall's data is the default set
-//! with its own keys in place of the defaults, so a wall at home in London never draws Cairo's
+//! [`Registry`]), and dropped after an hour nobody asked for it. A screen's data is the default set
+//! with its own keys in place of the defaults, so a screen at home in London never draws Cairo's
 //! weather under its own name.
 //!
-//! Which keys a layout needs comes from vesper-core (`widgets::needs`: every enabled screen's
-//! widgets, with their options); [`needs`] maps those onto what a wall's `WidgetSet` can carry.
+//! Which keys a layout needs comes from vesper-core (`widgets::needs`: every enabled page's
+//! widgets, with their options); [`needs`] maps those onto what a screen's `WidgetSet` can carry.
 
 use crate::cache::{next_in, ok_widget, Clock, Registry, WidgetDef};
 use crate::config::Config;
@@ -29,7 +29,7 @@ use vesper_types::{DataKey, Layout, Spot, Units, WidgetData};
 
 /// A key nobody asked for in this long is dropped (its reads stop).
 pub const UNUSED: Duration = Duration::from_secs(3600);
-/// How often the hub tells the keyed reads which keys its claimed walls need, so a wall that
+/// How often the hub tells the keyed reads which keys its claimed screens need, so a screen that
 /// is switched off for a while still has fresh data when it comes back.
 pub const KEEP_ALIVE: Duration = Duration::from_secs(600);
 /// How often an idle key checks whether it is still wanted.
@@ -117,7 +117,7 @@ impl Want {
 }
 
 /// What `layout` reads beyond the always-on sources, from vesper-core's `widgets::needs` (every
-/// enabled screen's widgets, with their options), mapped onto what a wall's data holds: one
+/// enabled page's widgets, with their options), mapped onto what a screen's data holds: one
 /// weather and one set of prayer times, at the layout's place, and any number of quotes.
 ///
 /// - The place is the layout's `home`; without one, the city of its home zone; with neither (a
@@ -278,7 +278,7 @@ impl Keyed {
         out
     }
 
-    /// [`Keyed::want`], then wait (bounded) for every first read, so a wall or a picture asking
+    /// [`Keyed::want`], then wait (bounded) for every first read, so a screen or a picture asking
     /// for a new place does not get "not read yet".
     pub async fn ensure(self: &Arc<Self>, wants: &[Want]) {
         let rxs = self.want(wants);
@@ -452,7 +452,7 @@ impl Data {
     }
 
     /// The calendar's dates and times in the layout's own zone: the hub reads every feed once,
-    /// in its config's, and a wall draws them on its place's clock.
+    /// in its config's, and a screen draws them on its place's clock.
     fn calendar_at(&self, c: &mut WidgetData<Value>, layout: &Layout) {
         let Ok(to) = layout.home_zone().parse::<Tz>() else {
             return;
@@ -467,7 +467,7 @@ impl Data {
         c.payload["items"] = json!(p.items);
     }
 
-    /// The layout's holidays, when one of its screens draws them: its countries' public
+    /// The layout's holidays, when one of its pages draws them: its countries' public
     /// holidays, the Islamic days, the Christian days and its boards' exchanges' closures, as
     /// one list (`widgets::holidays::assemble`).
     pub fn holidays_for(&self, layout: &Layout) -> Option<WidgetData<Value>> {
@@ -514,7 +514,7 @@ impl Data {
         }))
     }
 
-    /// Keep reading what these layouts need (the claimed walls'): start new keys now and mark
+    /// Keep reading what these layouts need (the claimed screens'): start new keys now and mark
     /// the rest used.
     pub fn keep(&self, layouts: &[Layout]) {
         let wants: Vec<Want> = layouts.iter().flat_map(|l| needs(l, &self.src)).collect();
@@ -748,7 +748,7 @@ mod tests {
                 .any(|w| matches!(w.key, DataKey::Prayer { at: a, .. } if a == at)),
             "{w:?}"
         );
-        // A layout with no place, in a zone the wall knows: that city.
+        // A layout with no place, in a zone the screen knows: that city.
         let mut paris = Layout::default();
         paris.zones.home = "Europe/Paris".into();
         assert!(needs(&paris, &s)
@@ -789,7 +789,7 @@ mod tests {
     }
 
     #[test]
-    fn tickers_come_from_the_screens_that_show_them() {
+    fn tickers_come_from_the_pages_that_show_them() {
         let s = src(&cfg(ON), FakeHttp::status(500));
         let mut l = Layout {
             markets: vec!["^GSPC".into(), "AAPL".into()],
@@ -802,14 +802,14 @@ mod tests {
         // MONEY switched off: its board needs nothing.
         l.rotation
             .iter_mut()
-            .find(|s| s.screen == "money")
+            .find(|s| s.page == "money")
             .unwrap()
             .enabled = false;
         assert_eq!(quotes(&l, &s), ["AAPL", "^GSPC"]);
         // A board with its own symbols reads those instead of the layout's list.
         let mut opts = serde_json::Map::new();
         opts.insert("symbols".into(), json!(["MSFT", "NVDA"]));
-        let mut spec = vesper_types::ScreenSpec::default();
+        let mut spec = vesper_types::PageSpec::default();
         spec.regions.insert(
             "hero".into(),
             WidgetSpec {
@@ -817,7 +817,7 @@ mod tests {
                 options: opts,
             },
         );
-        l.screens.insert("markets".into(), spec);
+        l.pages.insert("markets".into(), spec);
         assert_eq!(quotes(&l, &s), ["MSFT", "NVDA"]);
     }
 
@@ -838,7 +838,7 @@ mod tests {
     }
 
     /// A zone with no city has no place: nothing is read for one, and the configured place's
-    /// weather and prayer times (Cairo's, here) never reach its wall.
+    /// weather and prayer times (Cairo's, here) never reach its screen.
     #[tokio::test]
     async fn a_zone_with_no_city_never_gets_the_configured_places_figures() {
         let l = {
@@ -868,7 +868,7 @@ mod tests {
 
     #[test]
     fn the_place_is_the_layouts_and_a_widget_with_a_place_of_its_own_is_refused() {
-        // One place per wall (decisions W1): the layout's home London is what the wall's
+        // One place per screen (decisions W1): the layout's home London is what the screen's
         // weather and prayer times are read for.
         let s = src(&cfg(ON), FakeHttp::status(500));
         let l = Layout {
@@ -895,7 +895,7 @@ mod tests {
         // No weather widget has a place option: one sent with one is refused, by its dotted key.
         let mut opts = serde_json::Map::new();
         opts.insert("place".into(), serde_json::to_value(london()).unwrap());
-        let mut spec = vesper_types::ScreenSpec::default();
+        let mut spec = vesper_types::PageSpec::default();
         spec.regions.insert(
             "now".into(),
             WidgetSpec {
@@ -904,9 +904,9 @@ mod tests {
             },
         );
         let mut own = Layout::default();
-        own.screens.insert("weather".into(), spec);
+        own.pages.insert("weather".into(), spec);
         let e = registry::validate(&own).unwrap_err();
-        assert_eq!(e.key, "screens.weather.regions.now.options.place");
+        assert_eq!(e.key, "pages.weather.regions.now.options.place");
     }
 
     #[tokio::test]
@@ -1109,7 +1109,7 @@ mod tests {
                 json!({"timezone": "Africa/Cairo"}),
             ),
         ];
-        // A wall with no calendar any more is told so in words the conversion must not lose.
+        // A screen with no calendar any more is told so in words the conversion must not lose.
         let none = json!({"zone": "Africa/Cairo", "today": "2026-11-12", "horizonDays": 7, "items": [], "feeds": []});
         let c = WidgetData::ok(
             "calendar",
@@ -1203,7 +1203,7 @@ mod tests {
         );
         let out = assemble(vec![board], &needs(&l, &s), &s, |k| match k {
             DataKey::Quote { symbol } if symbol == "AAPL" => Some(aapl.clone()),
-            // MSFT never read: left off the board ("no reading" on the wall).
+            // MSFT never read: left off the board ("no reading" on the screen).
             DataKey::Quote { symbol } if symbol == "MSFT" => Some(WidgetData::failed(
                 "quote",
                 "Yahoo Finance",

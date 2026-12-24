@@ -21,4 +21,4 @@ You'll get an acknowledgement, then a fix or a reasoned answer; we'll agree a di
 you and credit you in the release notes unless you prefer not to be.
 
 Vesper is self-hosted: there is no Vesper-run service to test against. Test on your own hub and
-walls, never on someone else's.
+screens, never on someone else's.

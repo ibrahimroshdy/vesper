@@ -1,6 +1,6 @@
 ---
 title: Upgrades and rollback
-description: How a release reaches the hub and every wall, what happens to the database, and how to go back.
+description: How a release reaches the hub and every screen, what happens to the database, and how to go back.
 ---
 
 ## Upgrade
@@ -19,31 +19,31 @@ What follows:
 
 | Step | Who | When |
 |---|---|---|
-| The hub | It stops and starts on the new image | Seconds of downtime; walls draw through it |
+| The hub | It stops and starts on the new image | Seconds of downtime; screens draw through it |
 | The database | The hub runs any new migrations once, at start | As it starts |
-| Every drawing wall | The wall's own timer, `vesper-wall-update` | Within ten minutes of the hub |
-| Browser walls | The page sees the new version and loads itself again | Within ten minutes |
+| Every installed screen | The screen's own timer, `vesper-screen-update` | Within ten minutes of the hub |
+| Browser screens | The page sees the new version and loads itself again | Within ten minutes |
 | The panel | Opened over HTTPS it says **A new version is ready**, Reload. On plain HTTP nothing is kept, so it is the new one at once | On its next open |
 | These docs | Embedded in the hub: `/docs` is the new release's | With the hub |
 
 Before an upgrade you might want to undo, keep that day's nightly copy aside: going back past a
 change to the database needs it ([backups](/docs/hub/backups/)).
 
-## Walls update themselves
+## Screens update themselves
 
-Every ten minutes (and three minutes after boot) a drawing wall asks the hub for the checksum of
+Every ten minutes (and three minutes after boot) a installed screen asks the hub for the checksum of
 its program. Only when it differs does it download, check, swap and restart, a few seconds of
 black. If the new program does not stay up, the old one is put back. Check or force it on the
 device:
 
 ```sh
-systemctl list-timers vesper-wall-update.timer
-sudo vesper-wall-update
+systemctl list-timers vesper-screen-update.timer
+sudo vesper-screen-update
 vesper version
 ```
 
-A wall follows its hub, never the newest release: a hub held back keeps its walls with it. The
-wall's top bar shows its version after VESPER, quietly; the panel shows it on the wall's page.
+A screen follows its hub, never the newest release: a hub held back keeps its screens with it. The
+screen's top bar shows its version after VESPER, quietly; the panel shows it on the screen's page.
 
 ## The database
 
@@ -56,4 +56,4 @@ tables: to go back past a migration, restore the nightly copy from before the up
 
 Run the earlier tag the same way you upgraded. Never retag a release: tags are never moved or
 reused. If the newer release changed the database, restore the copy from before the upgrade too.
-Walls follow the hub within ten minutes.
+Screens follow the hub within ten minutes.

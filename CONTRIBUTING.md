@@ -1,7 +1,7 @@
 # Contributing to Vesper
 
-Thank you for wanting to help. Vesper is a wall dashboard: one Rust binary that is both the hub
-(the API, the panel, the docs) and the wall that draws the screens, plus the panel (`web/`, React)
+Thank you for wanting to help. Vesper is a screen dashboard: one Rust binary that is both the hub
+(the API, the panel, the docs) and the screen that draws the pages, plus the panel (`web/`, React)
 and the docs (`docs-site/`, Starlight).
 
 The project is maintainer-led. For anything larger than a fix, open an issue first, so the work
@@ -24,15 +24,15 @@ The binary embeds the panel and the docs, so build them first:
 cargo build --release -p vesper
 ```
 
-Run the widget API and the wall in a browser at `http://localhost:7900/`:
+Run the widget API and the screen in a browser at `http://localhost:7900/`:
 
 ```sh
 CONFIG_PATH=config/dashboard.example.yaml PORT=7900 cargo run --release -p vesper -- serve
 ```
 
-The panel alone, against an in-memory mock hub: `(cd web && VITE_MOCK=1 npm run dev)`. A wall
-drawn to PNG files instead of a screen:
-`cargo run --release -p vesper -- kiosk --display png:/tmp/wall --frames 3 --endpoint http://localhost:7900`.
+The panel alone, against an in-memory mock hub: `(cd web && VITE_MOCK=1 npm run dev)`. A screen
+drawn to PNG files instead of a page:
+`cargo run --release -p vesper -- kiosk --display png:/tmp/screen --frames 3 --endpoint http://localhost:7900`.
 
 ## Tests
 
@@ -49,7 +49,7 @@ python3 tools/make_notices.py --check
 
 - **Write the failing test first**, then the code.
 - Tests pin `TZ=Africa/Cairo`.
-- The wall's pixels are hashed per platform (`crates/vesper-core/tests/golden/`). A deliberate
+- The screen's pixels are hashed per platform (`crates/vesper-core/tests/golden/`). A deliberate
   visual change re-blesses them: `VESPER_BLESS=1 cargo test -p vesper-core --test golden`.
 - **Dependencies:** a new crate or npm package that ships must carry a licence on the allowlist
   in `tools/make_notices.py`. Run `python3 tools/make_notices.py` and commit the regenerated

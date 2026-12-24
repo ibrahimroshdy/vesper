@@ -8,11 +8,11 @@ as the services returned them, for testing only.
 | Path | What it is |
 |---|---|
 | `live/*.json` | Vesper's own widget payloads (`/api/v1/widgets`), captured from a running hub. Each file's `source` names where its reading came from and `updatedAt` when: `weather.json` from Open-Meteo, `prayer.json` from Aladhan, `markets.json` from Yahoo Finance's chart endpoint, `cluster.json` from a Prometheus, `homelab-gatus.json` from a Gatus, `clock.json` and `host.json` from the machine itself (`system clock`, `system`), `events.json` from the curated calendar, and `homelab.json`, whose source says `fixture`. |
-| `hub/catalog.json` | The registry's templates, screens and widgets, written by a Rust test (`VESPER_BLESS=1` re-blesses it). Not a recorded response. |
+| `hub/catalog.json` | The registry's templates, pages and widgets, written by a Rust test (`VESPER_BLESS=1` re-blesses it). Not a recorded response. |
 | `layouts/v0.1.25.json` | A layout in v0.1.25's wire shape, for the layout v2 tests. Not a recorded response. |
 | `photos/red-64x36.jpg` | A solid red JPEG, 64 by 36, written by the hub's own encoder in a Rust test (`VESPER_BLESS=1` re-blesses it), for the kiosk's photo tests. Made, not a photograph. |
 | `photos/cmyk-16x8.jpg` | An Adobe CMYK JPEG, 16 by 8: the left half no ink, the right half full cyan. Written with Pillow (`Image.new("CMYK", (16, 8), (0, 0, 0, 0))`, the right half set to `(255, 0, 0, 0)`, saved at quality 95), for the CMYK colour test. Made, not a photograph. |
-| `calendar/widget.json` | A calendar widget payload of three feeds (Family, School, Work, one stale) for Thursday 22 October 2026, for the wall's calendar tests and golden frames and the panel's mock. Written by hand, not a recorded response; no real person's events. |
+| `calendar/widget.json` | A calendar widget payload of three feeds (Family, School, Work, one stale) for Thursday 22 October 2026, for the screen's calendar tests and golden frames and the panel's mock. Written by hand, not a recorded response; no real person's events. |
 
 ## `crates/vesper-server/fixtures/`
 

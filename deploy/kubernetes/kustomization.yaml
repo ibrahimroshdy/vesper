@@ -2,7 +2,7 @@
 # GitOps tool here).
 #
 #   1. images: the release to run, vX.Y.Z.
-#   2. vesper.yaml: VESPER_WALL_URL (a node's LAN address and the NodePort) and VESPER_PANEL_URL.
+#   2. vesper.yaml: VESPER_HUB_URL (a node's LAN address and the NodePort) and VESPER_PANEL_URL.
 #   3. ingress.yaml: your host, ingress class and certificate.
 #   4. dashboard.yaml: your place and your sources (the docs' Config file page).
 #

@@ -7,7 +7,7 @@
 
 Offline and deterministic: no network, no dates, no machine paths in the output. It reads
 
-  * `cargo metadata --offline --locked` for both musl targets (the hub and the wall binary are
+  * `cargo metadata --offline --locked` for both musl targets (the hub and the screen binary are
     the same program, built for x86_64 and aarch64): the crates the `vesper` package links,
     normal dependencies only, proc-macro crates left out (they run in the compiler and never
     ship). Each crate's licence and notice files come from its own directory in the local
@@ -632,7 +632,7 @@ def generate() -> tuple[str, list[tuple[str, str]], list[str]]:
         "License, version 3 only (AGPL-3.0-only): see LICENSE and NOTICE. This file names the third-party",
         "software, fonts and data that ship with it, each with its licence and the licence's text.",
         "",
-        "It covers every copy of Vesper: the vesper binary (the hub, and the wall binary, which is the",
+        "It covers every copy of Vesper: the vesper binary (the hub, and the screen binary, which is the",
         "same program) for x86_64 and aarch64 Linux, the panel and the documentation built into it, and",
         "the container image. The hub serves this file at /notices.txt; `vesper notices` prints it.",
         "",

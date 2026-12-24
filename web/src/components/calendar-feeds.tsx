@@ -65,7 +65,7 @@ function useMarkerHex() {
   return (c: MarkerColour) => markerHex(catalog.data, c, night);
 }
 
-/** A marker on black, as the wall draws it. */
+/** A marker on black, as the screen draws it. */
 function Marker({ colour }: { colour: MarkerColour }) {
   const hex = useMarkerHex();
   return (
@@ -92,8 +92,8 @@ export function CalendarFeeds() {
     const ok = await confirm({
       title: `Remove ${f.name}?`,
       body: last
-        ? "Its events leave the walls at their next update. It is the account's last calendar, so the saved password is deleted too."
-        : "Its events leave the walls at their next update.",
+        ? "Its events leave the screens at their next update. It is the account's last calendar, so the saved password is deleted too."
+        : "Its events leave the screens at their next update.",
       confirmLabel: "Remove",
       tone: "danger",
     });
@@ -368,7 +368,7 @@ function AddCalendarSheet({ open, list, onClose }: { open: boolean; list: Calend
               value={name}
               onChange={(e) => setName(e.target.value)}
               error={linkErr.name}
-              hint={`What the walls call it, up to ${CALENDAR_NAME_MAX} characters.`}
+              hint={`What the screens call it, up to ${CALENDAR_NAME_MAX} characters.`}
             />
             <div className="grid gap-1.5">
               <p className="text-small font-bold text-ink">Colour</p>
@@ -454,7 +454,7 @@ function AddCalendarSheet({ open, list, onClose }: { open: boolean; list: Calend
                       </div>
                       {p.ticked && (
                         <TextField
-                          label="Name on the walls"
+                          label="Name on the screens"
                           value={p.name}
                           onChange={(e) => setPicks((ps) => renamePick(ps, c.id, e.target.value))}
                           error={problems[c.id]}

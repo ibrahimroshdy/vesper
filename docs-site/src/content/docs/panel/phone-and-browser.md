@@ -7,15 +7,15 @@ Both first class. The same pages, the same URLs.
 
 <div class="vd-pair">
 
-![The Walls page on a desktop: the black sidebar with every wall](../../../assets/panel/walls-1440.webp)
+![The Screens page on a desktop: the black sidebar with every screen](../../../assets/panel/screens-1440.webp)
 
-![The Walls page on a phone in the night palette: the black dock at the bottom](../../../assets/panel/walls-390-night.webp)
+![The Screens page on a phone in the night palette: the black dock at the bottom](../../../assets/panel/screens-390-night.webp)
 
 </div>
 
 | | Phone (below 768 px) | Tablet and desktop |
 |---|---|---|
-| Navigation | A black dock: Walls, Layouts, History, Settings. Tap the current tab to scroll up | A black sidebar: the same four, every wall under Walls; folds to a rail with words |
+| Navigation | A black dock: Screens, Layouts, History, Settings. Tap the current tab to scroll up | A black sidebar: the same four, every screen under Screens; folds to a rail with words |
 | Editing a part | A bottom sheet | A centred card from 768 px; the right pane from 1024 px |
 | Pickers | A full-height sheet that rides the keyboard | A popover at the field |
 | Moving things | Hold 300 ms | Drag 6 px, or Space and the arrows |
@@ -37,4 +37,4 @@ from the home screen in its own window; the data is always live from the hub, ne
 ## Colours
 
 The panel follows the device's light or dark setting, or **Settings**, **Panel colours**. Light
-is the wall's day palette, dark its night palette ([palette](/docs/design/palette/)).
+is the screen's day palette, dark its night palette ([palette](/docs/design/palette/)).

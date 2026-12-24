@@ -37,11 +37,12 @@ fn the_hub_stops_at_once_when_told_to() {
             .and_then(|s| s.split(' ').next())
             .unwrap()
             .to_owned();
-        // A wall's connection, kept open between its polls, must not hold the hub up.
-        let mut wall = std::net::TcpStream::connect(&addr).unwrap();
-        wall.write_all(b"GET /api/v1/health HTTP/1.1\r\nHost: hub\r\n\r\n")
+        // A screen's connection, kept open between its polls, must not hold the hub up.
+        let mut screen = std::net::TcpStream::connect(&addr).unwrap();
+        screen
+            .write_all(b"GET /api/v1/health HTTP/1.1\r\nHost: hub\r\n\r\n")
             .unwrap();
-        assert!(wall.read(&mut [0u8; 512]).unwrap() > 0);
+        assert!(screen.read(&mut [0u8; 512]).unwrap() > 0);
 
         let told = Instant::now();
         assert!(Command::new("kill")

@@ -1,7 +1,7 @@
 /**
  * Date and time and the top bar (spec "Date and time and the top bar", decisions D34 and D35):
  * formats picked by example cards written for today on the layout page, and the top bar as a part
- * of every screen's picture, its options in a sheet or the right pane, applied live with Undo.
+ * of every page's picture, its options in a sheet or the right pane, applied live with Undo.
  * Run at 375 and 1440 in both palettes.
  */
 import { expect, type Page, test } from "@playwright/test";
@@ -50,8 +50,8 @@ test("date and time by example: a date card, the weekday, a time card, the leadi
   await shot(page, "date-time-changed");
 });
 
-test("the top bar is a part of every screen: its date on by default, turned off live", async ({ page }) => {
-  await signIn(page, "/layouts/living-room/screens/sky");
+test("the top bar is a part of every page: its date on by default, turned off live", async ({ page }) => {
+  await signIn(page, "/layouts/living-room/pages/sky");
   await expect(page.locator('[data-region="bar"]')).toHaveCount(1);
   // A layout that never set the bar shows its date (decision W13): the row says so.
   await expect.poll(async () => (await live(page)).layout.bar ?? null).toBeNull();
@@ -59,7 +59,7 @@ test("the top bar is a part of every screen: its date on by default, turned off 
   await expect(page.locator('[data-row="bar"]')).toContainText("Date");
   await openRegion(page, "bar");
   const ed = editor(page, /Top bar/);
-  await expect(ed.getByText("On every screen", { exact: false }).first()).toBeVisible();
+  await expect(ed.getByText("On every page", { exact: false }).first()).toBeVisible();
   // Date on, the short weekday, no year: the bar's own, with no "Same as layout" for them.
   await expect(ed.getByRole("switch", { name: /^Date$/ })).toHaveAttribute("aria-checked", "true");
   await expect(ed.getByRole("switch", { name: /^Year$/ })).toHaveAttribute("aria-checked", "false");

@@ -1,11 +1,11 @@
 /**
- * Messages (D39): write a few words for the walls, every wall or some, for a minute to an hour;
- * the ones up now with their time left, each ended with one press, or all at once. The wall
+ * Messages (D39): write a few words for the screens, every screen or some, for a minute to an hour;
+ * the ones up now with their time left, each ended with one press, or all at once. The screen
  * shows the newest over its screen and goes back to where it was when the last one ends (W24).
  */
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, keys, queryClient, useMessages, useWalls } from "../api";
+import { api, keys, queryClient, useMessages, useScreens } from "../api";
 import { HubError } from "../api/client";
 import { MESSAGE_TEXT_MAX, MESSAGE_TITLE_MAX, type SendMessageBody } from "../api/types";
 import { Button } from "../components/ui/button";
@@ -25,15 +25,15 @@ import { plural } from "../lib/utils";
 const refresh = () =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: keys.messages }),
-    // The walls' hold (their countdown) and their mirrors change with the messages.
-    queryClient.invalidateQueries({ queryKey: keys.walls }),
+    // The screens' hold (their countdown) and their mirrors change with the messages.
+    queryClient.invalidateQueries({ queryKey: keys.screens }),
   ]);
 
 export default function MessagesPage() {
   return (
     <Page>
       <p className="text-body">
-        A few words over every wall's screen, or some walls', for as long as you choose. The wall goes back to where it was when
+        A few words over every screen's display, or some screens', for as long as you choose. The screen goes back to where it was when
         the message ends.
       </p>
       <Write />
@@ -44,7 +44,7 @@ export default function MessagesPage() {
 
 function Write() {
   const toast = useToast();
-  const walls = useWalls({});
+  const screens = useScreens({});
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [every, setEvery] = useState(true);
@@ -68,11 +68,11 @@ function Write() {
     },
   });
 
-  const items = walls.data?.items ?? [];
+  const items = screens.data?.items ?? [];
   const tooLong = textProblem(text);
   const titleLong = titleProblem(title);
-  const noWall = !every && chosen.length === 0;
-  const can = length(text) > 0 && !tooLong && !titleLong && !noWall && !send.isPending;
+  const noScreen = !every && chosen.length === 0;
+  const can = length(text) > 0 && !tooLong && !titleLong && !noScreen && !send.isPending;
   const fieldError = (key: string) => (refused?.key === key ? refused.message : null);
 
   const submit = () => {
@@ -80,7 +80,7 @@ function Write() {
     send.mutate({
       text,
       ...(title.trim() ? { title } : {}),
-      ...(every ? {} : { walls: chosen }),
+      ...(every ? {} : { screens: chosen }),
       seconds: secs,
     });
   };
@@ -112,7 +112,7 @@ function Write() {
             }
           }}
           error={tooLong ?? fieldError("text")}
-          hint={`${length(text)} of ${MESSAGE_TEXT_MAX} characters. The wall's font has Western European letters, digits and punctuation.`}
+          hint={`${length(text)} of ${MESSAGE_TEXT_MAX} characters. The screen's font has Western European letters, digits and punctuation.`}
         />
         <TextField
           label="Title, if you want one"
@@ -126,10 +126,10 @@ function Write() {
           hint={`Up to ${MESSAGE_TITLE_MAX} characters, shown in capitals above the message.`}
         />
         <fieldset className="grid gap-2">
-          <legend className="pb-1.5 text-small font-bold text-ink">Walls</legend>
+          <legend className="pb-1.5 text-small font-bold text-ink">Screens</legend>
           <div className="flex flex-wrap gap-2">
             <Chip on={every} onChange={(on) => setEvery(on)}>
-              Every wall
+              Every screen
             </Chip>
             {!every &&
               items.map((w) => (
@@ -143,9 +143,9 @@ function Write() {
               ))}
           </div>
           {every ? (
-            <p className="text-small text-mute">Every wall, and any wall claimed while it is up.</p>
-          ) : noWall ? (
-            <p className="text-small text-mute">Choose at least one wall.</p>
+            <p className="text-small text-mute">Every screen, and any screen claimed while it is up.</p>
+          ) : noScreen ? (
+            <p className="text-small text-mute">Choose at least one screen.</p>
           ) : null}
         </fieldset>
         <fieldset className="grid gap-2">
@@ -205,7 +205,7 @@ function UpNow() {
             onClick={async () => {
               const ok = await confirm({
                 title: `End all ${up.length} messages?`,
-                body: "Every wall goes back to where it was.",
+                body: "Every screen goes back to where it was.",
                 confirmLabel: "End all",
               });
               if (ok) endAll.mutate();
@@ -221,7 +221,7 @@ function UpNow() {
       ) : messages.isError ? (
         <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />
       ) : up.length === 0 ? (
-        <EmptyState>No message is up. The walls show their screens.</EmptyState>
+        <EmptyState>No message is up. The screens show their pages.</EmptyState>
       ) : (
         <List label="Messages up now">
           {up.map((m) => (

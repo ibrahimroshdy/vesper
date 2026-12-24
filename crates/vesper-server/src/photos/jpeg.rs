@@ -54,7 +54,7 @@ const AC_CHROMA_VALS: [u8; 162] = [
     0xf9, 0xfa,
 ];
 
-/// The quality the hub writes at: sharp on a wall across a room, about 0.2 to 0.4 bytes a pixel.
+/// The quality the hub writes at: sharp on a screen across a room, about 0.2 to 0.4 bytes a pixel.
 pub const QUALITY: u8 = 85;
 
 /// A table scaled for `quality` (1 to 100), the usual way: 50 is the table itself.

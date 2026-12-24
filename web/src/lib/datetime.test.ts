@@ -1,5 +1,5 @@
 /**
- * The panel's copy of the wall's date and time writing reads exactly as vesper-core's tests and
+ * The panel's copy of the screen's date and time writing reads exactly as vesper-core's tests and
  * the hub's catalog say (the owner's list of examples), and the formats write back as the hub
  * writes them: defaults off the wire.
  */
@@ -32,7 +32,7 @@ describe("date and time", () => {
   });
 
   it("reads old formats with the defaults and writes the defaults off", () => {
-    const l: Layout = { ...defaultLayout(), screens: {}, custom: [] };
+    const l: Layout = { ...defaultLayout(), pages: {}, custom: [] };
     const f = formatsOf(l);
     expect(f).toMatchObject({ weekday: "off", year: true, seconds: false, meridiem: "upper", leadingZero: null });
     expect(leadingZeroOn(f)).toBe(true);

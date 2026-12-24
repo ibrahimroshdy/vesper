@@ -1,7 +1,7 @@
 /**
  * What the mock hub's search routes (plan C6) search: a small list of real cities (names,
  * countries, regions, coordinates, IANA zones), the hub's own curated symbols (symbols.yaml) with
- * the wall's board readings (fixtures/live/markets.json, Yahoo Finance, captured 2026-10-28) as
+ * the screen's board readings (fixtures/live/markets.json, Yahoo Finance, captured 2026-10-28) as
  * the quote cache; and the homelab and cluster widgets of the live captures of 2026-10-22, which
  * `GET /api/v1/widgets` serves (the hub has no check or machine search yet).
  * Node only, like frame.ts: it reads the repo's fixtures from disk.
@@ -134,7 +134,7 @@ export function searchSymbols(q: string, group: SymbolGroup | null): SymbolHit[]
     .map((x) => x.s);
 }
 
-/* ---------- the wall's widgets (GET /api/v1/widgets), as captured live ---------- */
+/* ---------- the screen's widgets (GET /api/v1/widgets), as captured live ---------- */
 
 /**
  * The photos widget as the hub serves it (vesper-types `PhotosPayload`), written by hand: an

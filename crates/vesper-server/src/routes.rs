@@ -24,12 +24,12 @@ pub struct AppState {
     pub version: Arc<str>,
     /// Commit sha: `GIT_SHA` (CI build-arg), else "dev".
     pub sha: Arc<str>,
-    /// The hub (walls, layouts, sign-in): on when `DATA_DIR` is set, off otherwise.
+    /// The hub (screens, layouts, sign-in): on when `DATA_DIR` is set, off otherwise.
     pub hub: Option<crate::hub_routes::Hub>,
     /// What layouts read beyond the registry's default set, one read per key (plan C5), and
     /// the place search.
     pub data: Arc<Data>,
-    /// The installer and the wall binaries (`VESPER_WALL_URL`, `VESPER_KIOSK_DIR`).
+    /// The installer and the screen binaries (`VESPER_HUB_URL`, `VESPER_KIOSK_DIR`).
     pub install: Arc<crate::install::Install>,
 }
 
@@ -120,18 +120,18 @@ async fn health(State(s): State<AppState>) -> Json<Value> {
     Json(json!({ "ok": true, "version": &*s.version, "sha": &*s.sha }))
 }
 
-/// The data a caller draws from: a claimed wall (its key as a bearer token) gets its own
+/// The data a caller draws from: a claimed screen (its key as a bearer token) gets its own
 /// layout's; anyone else allowed (the hub's owner, or anyone when the hub is off) the default
 /// set.
 async fn caller_widgets(s: &AppState, headers: &HeaderMap) -> Vec<WidgetData<Value>> {
     s.wait_primed().await;
     let base = s.snapshot();
-    match crate::hub_routes::caller_wall(s, headers).await {
+    match crate::hub_routes::caller_screen(s, headers).await {
         Some((id, layout)) => {
             let mut list = s.data.widgets_for(base, &layout).await;
-            // The wall's messages (W25), every poll, even none: an empty list is how the last
-            // one going reaches a wall still showing it.
-            if let Some(v) = crate::hub_routes::wall_messages(s, id)
+            // The screen's messages (W25), every poll, even none: an empty list is how the last
+            // one going reaches a screen still showing it.
+            if let Some(v) = crate::hub_routes::screen_messages(s, id)
                 .await
                 .ok()
                 .and_then(|m| serde_json::from_value(serde_json::to_value(m).ok()?).ok())
@@ -140,7 +140,7 @@ async fn caller_widgets(s: &AppState, headers: &HeaderMap) -> Vec<WidgetData<Val
             }
             // And that there is no calendar any more, for the same reason (W34).
             if list.iter().all(|w| w.id != "calendar") {
-                list.extend(s.calendars().and_then(|l| l.wall_widget()));
+                list.extend(s.calendars().and_then(|l| l.screen_widget()));
             }
             list.extend(crate::hub_routes::photos_widget(s));
             list
@@ -153,14 +153,14 @@ async fn caller_widgets(s: &AppState, headers: &HeaderMap) -> Vec<WidgetData<Val
     }
 }
 
-/// With the hub on: 401 unless the caller is a claimed wall (its key) or the owner (a session).
+/// With the hub on: 401 unless the caller is a claimed screen (its key) or the owner (a session).
 async fn guard(s: &AppState, headers: &HeaderMap) -> Result<(), Response> {
-    if crate::hub_routes::may_read_wall_data(s, headers).await {
+    if crate::hub_routes::may_read_screen_data(s, headers).await {
         return Ok(());
     }
     Err((
         StatusCode::UNAUTHORIZED,
-        Json(json!({ "error": "sign in first, or send a claimed wall's key as a bearer token" })),
+        Json(json!({ "error": "sign in first, or send a claimed screen's key as a bearer token" })),
     )
         .into_response())
 }
@@ -191,7 +191,7 @@ async fn widget(State(s): State<AppState>, Path(id): Path<String>, headers: Head
 }
 
 /// Resolved, non-secret config for the client. No credential ever reaches it. With the hub on,
-/// for its walls and its owner only.
+/// for its screens and its owner only.
 async fn config(State(s): State<AppState>, headers: HeaderMap) -> Response {
     if let Err(r) = guard(&s, &headers).await {
         return r;

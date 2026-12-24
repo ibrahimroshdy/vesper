@@ -13,10 +13,10 @@ export function moveSlot(l: Layout, from: number, to: number): Layout {
   return { ...l, rotation };
 }
 
-export function patchSlot(l: Layout, screen: string, patch: Partial<Omit<Slot, "screen">>): Layout {
+export function patchSlot(l: Layout, page: string, patch: Partial<Omit<Slot, "page">>): Layout {
   return {
     ...l,
-    rotation: l.rotation.map((s) => (s.screen === screen ? { ...s, ...patch } : s)),
+    rotation: l.rotation.map((s) => (s.page === page ? { ...s, ...patch } : s)),
   };
 }
 

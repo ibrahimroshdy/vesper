@@ -1,5 +1,5 @@
-//! `/api/v1/messages` (decisions W23 to W27, D39, D40): send a short message to some walls or
-//! every wall, list the ones up, end one or all early.
+//! `/api/v1/messages` (decisions W23 to W27, D39, D40): send a short message to some screens or
+//! every screen, list the ones up, end one or all early.
 //!
 //! Two kinds of caller: the signed-in owner (the panel: the session cookie, and a JSON body for
 //! a send, as every other panel write), and an automation with `Authorization: Bearer <token>`
@@ -161,22 +161,23 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/messages/{id}", delete(end_one))
 }
 
-/// What a send carries. `walls` names walls by slug, by name or by id; none (or an empty list)
-/// is every wall.
+/// What a send carries. `screens` names screens by slug, by name or by id; none (or an empty list)
+/// is every screen.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SendBody {
     text: String,
     #[serde(default)]
     title: Option<String>,
-    #[serde(default)]
-    walls: Option<Vec<Value>>,
+    /// Scripts written before 0.7 say `walls`.
+    #[serde(default, alias = "walls")]
+    screens: Option<Vec<Value>>,
     #[serde(default)]
     seconds: Option<u64>,
 }
 
-fn targets(walls: Option<Vec<Value>>) -> ApiResult<Option<Vec<Target>>> {
-    let Some(list) = walls else {
+fn targets(screens: Option<Vec<Value>>) -> ApiResult<Option<Vec<Target>>> {
+    let Some(list) = screens else {
         return Ok(None);
     };
     list.into_iter()
@@ -186,8 +187,8 @@ fn targets(walls: Option<Vec<Value>>) -> ApiResult<Option<Vec<Target>>> {
             Value::Number(n) if n.as_i64().is_some() => Ok(Target::Id(n.as_i64().unwrap_or(0))),
             _ => Err(ApiError::keyed(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                &format!("walls[{i}]"),
-                "name a wall by its name, its slug or its id",
+                &format!("screens[{i}]"),
+                "name a screen by its name, its slug or its id",
             )),
         })
         .collect::<ApiResult<Vec<_>>>()
@@ -201,7 +202,7 @@ async fn send(
 ) -> ApiResult<Response> {
     let hub = hub(&s)?;
     let (text, title, secs) = check_message(&body.text, body.title.as_deref(), body.seconds)?;
-    let walls = targets(body.walls)?;
+    let screens = targets(body.screens)?;
     if sender == Sender::Token {
         if let Err(wait) = hub.message_limit.take(hub.store.now()) {
             let mut r = ApiError::new(
@@ -222,7 +223,7 @@ async fn send(
     let m = NewMessage {
         text,
         title,
-        walls,
+        screens,
         secs,
         sender,
     };
@@ -252,12 +253,12 @@ async fn end_all(State(s): State<AppState>, _: Caller) -> ApiResult<Json<Value>>
     Ok(Json(json!({ "ended": n })))
 }
 
-/// The `messages` widget for the claimed wall `id`, as the data route serves widgets.
-pub async fn wall_widget(
+/// The `messages` widget for the claimed screen `id`, as the data route serves widgets.
+pub async fn screen_widget(
     s: &AppState,
     id: i64,
 ) -> ApiResult<vesper_types::WidgetData<vesper_types::MessagesPayload>> {
-    blocking(&hub(s)?.store, move |st| st.wall_messages(id)).await
+    blocking(&hub(s)?.store, move |st| st.screen_messages(id)).await
 }
 
 #[cfg(test)]

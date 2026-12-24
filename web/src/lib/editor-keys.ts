@@ -1,5 +1,5 @@
 /**
- * The screen editor's keyboard on a desktop (spec B2b): arrows move between the parts of the
+ * The page editor's keyboard on a desktop (spec B2b): arrows move between the parts of the
  * picture, Enter opens the part, Escape closes it, Cmd Z or Ctrl Z undoes the last apply. While
  * a field has the focus only Escape is the editor's.
  */

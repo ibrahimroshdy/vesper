@@ -1,11 +1,11 @@
 ---
 title: Photos
-description: Your photos on the wall - Immich albums or a folder, read by the hub, prepared at each wall's size, shown in the same shuffled order on every wall.
+description: Your photos on the screen - Immich albums or a folder, read by the hub, prepared at each screen's size, shown in the same shuffled order on every screen.
 ---
 
 The hub shows photos from **Immich albums**, from **a folder** it can read, or from both. It lists
-them, prepares each one at the size of the wall that shows it, and keeps the prepared pictures on
-its disk. Walls never reach Immich or the folder: they get a finished picture from the hub.
+them, prepares each one at the size of the screen that shows it, and keeps the prepared pictures on
+its disk. Screens never reach Immich or the folder: they get a finished picture from the hub.
 
 ```yaml
 widgets:
@@ -28,8 +28,8 @@ widgets:
 | Private | The Immich key never leaves the hub: not in `/api/v1/config`, a log line, an error, `/metrics` or the panel. The widget names a source by its kind only |
 | Built | Only when `widgets.photos` is in the config |
 
-Then add a screen from the [Photos](/docs/templates/photos/) template (**New screen** in a
-layout's rotation): no built-in screen shows photos.
+Then add a page from the [Photos](/docs/templates/photos/) template (**New page** in a
+layout's rotation): no built-in page shows photos.
 
 ## Immich
 
@@ -106,31 +106,31 @@ the same way), read-only:
           persistentVolumeClaim: { claimName: photos, readOnly: true }
 ```
 
-## On the wall
+## On the screen
 
 The [Photo](/docs/widgets/photo/) widget shows a different photo each time the rotation comes
 round to its screen. The order is shuffled, with no photo twice until all have been shown, and
 shuffled again for the next round, never starting with the photo the last round ended on. Every
-wall deals from that one order, and walls on the same layout show the same photo at the same turn.
+screen deals from that one order, and screens on the same layout show the same photo at the same turn.
 A photo added to a source joins at the next round. The order starts afresh when the hub restarts.
-The panel's previews show the photo a wall has, or the next one, and never take one from a wall.
+The panel's previews show the photo a screen has, or the next one, and never take one from a screen.
 
 The photo fills the screen between the top bar and the tab bar when its shape is close (within a
 quarter either way), cropped at the edges; otherwise it is shown whole on black. **Date taken**,
 off by default, adds the day the photo was taken, when the photo says it. At night the photo is
-dimmed with the rest of the wall: half as bright at night, about a third in deep night. Never
+dimmed with the rest of the screen: half as bright at night, about a third in deep night. Never
 off.
 
-With no photo to show, the screen leaves the rotation. In the moment between a new turn and its
-picture arriving, the wall says **Photo on its way**; a drawing wall asks for the next photo while
+With no photo to show, the page leaves the rotation. In the moment between a new turn and its
+picture arriving, the screen says **Photo on its way**; a installed screen asks for the next photo while
 it shows this one, and holds no more than the two.
 
-Frame walls, the panel's pictures and the mirror get the photo drawn into the screen by the hub.
+Picture frames, the panel's pictures and the mirror get the photo drawn into the page by the hub.
 
 ## How a picture is prepared
 
 The hub fetches one picture at a time from each source, decodes one at a time, scales it to the
-wall's photo field, turns it when it is from the folder, and writes a JPEG. Decoding is held to a
+screen's photo field, turns it when it is from the folder, and writes a JPEG. Decoding is held to a
 budget of about 10 megapixels, a 4K screen and a quarter:
 
 | | |
@@ -140,10 +140,10 @@ budget of about 10 megapixels, a 4K screen and a quarter:
 | A progressive JPEG | Holds all its data while it decodes, so it is refused past 48 MiB of it: 16 megapixels with the colour halved each way (4:2:0, libjpeg's default), about 12 with it halved across (4:2:2), about 8 in full colour (4:4:4) |
 | A PNG | Shrunk row by row as it is read; one saved interlaced is held whole, refused over 16 megapixels |
 | A WebP | Held whole, refused over 16 megapixels |
-| A field over 3840 by 2160 | Made that size, keeping its shape; the wall scales it up |
+| A field over 3840 by 2160 | Made that size, keeping its shape; the screen scales it up |
 
 Measured on 2026-12-15 on an M-series Mac (the hub built from source, not the container image),
-signed in, with a folder holding one generated JPEG, a `cacheMb` of 64, and one wall asking for a
+signed in, with a folder holding one generated JPEG, a `cacheMb` of 64, and one screen asking for a
 3840 by 2160 field. Peak memory is the whole hub's:
 
 | The photo | Peak memory | First request |
@@ -161,7 +161,7 @@ as the OpenAPI document says).
 
 **The cache's size.** A prepared picture is about 100 KB at 1920 by 900, and about 1 MB at 3840
 by 2160 (the generated photos above, full of fine noise, made 0.9 to 1.2 MB), so the default 200 MB
-holds about two thousand of the first or two hundred of the second. Walls of different shapes each get their own picture of a photo.
+holds about two thousand of the first or two hundred of the second. Screens of different shapes each get their own picture of a photo.
 
 ## In the panel
 
@@ -172,4 +172,4 @@ much disk the prepared pictures take, of the most they may.
 ## Not done
 
 Google Photos, iCloud, videos, live photos' motion, Immich's people, places and memories, and a
-per-wall or per-screen choice of album are not built ([not built](/docs/project/not-built/)).
+per-screen or per-page choice of album are not built ([not built](/docs/project/not-built/)).

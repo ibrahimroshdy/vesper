@@ -1,18 +1,18 @@
-//! Render the wall to a PNG from recorded payloads.
+//! Render the screen to a PNG from recorded payloads.
 //!
 //!   cargo run -p vesper-core --release --example preview -- out.png \
-//!       [--screen now|homelab|world|sky|weather|ahead] [--at ISO] [--size 1680x1050] \
-//!       [--phase SECONDS_INTO_THE_SCREEN] [--offline] [--empty] [--layout LAYOUT.json] \
+//!       [--page now|homelab|world|sky|weather|ahead] [--at ISO] [--size 1680x1050] \
+//!       [--phase SECONDS_INTO_THE_PAGE] [--offline] [--empty] [--layout LAYOUT.json] \
 //!       [--claim CODE [--panel URL]] [--scale 100|115|130] [--data WIDGETS.json]
 //!
 //! `--data` merges more widget data over the recorded payloads: one widget object or an array,
 //! as `/api/v1/widgets` serves them (a `holidays` list, say).
-//! `--screen` pins that screen at rest. With `--phase` too, the screen is shown that many
+//! `--page` pins that page at rest. With `--phase` too, the page is shown that many
 //! seconds into its turn in the rotation (0.45 is mid-slide, 1.5 is mid entrance). `--claim`
-//! shows the claim card a waiting wall shows instead of its screens: with `--panel` (the panel's
+//! shows the claim card a waiting screen shows instead of its pages: with `--panel` (the panel's
 //! address, as `VESPER_PANEL_URL`) the code, the address and a QR; without it the code alone.
 use std::path::PathBuf;
-use vesper_core::scene::{rotation, schedule, Card, Link, Model, Renderer, Screen};
+use vesper_core::scene::{rotation, schedule, Card, Link, Model, Page, Renderer};
 use vesper_types::{HourlyPoint, Layout, WidgetSet};
 
 pub fn load(dir: &std::path::Path, set: &mut WidgetSet) {
@@ -93,19 +93,19 @@ fn main() {
             .expect("--theme wants auto|day|night|deep")
             .into();
     }
-    let screen = flag("--screen").map(|s| Screen::parse(&s).expect("unknown --screen"));
+    let page = flag("--page").map(|s| Page::parse(&s).expect("unknown --page"));
     let phase: Option<f64> = flag("--phase").map(|p| p.parse().unwrap());
-    let mut pin = screen;
-    if let (Some(s), Some(ph)) = (screen, phase) {
+    let mut pin = page;
+    if let (Some(s), Some(ph)) = (page, phase) {
         // Walk forward to the start of a turn of `s`, and stand `ph` seconds into it.
         assert!(
             rotation(&set, &cfg).contains(&s),
-            "that screen is not in the rotation"
+            "that page is not in the rotation"
         );
         let mut t = now.floor();
         loop {
             let sch = schedule(&Model::new(t, &cfg, &set));
-            if sch.screen == s && sch.phase < 1.0 {
+            if sch.page == s && sch.phase < 1.0 {
                 now = t - sch.phase + ph;
                 break;
             }

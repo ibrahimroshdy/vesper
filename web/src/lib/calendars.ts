@@ -67,7 +67,7 @@ export function say(s: string): string {
   return s[0]!.toUpperCase() + s.slice(1);
 }
 
-/** An error for the screen: the hub's words, or the panel's one line. */
+/** An error for the page: the hub's words, or the panel's one line. */
 export const errorWords = (e: unknown) => say(errorMessage(e));
 
 /** Whether two names are one to the hub: capitals make no difference, A to Z only. */

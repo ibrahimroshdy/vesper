@@ -72,11 +72,11 @@ pub struct WeatherPayload {
     pub apparent_c: f64,
     pub is_day: bool,
     /// In `units.precipitation`: millimetres unless the hub fetched inches (`"inch"`). The
-    /// name is from before units and stays for older hubs and walls.
+    /// name is from before units and stays for older hubs and screens.
     pub precipitation_mm: f64,
     pub weather_code: u32,
     /// In `units.wind`: km/h unless the hub fetched mph (`"mp/h"`). The name is from before
-    /// units and stays for older hubs and walls.
+    /// units and stays for older hubs and screens.
     pub wind_kmh: f64,
     pub units: WeatherUnits,
     /// v2: next 24 hours, hour by hour, starting at the current hour.
@@ -160,9 +160,9 @@ pub struct Quote {
     pub last: f64,
     pub change_abs: f64,
     pub change_pct: f64,
-    /// Closed/previous-session price rather than a live one; the wall labels it.
+    /// Closed/previous-session price rather than a live one; the screen labels it.
     pub is_closed: bool,
-    /// What to call it on the wall ("S&P 500"). Empty: show `symbol`.
+    /// What to call it on the screen ("S&P 500"). Empty: show `symbol`.
     #[serde(default)]
     pub label: String,
     /// When the upstream says this price was struck (unix seconds).
@@ -206,8 +206,8 @@ pub struct ProxmoxStatus {
 pub struct HomelabPayload {
     pub provenance: String,
     pub is_fixture: bool,
-    /// A placeholder no screen draws (Proxmox is read by the cluster widget). Optional since
-    /// 2026-12-06; the hub still sends it so a wall one release behind, which needs it to read
+    /// A placeholder no page draws (Proxmox is read by the cluster widget). Optional since
+    /// 2026-12-06; the hub still sends it so a screen one release behind, which needs it to read
     /// the checks, keeps them. Drop it from the hub in the release after.
     #[serde(default, skip_serializing_if = "none")]
     pub proxmox: Option<ProxmoxStatus>,
@@ -217,7 +217,7 @@ pub struct HomelabPayload {
 }
 
 // ── calendar (ICS) ──────────────────────────────────────────────────────────
-/// A calendar feed's marker on the wall: one of a small fixed set, by name, never free hex. Each
+/// A calendar feed's marker on the screen: one of a small fixed set, by name, never free hex. Each
 /// has a day, night and deep colour in vesper-core's palette (`Palette::marker`), and every one
 /// clears 3:1 on the black it is drawn on at every hour (decision W18).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -283,7 +283,7 @@ pub struct CalendarItem {
     pub start_time: Option<String>,
     pub all_day: bool,
     /// The event repeats in a way the hub does not work out (decision W19), so this is its first
-    /// date only and the wall marks it "Repeats". An occurrence of a series the hub did work out
+    /// date only and the screen marks it "Repeats". An occurrence of a series the hub did work out
     /// is `false`.
     pub recurring: bool,
     /// The feed's name, as the config gives it.
@@ -329,7 +329,7 @@ pub struct FeedStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarPayload {
-    /// The time zone every date and time here is in. The hub sends each wall its layout's own;
+    /// The time zone every date and time here is in. The hub sends each screen its layout's own;
     /// `None` from a hub before this field, whose times are in its config's zone.
     #[serde(default, skip_serializing_if = "none")]
     pub zone: Option<String>,

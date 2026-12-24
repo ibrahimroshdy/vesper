@@ -1,6 +1,6 @@
 ---
 title: Calendar feeds
-description: Your own calendars on the wall - a link pasted in the panel, iCloud or any CalDAV server, or the config file; what reaches AHEAD, the countdown and the Agenda, and what is not read.
+description: Your own calendars on the screen - a link pasted in the panel, iCloud or any CalDAV server, or the config file; what reaches AHEAD, the countdown and the Agenda, and what is not read.
 ---
 
 The hub reads your calendars and puts their events in **AHEAD**, the **Countdown** and the
@@ -20,7 +20,7 @@ read, how many events it holds and how many are coming up, how many it left out 
 repeat on their first date only, and whether it is stale, with the hub's reason. The panel needs
 the hub (`DATA_DIR`, [environment](/docs/hub/environment/)).
 
-**Add calendar** has two ways. Either way the new calendar is read at once and the walls show it at
+**Add calendar** has two ways. Either way the new calendar is read at once and the screens show it at
 their next update, with no restart.
 
 <div class="vd-pair">
@@ -34,7 +34,7 @@ their next update, with no restart.
 ### Paste a link
 
 Copy the calendar's ICS or `webcal` link from its app's sharing settings and paste it, with a name
-(1 to 16 characters, what the walls call it, unlike any other calendar's) and a colour. The hub reads the link before it saves
+(1 to 16 characters, what the screens call it, unlike any other calendar's) and a colour. The hub reads the link before it saves
 it and says how many events it found. When it is not a calendar, or does not answer, nothing is
 saved and the sheet says why.
 
@@ -47,7 +47,7 @@ read the calendar, so treat it as a password; the hub does.
 
 1. Choose **iCloud**, or **Other server** and type its CalDAV address.
 2. Enter the username and the password.
-3. **Find calendars** lists the account's calendars, none ticked. Tick the ones for the walls,
+3. **Find calendars** lists the account's calendars, none ticked. Tick the ones for the screens,
    shorten a name if it is over 16 characters, and add them. Nothing is stored before that.
 
 For iCloud the username is your Apple ID and the password is an **app-specific password**, never
@@ -72,7 +72,7 @@ all, signs Vesper out: make a new one and use **Sign in again**.
 |---|---|
 | **Name, colour or link** | A new link is read before it replaces the old one. An [Agenda](/docs/widgets/agenda/) set to some calendars picks them by name: after a rename, pick it again there |
 | **Sign in again** | A new password for the account, checked with the server before it is saved. It serves every calendar of that account |
-| **Remove** | Its events leave the walls at their next update. An account's password is deleted with its last calendar |
+| **Remove** | Its events leave the screens at their next update. An account's password is deleted with its last calendar |
 
 A calendar from the config file is there to look at: it says so, and is changed in the file.
 
@@ -84,7 +84,7 @@ that is not in it: `secret.key` in `DATA_DIR`, made the first time one is needed
 the nightly backup**: keep a copy of it, or the restored hub cannot read them
 ([backups](/docs/hub/backups/#panel-calendars)).
 
-The panel, the walls, the API, `/metrics` and the log never show a link or a password: a link
+The panel, the screens, the API, `/metrics` and the log never show a link or a password: a link
 shows as its host, an account as its username. The YAML export carries nothing about panel
 calendars.
 
@@ -106,12 +106,12 @@ widgets:
 
 | | |
 |---|---|
-| Feeds | One to eight, counted with the panel's. Each has a `name` (1 to 16 characters, no two alike; capitals make no difference, A to Z only), what the wall and the panel call it |
+| Feeds | One to eight, counted with the panel's. Each has a `name` (1 to 16 characters, no two alike; capitals make no difference, A to Z only), what the screen and the panel call it |
 | Address | `url`, or `urlEnv`: the name of an environment variable holding it, read when the hub starts. Unset, empty or not `http(s)`, the hub does not start, and says which key |
 | Colour | `blue`, `orange`, `green`, `pink`, `yellow`, `purple`, `teal` or `red`. Unset: the first no other feed has |
 | Read | Every 5 minutes, by the hub only, each feed on its own. A feed that fails keeps its last good events, marked stale, and is tried again within a minute; the others are untouched. One bad event never fails a feed: it is left out and counted |
 | Kept | Events on today or within `horizonDays` days |
-| Private | An address may be a secret, in its path or a token: it never leaves the hub. `/api/v1/config` drops it, and the wall and `/metrics` show the feed's name only |
+| Private | An address may be a secret, in its path or a token: it never leaves the hub. `/api/v1/config` drops it, and the screen and `/metrics` show the feed's name only |
 | Built | Only when there is a calendar, here or from the panel |
 
 `homeZone` and `horizonDays` are for every calendar, the panel's too. Without this block the
@@ -124,25 +124,25 @@ The one-feed form from before still reads: `widgets.calendar` with `url`, `homeZ
 `horizonDays` is one feed named by its host, blue; `/api/v1/config` shows its address as far as the
 host. A config cannot have both.
 
-## On the wall
+## On the screen
 
 The events list (AHEAD) and the Countdown take **Calendar** among their sources, on by default; a
 widget's sources can leave it out ([events](/docs/widgets/events/),
 [countdown](/docs/widgets/countdown/)). The [Agenda](/docs/widgets/agenda/) lists today and the
 next days by day, from every feed or the ones you pick.
 
-![An Agenda screen over two calendars: today and tomorrow, each event with its time, its name and its calendar's colour](../../../assets/wall/agenda.webp)
+![An Agenda page over two calendars: today and tomorrow, each event with its time, its name and its calendar's colour](../../../assets/screen/agenda.webp)
 
 Each event shows its feed's colour as a small square or strip, always on black, so it reads at
-every hour of the day and night. The text stays in the screen's own colours. With two feeds or more
+every hour of the day and night. The text stays in the page's own colours. With two feeds or more
 an event also names its feed, where there is room. An event under way says **NOW** and when it
 ends; one over several days shows on each of them, and one begun yesterday counts as today's.
-Times are on the clock of the layout's place: the same event is at 16:00 on a wall in London and at
+Times are on the clock of the layout's place: the same event is at 16:00 on a screen in London and at
 11:00 on one in New York.
 
 ## How events are read
 
-| In the feed | On the wall |
+| In the feed | On the screen |
 |---|---|
 | An all-day event (`DTSTART` a date) | That calendar day, never shifted by a zone. `DTEND` is the day after the last; an event over several days shows on each |
 | A time in UTC (`...Z`) | That instant, on the clock of the layout's place |
@@ -167,7 +167,7 @@ A repeating event (`RRULE`) is worked out over the days shown:
 | Which days | `BYDAY` (`TU,TH`; in a monthly or yearly rule also `2MO`, the second Monday, or `-1FR`, the last Friday), `BYMONTHDAY` (`-1` is the month's last day), `BYMONTH`, `WKST` |
 | Exceptions | `EXDATE` in every form, one occurrence moved with `RECURRENCE-ID`, or cancelled with `STATUS:CANCELLED` |
 
-A repeat keeps its wall time when the clocks change: a 09:00 class stays at 09:00. A time the
+A repeat keeps its local time when the clocks change: a 09:00 class stays at 09:00. A time the
 clocks skip in spring is read as if they had not yet changed (02:30 on a 02:00 to 03:00 jump shows
 as 03:30); a time that happens twice in autumn is the earlier one.
 

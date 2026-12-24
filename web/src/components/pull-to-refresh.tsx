@@ -1,5 +1,5 @@
 /**
- * Pull to refresh on the Walls list (phones): arms only at the top after 16 px, off under
+ * Pull to refresh on the Screens list (phones): arms only at the top after 16 px, off under
  * sheets and while a drag is on, refetches without reloading, and says how it went. The
  * gesture's rules are in lib/pull.
  */

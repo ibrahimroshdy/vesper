@@ -1,9 +1,9 @@
 /**
- * A layout's rotation (spec B2 "Layout"; the Rotation mockup): every screen's real thumbnail with
+ * A layout's rotation (spec B2 "Layout"; the Rotation mockup): every page's real thumbnail with
  * its place in the loop and its dwell. Hold one to move it (a finger 300 ms, a mouse 6 px, the
  * keyboard Space and arrows); drag it into Off to switch it off, out of Off to switch it on. Tap
- * one for its Screen page. Play runs the loop at four times speed with the wall's slide. New
- * screen starts one from a template. Under the loop, what the whole layout shares: theme,
+ * one for its own page. Play runs the loop at four times speed with the screen's slide. New
+ * page starts one from a template. Under the loop, what the whole layout shares: theme,
  * formats, units and home. Every change applies at once with Undo (D9).
  */
 import {
@@ -25,7 +25,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 import { api, invalidateLayouts, useCatalog, useLayout, useTemplates, useTurns } from "../api";
 import { HubError } from "../api/client";
 import type { Catalog, Layout, LayoutDetail, Place } from "../api/types";
-import { MAX_SCREEN_NAME } from "../api/types";
+import { MAX_PAGE_NAME } from "../api/types";
 import { Plus } from "../components/icons";
 import { PlacePicker } from "../components/options/place-picker";
 import { MapDot } from "../components/options/option-control";
@@ -54,8 +54,8 @@ import { localTime, placeLine, placePrompt } from "../lib/places";
 import { loopWords, playing as plays } from "../lib/schedule";
 import { useUrlDetail } from "../lib/useUrlState";
 import { cn, plural } from "../lib/utils";
-import { addCustomScreen, screenTitle, withHome } from "../lib/widgets";
-import { THEMES } from "./wall";
+import { addCustomPage, pageTitle, withHome } from "../lib/widgets";
+import { THEMES } from "./screen";
 
 const OFF = "__off";
 
@@ -78,9 +78,9 @@ export default function LayoutPage() {
   const [params] = useSearchParams();
   const q = useLayout(slug);
   const catalog = useCatalog();
-  // The v1 link to a screen's sheet goes to its page now.
+  // The v1 link to a page's sheet goes to its page now.
   const old = params.get("screen");
-  if (old) return <Navigate to={`/layouts/${encodeURIComponent(slug)}/screens/${encodeURIComponent(old)}`} replace />;
+  if (old) return <Navigate to={`/layouts/${encodeURIComponent(slug)}/pages/${encodeURIComponent(old)}`} replace />;
   if (q.isPending || catalog.isPending) return <ListSkeleton rows={6} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />;
@@ -109,7 +109,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
   const remove = async () => {
     const ok = await confirm({
       title: `Delete ${d.name}?`,
-      body: "Its history and snapshots go with it. A layout a wall uses cannot be deleted.",
+      body: "Its history and snapshots go with it. A layout a screen uses cannot be deleted.",
       confirmLabel: "Delete layout",
       tone: "danger",
     });
@@ -151,7 +151,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-small font-bold text-mute">
           {loopWords(loop)}
-          {d.walls.length ? `, on ${d.walls.join(", ")}` : ", on no wall yet"}
+          {d.screens.length ? `, on ${d.screens.join(", ")}` : ", on no screen yet"}
         </p>
         <p className="text-small font-bold text-mute">Hold to move</p>
       </div>
@@ -160,12 +160,12 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
         detail={d}
         catalog={catalog}
         lit={lit}
-        skipped={turns.data ? l.rotation.filter((s) => s.enabled && !loop.some((p) => p.screen === s.screen)).map((s) => s.screen) : []}
-        onChange={(next, screen) => {
-          setLit(screen);
+        skipped={turns.data ? l.rotation.filter((s) => s.enabled && !loop.some((p) => p.page === s.page)).map((s) => s.page) : []}
+        onChange={(next, page) => {
+          setLit(page);
           void direct(next);
         }}
-        onNew={() => setCreating("screen")}
+        onNew={() => setCreating("page")}
       />
 
       <WholeLayout detail={d} catalog={catalog} onChange={(next) => void direct(next)} />
@@ -177,7 +177,7 @@ function Rotation({ detail: d, catalog }: { detail: LayoutDetail; catalog: Catal
         hold layouts to start from.
       </p>
 
-      <NewScreenSheet open={creating === "screen"} onClose={() => setCreating("")} detail={d} catalog={catalog} />
+      <NewPageSheet open={creating === "page"} onClose={() => setCreating("")} detail={d} catalog={catalog} />
       <PlaySheet open={!!playing} onClose={() => setPlaying("")} detail={d} catalog={catalog} />
       <RenameSheet open={sheet === "rename"} onClose={() => setSheet("")} detail={d} />
       <NameSheet
@@ -225,9 +225,9 @@ function Board({
   detail: LayoutDetail;
   catalog: Catalog;
   lit: string | null;
-  /** On, with nothing to show yet: walls skip them until there is. */
+  /** On, with nothing to show yet: screens skip them until there is. */
   skipped: string[];
-  onChange: (next: Layout, screen: string) => void;
+  onChange: (next: Layout, page: string) => void;
   onNew: () => void;
 }) {
   const l = d.layout;
@@ -238,21 +238,21 @@ function Board({
   );
   const on = l.rotation.filter((s) => s.enabled);
   const off = l.rotation.filter((s) => !s.enabled);
-  const name = (id: string) => (id === OFF ? "Off" : screenTitle(l, catalog, id));
-  const index = (id: string) => l.rotation.findIndex((s) => s.screen === id);
+  const name = (id: string) => (id === OFF ? "Off" : pageTitle(l, catalog, id));
+  const index = (id: string) => l.rotation.findIndex((s) => s.page === id);
 
   const onEnd = (e: DragEndEvent) => {
     dragEnded();
     const from = String(e.active.id);
     const to = e.over ? String(e.over.id) : null;
     if (!to || to === from) return;
-    const wasOn = l.rotation.find((s) => s.screen === from)?.enabled;
+    const wasOn = l.rotation.find((s) => s.page === from)?.enabled;
     if (to === OFF) {
       if (wasOn) onChange(patchSlot(l, from, { enabled: false }), from);
       return;
     }
     // Onto a tile in the loop: on, at its place. Onto a tile in Off: off, beside it.
-    const toOn = !!l.rotation.find((s) => s.screen === to)?.enabled;
+    const toOn = !!l.rotation.find((s) => s.page === to)?.enabled;
     let next = moveSlot(l, index(from), index(to));
     if (wasOn !== toOn) next = patchSlot(next, from, { enabled: toOn });
     onChange(next, from);
@@ -282,12 +282,12 @@ function Board({
     >
       <ol aria-label="Rotation" className="grid grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-3 xl:grid-cols-4">
         {on.map((s, i) => (
-          <Tile key={s.screen} slug={d.slug} layout={l} screen={s.screen} name={name(s.screen)} n={i + 1} dwell={s.dwell} lit={lit === s.screen} skipped={skipped.includes(s.screen)} />
+          <Tile key={s.page} slug={d.slug} layout={l} page={s.page} name={name(s.page)} n={i + 1} dwell={s.dwell} lit={lit === s.page} skipped={skipped.includes(s.page)} />
         ))}
       </ol>
       <OffTray>
         {off.map((s) => (
-          <Tile key={s.screen} slug={d.slug} layout={l} screen={s.screen} name={name(s.screen)} dwell={s.dwell} off small />
+          <Tile key={s.page} slug={d.slug} layout={l} page={s.page} name={name(s.page)} dwell={s.dwell} off small />
         ))}
         <li className="w-[calc(50%-5px)] md:w-40">
           <PlainButton
@@ -296,7 +296,7 @@ function Board({
             style={{ aspectRatio: "1280 / 800" }}
           >
             <Plus />
-            New screen
+            New page
           </PlainButton>
         </li>
       </OffTray>
@@ -325,7 +325,7 @@ function OffTray({ children }: { children: React.ReactNode }) {
 function Tile({
   slug,
   layout,
-  screen,
+  page,
   name,
   n,
   dwell,
@@ -336,7 +336,7 @@ function Tile({
 }: {
   slug: string;
   layout: Layout;
-  screen: string;
+  page: string;
   name: string;
   n?: number;
   dwell: number;
@@ -345,10 +345,10 @@ function Tile({
   small?: boolean;
   skipped?: boolean;
 }) {
-  const drag = useDraggable({ id: screen });
-  const drop = useDroppable({ id: screen });
+  const drag = useDraggable({ id: page });
+  const drop = useDroppable({ id: page });
   const t = drag.transform;
-  // The click that ends a drag lands on the tile it carried; it must not open the screen.
+  // The click that ends a drag lands on the tile it carried; it must not open the page.
   const endedAt = useRef(0);
   const was = useRef(false);
   useEffect(() => {
@@ -356,11 +356,11 @@ function Tile({
     was.current = drag.isDragging;
   }, [drag.isDragging]);
   const navigate = useNavigate();
-  const open = () => navigate(`/layouts/${encodeURIComponent(slug)}/screens/${encodeURIComponent(screen)}`, { viewTransition: true });
+  const open = () => navigate(`/layouts/${encodeURIComponent(slug)}/pages/${encodeURIComponent(page)}`, { viewTransition: true });
   return (
     <li
       ref={drop.setNodeRef}
-      data-screen={screen}
+      data-page={page}
       className={cn(
         "relative min-w-0",
         small && "w-[calc(50%-5px)] md:w-40",
@@ -374,18 +374,18 @@ function Tile({
         ref={drag.setNodeRef}
         {...drag.listeners}
         {...drag.attributes}
-        aria-label={`${name}, ${off ? "off" : `${n} in the loop, ${dwell} seconds`}${skipped ? ", nothing to show yet, so walls skip it" : ""}. Open it, or hold to move`}
+        aria-label={`${name}, ${off ? "off" : `${n} in the loop, ${dwell} seconds`}${skipped ? ", nothing to show yet, so screens skip it" : ""}. Open it, or hold to move`}
         aria-roledescription="sortable"
         aria-pressed={undefined}
         className="grid w-full touch-manipulation gap-1"
         onClick={() => {
-          // The click that ends a drag lands on the tile it carried; it does not open the screen.
+          // The click that ends a drag lands on the tile it carried; it does not open the page.
           if (drag.isDragging || dragBusy() || Date.now() - endedAt.current < 500) return;
           open();
         }}
       >
         <span className="relative block">
-          <Thumb slug={slug} layout={layout} screen={screen} alt="" off={off} />
+          <Thumb slug={slug} layout={layout} page={page} alt="" off={off} />
           {n !== undefined && (
             <span className={cn("absolute left-0 top-0 px-1.5 py-0.5 text-label", lit ? "bg-yellow text-ink" : "bg-black text-white")}>{n}</span>
           )}
@@ -394,7 +394,7 @@ function Tile({
           <span className={cn("min-w-0", off && "text-mute")}>{name}</span>
           {!off && <span className="font-bold">{dwell} s</span>}
         </span>
-        {skipped && <span className="text-small text-mute">Nothing to show yet, so walls skip it</span>}
+        {skipped && <span className="text-small text-mute">Nothing to show yet, so screens skip it</span>}
       </PlainButton>
     </li>
   );
@@ -489,7 +489,7 @@ function WholeLayout({ detail: d, catalog, onChange }: { detail: LayoutDetail; c
   );
 }
 
-/* ---------- a new screen ---------- */
+/* ---------- a new page ---------- */
 
 function TemplateShape({ catalog, id }: { catalog: Catalog; id: string }) {
   const t = catalog.templates.find((x) => x.id === id);
@@ -505,7 +505,7 @@ function TemplateShape({ catalog, id }: { catalog: Catalog; id: string }) {
 
 const NEW_TEMPLATES = ["hero", "hero-3", "grid-2x2"];
 
-function NewScreenSheet({ open, onClose, detail: d, catalog }: { open: boolean; onClose: () => void; detail: LayoutDetail; catalog: Catalog }) {
+function NewPageSheet({ open, onClose, detail: d, catalog }: { open: boolean; onClose: () => void; detail: LayoutDetail; catalog: Catalog }) {
   const [template, setTemplate] = useState("hero-3");
   const [name, setName] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -518,16 +518,16 @@ function NewScreenSheet({ open, onClose, detail: d, catalog }: { open: boolean; 
       setErr(null);
     }
   }, [open]);
-  const shown = catalog.templates.filter((t) => NEW_TEMPLATES.includes(t.id) || !catalog.screens.some((s) => s.template === t.id));
-  const tooLong = [...name].length > MAX_SCREEN_NAME;
+  const shown = catalog.templates.filter((t) => NEW_TEMPLATES.includes(t.id) || !catalog.pages.some((s) => s.template === t.id));
+  const tooLong = [...name].length > MAX_PAGE_NAME;
   const create = async () => {
     setBusy(true);
     try {
-      const { layout, id } = addCustomScreen(d.layout, catalog, template, name.trim());
-      const r = await apply(d, layout, `New screen ${name.trim()}`);
+      const { layout, id } = addCustomPage(d.layout, catalog, template, name.trim());
+      const r = await apply(d, layout, `New page ${name.trim()}`);
       if (r.ok) {
         // In the sheet's own place: closing it first is a step back, which would take this one back.
-        navigate(`/layouts/${encodeURIComponent(d.slug)}/screens/${encodeURIComponent(id)}`, { viewTransition: true, replace: true });
+        navigate(`/layouts/${encodeURIComponent(d.slug)}/pages/${encodeURIComponent(id)}`, { viewTransition: true, replace: true });
       } else setErr(r.message);
     } catch (e) {
       setErr(errorMessage(e));
@@ -540,7 +540,7 @@ function NewScreenSheet({ open, onClose, detail: d, catalog }: { open: boolean; 
       open={open}
       onClose={onClose}
       closeOnBack={false}
-      title="New screen"
+      title="New page"
       dirty={!!name}
       onSubmit={() => void create()}
       footer={
@@ -567,11 +567,11 @@ function NewScreenSheet({ open, onClose, detail: d, catalog }: { open: boolean; 
           label="Name"
           placeholder="Kitchen"
           value={name}
-          maxLength={MAX_SCREEN_NAME}
+          maxLength={MAX_PAGE_NAME}
           autoCapitalize="words"
           enterKeyHint="done"
           onChange={(e) => setName(e.target.value)}
-          hint={`Its tab on the wall, up to ${MAX_SCREEN_NAME} letters. Every part starts with a widget that fits; change them on the next page.`}
+          hint={`Its tab on the screen, up to ${MAX_PAGE_NAME} letters. Every part starts with a widget that fits; change them on the next page.`}
           error={tooLong ? "Too long" : err}
         />
       </div>
@@ -610,26 +610,26 @@ function PlaySheet({ open, onClose, detail: d, catalog }: { open: boolean; onClo
           <div className="relative w-full overflow-hidden bg-black" style={{ aspectRatio: "1280 / 800" }}>
             {was && (
               <span key={`was-${prev}-${i}`} className="v-slide-out absolute inset-0">
-                <Thumb slug={d.slug} layout={d.layout} screen={was.screen} alt="" />
+                <Thumb slug={d.slug} layout={d.layout} page={was.page} alt="" />
               </span>
             )}
             <span key={`cur-${i}`} className={cn("absolute inset-0", was && "v-slide-in")}>
-              <Thumb slug={d.slug} layout={d.layout} screen={cur.screen} alt={`${screenTitle(d.layout, catalog, cur.screen)}, playing`} />
+              <Thumb slug={d.slug} layout={d.layout} page={cur.page} alt={`${pageTitle(d.layout, catalog, cur.page)}, playing`} />
             </span>
           </div>
           <p className="text-body font-black" aria-live="polite">
-            {screenTitle(d.layout, catalog, cur.screen)}, {cur.dwell} s on the wall
+            {pageTitle(d.layout, catalog, cur.page)}, {cur.dwell} s on the screen
           </p>
           <ol aria-label="Loop" className="flex flex-wrap gap-1.5">
             {on.map((s, k) => (
-              <li key={s.screen} className={cn("px-2 py-1 text-label", k === i % on.length ? "bg-yellow text-ink" : "bg-black text-white")}>
-                {screenTitle(d.layout, catalog, s.screen)}
+              <li key={s.page} className={cn("px-2 py-1 text-label", k === i % on.length ? "bg-yellow text-ink" : "bg-black text-white")}>
+                {pageTitle(d.layout, catalog, s.page)}
               </li>
             ))}
           </ol>
         </div>
       ) : (
-        <p className="text-body">No screen is on. Switch one on first.</p>
+        <p className="text-body">No page is on. Switch one on first.</p>
       )}
     </Sheet>
   );
@@ -748,7 +748,7 @@ function ApplyTemplateSheet({ open, onClose, detail }: { open: boolean; onClose:
     if (!t) return;
     const ok = await confirm({
       title: `Apply ${t.name} to ${detail.name}?`,
-      body: `It replaces the whole layout${detail.walls.length ? ` on ${plural(detail.walls.length, "wall")}` : ""}. The change is a new version, so Undo and History can bring this one back.`,
+      body: `It replaces the whole layout${detail.screens.length ? ` on ${plural(detail.screens.length, "screen")}` : ""}. The change is a new version, so Undo and History can bring this one back.`,
       confirmLabel: "Apply template",
     });
     if (!ok) return;

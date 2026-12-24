@@ -95,7 +95,7 @@ export function SearchField({
 }: {
   value: string;
   onChange: (v: string) => void;
-  /** Says what is searched: "Search walls". */
+  /** Says what is searched: "Search screens". */
   label: string;
   className?: string;
   autoFocus?: boolean;

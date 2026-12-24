@@ -1,6 +1,6 @@
 //! Config: one YAML file, validated at load. The process refuses to start on
-//! anything invalid, naming the offending key (a half-configured screen is
-//! worse than no screen); a key it does not know is ignored, with a warning.
+//! anything invalid, naming the offending key (a half-configured page is
+//! worse than no page); a key it does not know is ignored, with a warning.
 
 use chrono_tz::Tz;
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
@@ -93,7 +93,7 @@ pub struct HomelabCfg {
 pub struct HostCfg {}
 
 /// Photos (decisions D41 to D47): from Immich albums, a folder the hub can read, or both. The
-/// hub lists them, prepares each at the wall's size and keeps the prepared pictures on disk
+/// hub lists them, prepares each at the screen's size and keeps the prepared pictures on disk
 /// under `DATA_DIR`, at most `cacheMb` of them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -198,11 +198,11 @@ pub struct CalendarsCfg {
 
 /// One feed. Its URL comes from `url`, or from the environment variable `urlEnv` names (read
 /// once at start), so a private feed's link can live in a secret rather than the config file.
-/// Neither ever leaves the hub: `/api/v1/config` drops `url`, and the wall gets only the name.
+/// Neither ever leaves the hub: `/api/v1/config` drops `url`, and the screen gets only the name.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FeedCfg {
-    /// Short, shown on the wall next to the feed's events.
+    /// Short, shown on the screen next to the feed's events.
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
@@ -216,7 +216,7 @@ pub struct FeedCfg {
     pub resolved: String,
 }
 
-/// The longest feed name the wall has room for, and the most feeds the hub reads.
+/// The longest feed name the screen has room for, and the most feeds the hub reads.
 pub const FEED_NAME_MAX: usize = 16;
 pub const FEEDS_MAX: usize = 8;
 
@@ -1285,7 +1285,7 @@ widgets: {}
             k("name")
         );
         assert_eq!(
-            one("{name: 'A name far too long for the wall', url: 'https://calendar.example.com/b.ics'}"),
+            one("{name: 'A name far too long for the screen', url: 'https://calendar.example.com/b.ics'}"),
             k("name")
         );
         assert_eq!(

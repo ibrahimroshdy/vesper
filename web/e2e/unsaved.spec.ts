@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await reset(page);
 });
 
-const WEATHER = "/layouts/living-room/screens/weather";
+const WEATHER = "/layouts/living-room/pages/weather";
 const question = (page: Page) => page.getByRole("dialog", { name: "Throw away this change?" });
 const rain = (page: Page) => editor(page, /^Tiles/).getByRole("button", { name: "Rain", exact: true });
 const applyButton = (page: Page) => editor(page).getByRole("button", { name: /^Apply/ });
@@ -44,7 +44,7 @@ test("a change made elsewhere survives an edit that was open before it", async (
   await expect.poll(async () => (await live(page)).rev).toBe(3);
   const after = await live(page);
   expect(after.layout.theme).toBe("night");
-  expect(after.layout.screens.weather!.regions.tiles!.options.show).not.toContain("rain");
+  expect(after.layout.pages.weather!.regions.tiles!.options.show).not.toContain("rain");
 });
 
 test("Throw away throws the edit away", async ({ page }) => {
@@ -77,14 +77,14 @@ test("Throw away closes a naming sheet, and Back is not left pointing at it", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/layouts\/living-room$/);
 
-  await page.goto("/walls");
-  await page.getByRole("button", { name: "Claim a wall" }).first().click();
-  const claim = page.getByRole("dialog", { name: "Claim a wall" });
+  await page.goto("/screens");
+  await page.getByRole("button", { name: "Claim a screen" }).first().click();
+  const claim = page.getByRole("dialog", { name: "Claim a screen" });
   await claim.getByLabel("Name").fill("Hall");
   await claim.getByRole("button", { name: "Close" }).click();
   await question(page).getByRole("button", { name: "Throw away" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/walls$/);
+  await expect(page).toHaveURL(/\/screens$/);
 });
 
 test("Back asks before it loses an edit, as often as it is pressed", async ({ page }) => {
@@ -130,7 +130,7 @@ test("a sheet dragged down with an edit in it asks, and comes back", async ({ pa
   await expect(rain(page)).toHaveAttribute("aria-pressed", "false");
 });
 
-test("the desktop's other ways out ask too: Escape, a screen in the rotation, the sidebar", async ({ page }) => {
+test("the desktop's other ways out ask too: Escape, a page in the rotation, the sidebar", async ({ page }) => {
   test.skip(!isDesk(page), "the three-pane editor");
   await edited(page);
   await page.locator("body").press("Escape");
@@ -139,7 +139,7 @@ test("the desktop's other ways out ask too: Escape, a screen in the rotation, th
 
   await page.getByRole("complementary", { name: "Rotation" }).getByRole("link", { name: /SKY/ }).click();
   await question(page).getByRole("button", { name: "Keep editing" }).click();
-  await expect(page).toHaveURL(/screens\/weather/);
+  await expect(page).toHaveURL(/pages\/weather/);
   await expect(rain(page)).toHaveAttribute("aria-pressed", "false");
 
   await page.getByRole("link", { name: "History" }).first().click();
@@ -163,15 +163,15 @@ test("a session that ends in the middle of an edit keeps it through the sign-in"
   await expect(rain(page)).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a new screen and a new layout open when they are made", async ({ page }) => {
+test("a new page and a new layout open when they are made", async ({ page }) => {
   await signIn(page, "/layouts/living-room");
-  await page.getByRole("button", { name: "New screen" }).click();
-  const s = page.getByRole("dialog", { name: "New screen" });
+  await page.getByRole("button", { name: "New page" }).click();
+  const s = page.getByRole("dialog", { name: "New page" });
   await s.getByLabel("Name").fill("Eid");
   await s.getByRole("button", { name: "Make it" }).click();
-  await expect(page).toHaveURL(/\/layouts\/living-room\/screens\/custom-1$/);
+  await expect(page).toHaveURL(/\/layouts\/living-room\/pages\/custom-1$/);
   await page.waitForTimeout(300);
-  await expect(page).toHaveURL(/\/layouts\/living-room\/screens\/custom-1$/);
+  await expect(page).toHaveURL(/\/layouts\/living-room\/pages\/custom-1$/);
 
   await page.goto("/layouts");
   await page.getByRole("button", { name: "New layout" }).first().click();

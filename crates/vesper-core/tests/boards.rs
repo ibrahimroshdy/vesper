@@ -1,12 +1,12 @@
-//! The boards of the wall (WORLD, HOMELAB, the agenda, AHEAD, MARKETS) on data a real home sends
+//! The boards of the screen (WORLD, HOMELAB, the agenda, AHEAD, MARKETS) on data a real home sends
 //! them: many cities, long names, old readings, other alphabets, currencies. Every sweep runs in
-//! both clock formats, at the three text sizes and on four screens, and asks the same thing: no
+//! both clock formats, at the three text sizes and on four pages, and asks the same thing: no
 //! word over another, none outside the widget that drew it.
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use vesper_core::font::can_draw;
 use vesper_core::palette::{Palette, Rgb};
-use vesper_core::scene::{Link, Model, Renderer, Screen, TextBox};
+use vesper_core::scene::{Link, Model, Page, Renderer, TextBox};
 use vesper_types::{Layout, WidgetSet};
 
 const SIZES: [(u32, u32); 4] = [(1280, 800), (1920, 1080), (1024, 600), (1080, 1920)];
@@ -41,24 +41,24 @@ fn layout(v: Value) -> Layout {
     l
 }
 
-/// One wall to draw.
+/// One screen to draw.
 #[derive(Clone, Copy)]
-struct Wall<'a> {
+struct Screen<'a> {
     l: &'a Layout,
     w: &'a WidgetSet,
-    screen: Screen,
+    page: Page,
     now: f64,
     size: (u32, u32),
     scale: f32,
     link: Link,
 }
 
-impl<'a> Wall<'a> {
-    fn new(l: &'a Layout, w: &'a WidgetSet, screen: Screen, iso: &str) -> Self {
-        Wall {
+impl<'a> Screen<'a> {
+    fn new(l: &'a Layout, w: &'a WidgetSet, page: Page, iso: &str) -> Self {
+        Screen {
             l,
             w,
-            screen,
+            page,
             now: t(iso),
             size: (1280, 800),
             scale: 1.0,
@@ -69,7 +69,7 @@ impl<'a> Wall<'a> {
     fn draw(self) -> (Renderer, Vec<TextBox>) {
         let mut m = Model::new(self.now, self.l, self.w);
         m.rev = 1;
-        m.pin = Some(self.screen);
+        m.pin = Some(self.page);
         m.link = self.link;
         let mut r = Renderer::with_scale(self.size.0, self.size.1, self.scale);
         r.record_text(true);
@@ -124,8 +124,8 @@ fn tidy(b: &[TextBox], what: &str) {
     }
 }
 
-/// `tidy` on every size of screen and text, in both clock formats.
-fn sweep(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str, what: &str) {
+/// `tidy` on every size of page and text, in both clock formats.
+fn sweep(l: &Layout, w: &WidgetSet, page: Page, iso: &str, what: &str) {
     for clock in [
         vesper_types::ClockFormat::H24,
         vesper_types::ClockFormat::H12,
@@ -134,13 +134,13 @@ fn sweep(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str, what: &str) {
         l.formats.clock = clock;
         for size in SIZES {
             for scale in SCALES {
-                let wall = Wall {
+                let screen = Screen {
                     size,
                     scale,
-                    ..Wall::new(&l, w, screen, iso)
+                    ..Screen::new(&l, w, page, iso)
                 };
                 tidy(
-                    &wall.draw().1,
+                    &screen.draw().1,
                     &format!("{what}, {clock:?}, {size:?} at {scale}"),
                 );
             }
@@ -183,7 +183,7 @@ fn world(home: City, cities: &[City]) -> Layout {
     layout(json!({
         "home": place(&home),
         "zones": {"home": home.3, "strip": []},
-        "screens": {"world": {"template": "map", "regions": {
+        "pages": {"world": {"template": "map", "regions": {
             "map": {"kind": "world-map", "options": {"cities": list}},
             "cities": {"kind": "city-clocks", "options": {"cities": list}},
         }}},
@@ -224,10 +224,10 @@ fn the_maps_labels_never_cover_each_other_or_leave_the_map() {
             l.formats.clock = clock;
             for size in SIZES {
                 for scale in SCALES {
-                    let (_, b) = Wall {
+                    let (_, b) = Screen {
                         size,
                         scale,
-                        ..Wall::new(&l, &w, Screen::World, "2026-10-22T18:30:00Z")
+                        ..Screen::new(&l, &w, Page::World, "2026-10-22T18:30:00Z")
                     }
                     .draw();
                     let what = format!("{name}, {clock:?}, {size:?} at {scale}");
@@ -300,7 +300,7 @@ fn the_city_cards_keep_their_words_apart() {
         sweep(
             &world(home, cities),
             &w,
-            Screen::World,
+            Page::World,
             "2026-10-22T18:30:00Z",
             what,
         );
@@ -311,9 +311,9 @@ fn the_city_cards_keep_their_words_apart() {
 fn a_difference_of_quarter_hours_says_its_minutes() {
     let w = WidgetSet::default();
     let l = world(SINGAPORE, &[KATHMANDU, KOLKATA, SAIGON, SYDNEY, SINGAPORE]);
-    let wall = Wall::new(&l, &w, Screen::World, "2026-10-22T05:00:00Z");
+    let screen = Screen::new(&l, &w, Page::World, "2026-10-22T05:00:00Z");
     for size in [(1920, 1080), (1280, 800)] {
-        let (_, b) = Wall { size, ..wall }.draw();
+        let (_, b) = Screen { size, ..screen }.draw();
         for rel in [
             "2 h 15 m behind",
             "2 h 30 m behind",
@@ -383,8 +383,8 @@ fn old_checks_are_not_good_news() {
     let monday = "2026-10-19T09:30:00Z";
     let p = pal(NOON);
     let draw = |w: &WidgetSet| {
-        let wall = Wall::new(&l, w, Screen::Homelab, NOON);
-        (wall.field(), wall.draw().1)
+        let screen = Screen::new(&l, w, Page::Homelab, NOON);
+        (screen.field(), screen.draw().1)
     };
 
     // Both sources silent since Monday.
@@ -458,29 +458,29 @@ fn old_checks_are_not_good_news() {
     assert!(joined(&b).contains("5 of 5 services up"), "{}", joined(&b));
 }
 
-/// A wall that has lost the hub: its own chip says so, and HOMELAB names the hub, not Gatus.
+/// A screen that has lost the hub: its own chip says so, and HOMELAB names the hub, not Gatus.
 #[test]
-fn a_wall_without_its_hub_does_not_vouch_for_the_homelab() {
+fn a_screen_without_its_hub_does_not_vouch_for_the_homelab() {
     let l = Layout::default();
     let w = lab(&[checks(&SERVICES, 1), cluster(&NODES, &[])]);
-    let mut wall = Wall::new(&l, &w, Screen::Homelab, "2026-10-22T10:30:00Z");
-    wall.link = Link::Offline {
+    let mut screen = Screen::new(&l, &w, Page::Homelab, "2026-10-22T10:30:00Z");
+    screen.link = Link::Offline {
         last_ok: Some(t(NOON)),
     };
-    let (_, b) = wall.draw();
+    let (_, b) = screen.draw();
     let all = joined(&b);
-    assert_eq!(wall.field(), pal("2026-10-22T10:30:00Z").paper, "{all}");
+    assert_eq!(screen.field(), pal("2026-10-22T10:30:00Z").paper, "{all}");
     assert!(all.contains("No answer from the hub since 12:30"), "{all}");
     assert!(all.contains("OFFLINE"), "{all}");
     assert!(!all.contains("1 DOWN"), "{all}");
     tidy(&b, "offline");
     // Just lost: what was down still counts, beside the OFFLINE chip.
-    wall.now = t(NOON) + 120.0;
+    screen.now = t(NOON) + 120.0;
     for size in SIZES {
         for scale in SCALES {
-            wall.size = size;
-            wall.scale = scale;
-            let (_, b) = wall.draw();
+            screen.size = size;
+            screen.scale = scale;
+            let (_, b) = screen.draw();
             assert!(has(&b, "1 DOWN"), "{}", joined(&b));
             let bar: Vec<&TextBox> = b.iter().filter(|t| t.y < 60.0).collect();
             for (i, a) in bar.iter().enumerate() {
@@ -531,10 +531,10 @@ fn the_headline_is_whole_however_small_the_strip() {
     ] {
         for size in SIZES {
             for scale in SCALES {
-                let (_, b) = Wall {
+                let (_, b) = Screen {
                     size,
                     scale,
-                    ..Wall::new(&l, &w, Screen::Homelab, NOON)
+                    ..Screen::new(&l, &w, Page::Homelab, NOON)
                 }
                 .draw();
                 // The headline's is the first region drawn.
@@ -565,7 +565,7 @@ fn old_checks_do_not_bring_homelab_round_more_often() {
         for s in 0..14 * 32 {
             let m = Model::new(t(NOON) + s as f64, &l, w);
             let sch = vesper_core::scene::schedule(&m);
-            if last != Some(sch.index) && sch.screen == Screen::Homelab {
+            if last != Some(sch.index) && sch.page == Page::Homelab {
                 n += 1;
             }
             last = Some(sch.index);
@@ -574,7 +574,7 @@ fn old_checks_do_not_bring_homelab_round_more_often() {
     };
     assert!(turns(&old) <= 5, "{}", turns(&old));
     assert!(turns(&down) >= 10, "{}", turns(&down));
-    let (_, b) = Wall::new(&l, &old, Screen::Now, NOON).draw();
+    let (_, b) = Screen::new(&l, &old, Page::Now, NOON).draw();
     assert!(!joined(&b).contains("DOWN"), "{}", joined(&b));
 }
 
@@ -591,15 +591,15 @@ fn the_field_is_amber_whenever_something_needs_a_look() {
         let mut c = cluster(&NODES, &[]);
         c["payload"]["nodes"][0][at] = json!(v);
         let w = lab(&[checks(&SERVICES, 0), c]);
-        let wall = Wall::new(&l, &w, Screen::Homelab, NOON);
-        let b = wall.draw().1;
+        let screen = Screen::new(&l, &w, Page::Homelab, NOON);
+        let b = screen.draw().1;
         let all = joined(&b);
         let p = pal(NOON);
         if chip.is_empty() {
-            assert_eq!(wall.field(), p.green, "{what}: {all}");
+            assert_eq!(screen.field(), p.green, "{what}: {all}");
             assert!(all.contains("NOTHING NEEDS A LOOK"), "{what}: {all}");
         } else {
-            assert_eq!(wall.field(), p.amber, "{what}: {all}");
+            assert_eq!(screen.field(), p.amber, "{what}: {all}");
             assert!(has(&b, "NEEDS A LOOK") && has(&b, chip), "{what}: {all}");
         }
     }
@@ -608,15 +608,15 @@ fn the_field_is_amber_whenever_something_needs_a_look() {
     c["payload"]["proxmox"] = json!({"name": "pve", "cpuPct": 20, "memPct": 93, "diskPct": 10,
         "guestsRunning": 1, "guestsTotal": 1, "uptimeS": 300});
     let w = lab(&[checks(&SERVICES, 0), c]);
-    let wall = Wall::new(&l, &w, Screen::Homelab, NOON);
-    assert_eq!(wall.field(), pal(NOON).amber);
+    let screen = Screen::new(&l, &w, Page::Homelab, NOON);
+    assert_eq!(screen.field(), pal(NOON).amber);
 }
 
 #[test]
 fn no_checks_is_not_none_of_none() {
     let l = Layout::default();
     let w = lab(&[checks(&[], 0), cluster(&NODES, &[])]);
-    let all = joined(&Wall::new(&l, &w, Screen::Homelab, NOON).draw().1);
+    let all = joined(&Screen::new(&l, &w, Page::Homelab, NOON).draw().1);
     assert!(
         all.contains("No checks yet, 55 of 55 pods running"),
         "{all}"
@@ -625,7 +625,7 @@ fn no_checks_is_not_none_of_none() {
     c["payload"]["podsRunning"] = json!(0);
     c["payload"]["podsTotal"] = json!(0);
     let w = lab(&[checks(&[], 0), c]);
-    let all = joined(&Wall::new(&l, &w, Screen::Homelab, NOON).draw().1);
+    let all = joined(&Screen::new(&l, &w, Page::Homelab, NOON).draw().1);
     assert!(
         all.contains("No checks yet") && !all.contains("0 of 0"),
         "{all}"
@@ -669,7 +669,7 @@ fn long_names_stay_in_their_cards() {
     ] {
         for down in [0, 3] {
             let w = lab(&[checks(&long, down), cluster(&nodes, &[alert])]);
-            sweep(&l, &w, Screen::Homelab, NOON, what);
+            sweep(&l, &w, Page::Homelab, NOON, what);
         }
     }
     // Old readings say so within the same room.
@@ -677,7 +677,7 @@ fn long_names_stay_in_their_cards() {
         since(checks(&long, 1), "2026-10-19T09:30:00Z"),
         since(cluster(&NODES, &[alert]), "2026-10-19T09:37:00Z"),
     ]);
-    sweep(&l, &w, Screen::Homelab, NOON, "old");
+    sweep(&l, &w, Page::Homelab, NOON, "old");
 }
 
 /// Gatus has no result for a check it has only just been given: neither up nor down.
@@ -692,8 +692,8 @@ fn a_check_with_no_result_yet_is_neither_up_nor_down() {
             c["payload"]["checks"][i]["status"] = json!("UNKNOWN");
         }
         let w = lab(&[c, cluster(&NODES, &[])]);
-        let wall = Wall::new(&l, &w, Screen::Homelab, NOON);
-        (wall.field(), wall.draw().1)
+        let screen = Screen::new(&l, &w, Page::Homelab, NOON);
+        (screen.field(), screen.draw().1)
     };
     let (field, b) = draw(0, 1);
     let all = joined(&b);
@@ -728,20 +728,20 @@ fn a_check_with_no_result_yet_is_neither_up_nor_down() {
     }
 }
 
-/// The checks alone on a screen of their own: nothing else there says that they are old.
+/// The checks alone on a page of their own: nothing else there says that they are old.
 #[test]
 fn old_checks_on_their_own_say_when_they_are_from() {
     let l = layout(json!({
         "custom": [{"id": "custom-1", "name": "Checks", "template": "grid-2x2"}],
-        "screens": {"custom-1": {"regions": {"a": {"kind": "service-checks", "options": {}}}}},
-        "rotation": [{"screen": "custom-1", "enabled": true, "dwell": 14}],
+        "pages": {"custom-1": {"regions": {"a": {"kind": "service-checks", "options": {}}}}},
+        "rotation": [{"page": "custom-1", "enabled": true, "dwell": 14}],
     }));
     let w = lab(&[since(checks(&SERVICES, 1), "2026-10-19T09:30:00Z")]);
-    let (_, b) = Wall::new(&l, &w, Screen::Custom(1), NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Custom(1), NOON).draw();
     assert!(has(&b, "as of Mon 12:30"), "{}", joined(&b));
-    sweep(&l, &w, Screen::Custom(1), NOON, "old checks alone");
+    sweep(&l, &w, Page::Custom(1), NOON, "old checks alone");
     let w = lab(&[checks(&SERVICES, 1)]);
-    let (_, b) = Wall::new(&l, &w, Screen::Custom(1), NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Custom(1), NOON).draw();
     assert!(!joined(&b).contains("as of"), "{}", joined(&b));
 }
 
@@ -756,9 +756,9 @@ fn a_shortened_name_is_still_its_own() {
     ];
     let w = lab(&[checks(&SERVICES, 0), cluster(&nodes, &[])]);
     for scale in SCALES {
-        let (_, b) = Wall {
+        let (_, b) = Screen {
             scale,
-            ..Wall::new(&l, &w, Screen::Homelab, NOON)
+            ..Screen::new(&l, &w, Page::Homelab, NOON)
         }
         .draw();
         let all = joined(&b);
@@ -792,9 +792,9 @@ fn item(title: &str, day: &str, time: Option<&str>, until: Option<(&str, &str)>)
 fn agenda() -> Layout {
     layout(json!({
         "custom": [{"id": "custom-1", "name": "Agenda", "template": "hero"}],
-        "screens": {"custom-1": {"regions": {"hero": {"kind": "agenda", "options": {"days": 7}}}}},
-        "rotation": [{"screen": "custom-1", "enabled": true, "dwell": 14},
-            {"screen": "ahead", "enabled": true, "dwell": 14}],
+        "pages": {"custom-1": {"regions": {"hero": {"kind": "agenda", "options": {"days": 7}}}}},
+        "rotation": [{"page": "custom-1", "enabled": true, "dwell": 14},
+            {"page": "ahead", "enabled": true, "dwell": 14}],
     }))
 }
 
@@ -807,7 +807,7 @@ fn now_is_said_on_todays_row_only() {
         Some("09:00"),
         Some(("2026-10-24", "17:00"))
     )]));
-    let (_, b) = Wall::new(&l, &w, Screen::Custom(1), NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Custom(1), NOON).draw();
     let words: Vec<&str> = b
         .iter()
         .filter(|t| t.region.is_some())
@@ -828,7 +828,7 @@ fn now_is_said_on_todays_row_only() {
         ]
     );
     // AHEAD lists it once, under way; its end is another day's, and says which.
-    let (_, b) = Wall::new(&l, &w, Screen::Ahead, NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Ahead, NOON).draw();
     assert!(has(&b, "NOW"), "{}", joined(&b));
     assert!(has(&b, "UNTIL SAT 17:00"), "{}", joined(&b));
     let w = calendar(json!([item(
@@ -837,7 +837,7 @@ fn now_is_said_on_todays_row_only() {
         Some("09:00"),
         Some(("2026-10-22", "17:00"))
     )]));
-    let (_, b) = Wall::new(&l, &w, Screen::Ahead, NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Ahead, NOON).draw();
     assert!(has(&b, "UNTIL 17:00"), "{}", joined(&b));
 }
 
@@ -851,8 +851,8 @@ fn titles_in_any_alphabet_leave_no_empty_boxes() {
         item("Sinh nhật bà Nguyễn", "2026-10-24", None, None),
     ]));
     let l = agenda();
-    for screen in [Screen::Custom(1), Screen::Ahead] {
-        let (_, b) = Wall::new(&l, &w, screen, NOON).draw();
+    for page in [Page::Custom(1), Page::Ahead] {
+        let (_, b) = Screen::new(&l, &w, page, NOON).draw();
         tidy(&b, "titles");
         for want in [
             "Event",
@@ -863,7 +863,7 @@ fn titles_in_any_alphabet_leave_no_empty_boxes() {
             assert!(has(&b, want), "{want}: {}", joined(&b));
         }
         assert_eq!(b.iter().filter(|t| t.text == "Event").count(), 2);
-        sweep(&l, &w, screen, NOON, "titles");
+        sweep(&l, &w, page, NOON, "titles");
     }
 }
 
@@ -875,11 +875,11 @@ fn a_tick_is_a_full_redraw_as_the_checks_turn_old() {
         since(checks(&SERVICES, 1), "2026-10-22T09:25:10.500Z"),
         cluster(&NODES, &[]),
     ]);
-    for screen in [Screen::Homelab, Screen::Now] {
+    for page in [Page::Homelab, Page::Now] {
         let model = |now: f64| {
             let mut m = Model::new(now, &l, &w);
             m.rev = 1;
-            m.pin = Some(screen);
+            m.pin = Some(page);
             m
         };
         let mut part = Renderer::new(640, 400);
@@ -887,7 +887,7 @@ fn a_tick_is_a_full_redraw_as_the_checks_turn_old() {
         part.render(&model(t(NOON) + 11.0));
         let mut full = Renderer::new(640, 400);
         full.render(&model(t(NOON) + 11.0));
-        assert!(part.rgba() == full.rgba(), "{screen:?}");
+        assert!(part.rgba() == full.rgba(), "{page:?}");
     }
 }
 
@@ -897,12 +897,12 @@ fn a_tick_is_a_full_redraw_with_letters_the_fonts_lack() {
     let mut l = world(("Łódź 🏠", 51.76, 19.46, "Europe/Warsaw"), &[TOKYO]);
     l.home.as_mut().unwrap().country = "Česko".into();
     let w = live();
-    for screen in Screen::ALL {
+    for page in Page::ALL {
         let model = |now: f64| {
             let mut m = Model::new(now, &l, &w);
             m.rev = 1;
-            m.pin = Some(screen);
-            m.wall = Some("Küche šťáva 🍳");
+            m.pin = Some(page);
+            m.screen = Some("Küche šťáva 🍳");
             m
         };
         let mut part = Renderer::new(640, 400);
@@ -910,7 +910,7 @@ fn a_tick_is_a_full_redraw_with_letters_the_fonts_lack() {
         assert!(!part.render(&model(t(NOON) + 11.0)).full);
         let mut full = Renderer::new(640, 400);
         full.render(&model(t(NOON) + 11.0));
-        assert!(part.rgba() == full.rgba(), "{screen:?}");
+        assert!(part.rgba() == full.rgba(), "{page:?}");
     }
 }
 
@@ -929,7 +929,7 @@ fn countries_take_their_article() {
         ]}}),
     );
     let l = Layout::default();
-    let (_, b) = Wall::new(&l, &w, Screen::Ahead, NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Ahead, NOON).draw();
     for want in [
         "Public holiday in the United Kingdom",
         "Public holiday in the United States, the Netherlands and France",
@@ -984,7 +984,7 @@ fn a_price_has_the_figures_it_needs() {
         ("HG=F", "CMX", 4.5125, 0.004, 0.09, false, at),
         ("^NDX", "US", 999.996, 0.0, 0.0, false, at),
     ]);
-    let (_, b) = Wall::new(&l, &w, Screen::Markets, NOON).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Markets, NOON).draw();
     for want in [
         "1.0834",
         "-0.0043 today",
@@ -1041,7 +1041,7 @@ fn a_move_on_another_day_names_its_day() {
     ];
     let (l, w) = markets(&quotes);
     let sunday = "2026-10-25T14:00:00Z";
-    let (_, b) = Wall::new(&l, &w, Screen::Markets, sunday).draw();
+    let (_, b) = Screen::new(&l, &w, Page::Markets, sunday).draw();
     let all = joined(&b);
     for want in [
         "+16.40 Fri",
@@ -1057,9 +1057,9 @@ fn a_move_on_another_day_names_its_day() {
         !all.contains("today") && !all.contains("yesterday"),
         "{all}"
     );
-    // Friday evening it still is today's, also past midnight on a wall east of New York.
+    // Friday evening it still is today's, also past midnight on a screen east of New York.
     for iso in ["2026-10-23T20:30:00Z", "2026-10-23T22:30:00Z"] {
-        let (_, b) = Wall::new(&l, &w, Screen::Markets, iso).draw();
+        let (_, b) = Screen::new(&l, &w, Page::Markets, iso).draw();
         assert!(has(&b, "+16.40 today"), "{iso}: {}", joined(&b));
     }
 }
@@ -1095,7 +1095,7 @@ fn every_tile_keeps_its_words_apart() {
             sweep(
                 &l,
                 &w,
-                Screen::Markets,
+                Page::Markets,
                 iso,
                 &format!("closed {closed} at {iso}"),
             );
@@ -1108,6 +1108,6 @@ fn every_tile_keeps_its_words_apart() {
                 {"date": "2026-10-25", "name": "Thanksgiving Day", "kind": "market",
                  "exchange": "NYSE"}]}}),
         );
-        sweep(&l, &w, Screen::Markets, "2026-10-25T14:00:00Z", "a holiday");
+        sweep(&l, &w, Page::Markets, "2026-10-25T14:00:00Z", "a holiday");
     }
 }

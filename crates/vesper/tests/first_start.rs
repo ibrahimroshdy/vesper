@@ -93,27 +93,24 @@ fn a_mistake_in_the_environment_stops_the_hub_before_it_makes_a_database() {
     }
 }
 
-/// A hub whose walls are all browsers works with any address there, so an update must not stop it.
+/// A hub whose screens are all browsers works with any address there, so an update must not stop it.
 #[test]
-fn a_wall_address_no_wall_can_use_is_a_warning_and_the_hub_starts() {
+fn a_screen_address_no_screen_can_use_is_a_warning_and_the_hub_starts() {
     for (value, says) in [
-        ("https://vesper.example.com", "walls speak plain http"),
+        ("https://vesper.example.com", "screens speak plain http"),
         ("192.168.1.10:7900", "starts with http://"),
     ] {
-        let dir = fresh("wall-url");
-        let mut h = hub(&dir, &[("VESPER_WALL_URL", value)]).spawn().unwrap();
+        let dir = fresh("screen-url");
+        let mut h = hub(&dir, &[("VESPER_HUB_URL", value)]).spawn().unwrap();
         let (said, addr) = start(&mut h);
-        // The installer asks for a real one, rather than set a wall up that reaches nobody.
+        // The installer asks for a real one, rather than set a screen up that reaches nobody.
         let script = addr.map(|a| request(&a, "GET /install", ""));
         let _ = h.kill();
         let _ = h.wait();
         let script = script.unwrap_or_else(|| panic!("{value} stopped the hub: {said}"));
+        assert!(script.contains("Set VESPER_HUB_URL on the hub"), "{script}");
         assert!(
-            script.contains("Set VESPER_WALL_URL on the hub"),
-            "{script}"
-        );
-        assert!(
-            said.contains("VESPER_WALL_URL") && said.contains(says),
+            said.contains("VESPER_HUB_URL") && said.contains(says),
             "{said}"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -128,15 +125,16 @@ fn a_clean_stop_leaves_everything_in_the_one_database_file() {
         .spawn()
         .unwrap();
     let addr = start(&mut h).1.expect("the hub starts");
-    // A wall's connection, open between its polls.
-    let mut wall = std::net::TcpStream::connect(&addr).unwrap();
-    wall.write_all(b"GET /api/v1/health HTTP/1.1\r\nHost: hub\r\n\r\n")
+    // A screen's connection, open between its polls.
+    let mut screen = std::net::TcpStream::connect(&addr).unwrap();
+    screen
+        .write_all(b"GET /api/v1/health HTTP/1.1\r\nHost: hub\r\n\r\n")
         .unwrap();
-    assert!(wall.read(&mut [0u8; 512]).unwrap() > 0);
+    assert!(screen.read(&mut [0u8; 512]).unwrap() > 0);
     let r = request(
         &addr,
         "POST /api/v1/enrol",
-        r#"{"key":"wall-key-aaaaaaaaaaaaaaaaaaaa","version":"0.4.0","profile":{"width":1280,"height":800,"depth":"rgb","refreshSecs":1,"animated":true}}"#,
+        r#"{"key":"screen-key-aaaaaaaaaaaaaaaaaaaa","version":"0.4.0","profile":{"width":1280,"height":800,"depth":"rgb","refreshSecs":1,"animated":true}}"#,
     );
     assert!(r.starts_with("HTTP/1.1 200"), "{r}");
     let code = r.split("\"code\":\"").nth(1).unwrap();

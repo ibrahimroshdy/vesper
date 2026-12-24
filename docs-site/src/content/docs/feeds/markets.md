@@ -3,10 +3,10 @@ title: Markets
 description: The MARKETS and MONEY boards and the Ticker - the curated list of symbols, where prices come from, when a market reads as closed, and the holiday closures.
 ---
 
-Two screens are boards of markets, MARKETS and MONEY, and the **Ticker** puts one market in a small
-tile of any screen. Every price carries its move and the time it was struck.
+Two pages are boards of markets, MARKETS and MONEY, and the **Ticker** puts one market in a small
+tile of any page. Every price carries its move and the time it was struck.
 
-| Screen | As Vesper ships it |
+| Page | As Vesper ships it |
 |---|---|
 | MARKETS | S&P 500, Dow, Nasdaq, Russell 2000, VIX, the US 10-year yield, the dollar index |
 | MONEY | EGX30, the dollar in Egyptian pounds, gold, silver, Brent, WTI |
@@ -15,7 +15,7 @@ Each layout picks its own boards in the [market picker](/docs/panel/pickers/#mar
 
 ## Where prices come from
 
-Yahoo Finance's chart endpoint, one request per symbol, every minute for each symbol a wall shows.
+Yahoo Finance's chart endpoint, one request per symbol, every minute for each symbol a screen shows.
 It is unofficial and keyless: Yahoo does not offer it as a public API, prices are as delayed as
 Yahoo makes them, and it may change or stop working without notice. For personal use
 ([licence and credits](/docs/project/licence/)).

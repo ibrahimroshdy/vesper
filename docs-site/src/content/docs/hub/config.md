@@ -24,8 +24,8 @@ stops the hub.
 
 | In the config (Git) | In the hub's database (the panel) |
 |---|---|
-| Data sources: Prometheus, Gatus, calendar links, photos | Walls, their names and layouts; calendars added in the panel |
-| Weather and prayer times switched off (`sources`) | Each layout: rotation, screens, widgets and options |
+| Data sources: Prometheus, Gatus, calendar links, photos | Screens, their names and layouts; calendars added in the panel |
+| Weather and prayer times switched off (`sources`) | Each layout: rotation, pages, widgets and options |
 | The default weather and prayer place, the zones a fresh hub starts with | Places, cities, markets, formats, units, colours, theme |
 
 The config seeds the first layout (**Living room**) and the built-in template once, on a fresh
@@ -36,7 +36,7 @@ to the config do not move existing layouts; the panel does.
 
 Every zone has a city: `Europe/Madrid` alone gives Madrid's sun, weather and public holidays.
 A zone that is only an offset (`UTC`, `Etc/GMT+3`) has none, and neither has an old name such
-as `US/Eastern`. There the wall keeps the time and says "No place set" where a place is needed,
+as `US/Eastern`. There the screen keeps the time and says "No place set" where a place is needed,
 until a layout gets one in the panel.
 
 ## Keys
@@ -48,7 +48,7 @@ until a layout gets one in the panel.
 | `zones.strip` | list of zones | no | | The cities on WORLD for a fresh layout |
 | `sources.weather` | `true` or `false` | no | default `true` | Weather from Open-Meteo (no key), at each layout's place. `false`: no weather is read anywhere, the block below included |
 | `sources.prayer` | `true` or `false` | no | default `true` | Prayer times from Aladhan (no key), at each layout's place. `false`: none are read |
-| `widgets.weather.name` | text | no | not empty | What the wall calls that place, when the zone's city is another: Austin is in `America/Chicago` |
+| `widgets.weather.name` | text | no | not empty | What the screen calls that place, when the zone's city is another: Austin is in `America/Chicago` |
 | `widgets.weather.latitude`, `.longitude` | number | with `weather` | -90 to 90, -180 to 180 | The default weather's place: the plain widget API, `/mirror`, a new hub's first layout, and a layout in this block's zone with no place of its own. Without the block, a layout reads weather at its own place |
 | `widgets.weather.timezone` | IANA zone | with `weather` | | |
 | `widgets.prayer.city`, `.country` | text | with `prayer` | not empty | The default prayer times (Aladhan) by city, as for weather. Without the block, a layout reads them at its own place |
@@ -61,13 +61,13 @@ until a layout gets one in the panel.
 | `widgets.homelab.gatusUrl` | URL | no | `http` or `https` | The Gatus instance. Unset, and with no Prometheus either: HOMELAB leaves the rotation |
 | `widgets.host` | `{}` | no | | The machine the hub runs on |
 | `widgets.cluster.prometheusUrl` | URL | no | `http` or `https` | Prometheus, for machines, pods and alerts. The widget is built only when set |
-| `widgets.calendars.homeZone` | IANA zone | with `calendars` | | The zone of events that name none, the panel's calendars too (without the block: `timezone`). A wall shows every event on its own place's clock |
+| `widgets.calendars.homeZone` | IANA zone | with `calendars` | | The zone of events that name none, the panel's calendars too (without the block: `timezone`). A screen shows every event on its own place's clock |
 | `widgets.calendars.horizonDays` | number | no | 0 to 14, default 7 | How far ahead, the panel's calendars too |
 | `widgets.calendars.feeds` | list | with `calendars` | 1 to 8 feeds, counted with the panel's | The ICS feeds ([calendar](/docs/feeds/calendar/)) |
-| `widgets.calendars.feeds[].name` | text | yes | 1 to 16 characters, no two alike (capitals make no difference, A to Z only) | What the wall and the panel call it |
+| `widgets.calendars.feeds[].name` | text | yes | 1 to 16 characters, no two alike (capitals make no difference, A to Z only) | What the screen and the panel call it |
 | `widgets.calendars.feeds[].url` | URL | one of the two | `http` or `https` | The feed's address. Never leaves the hub |
 | `widgets.calendars.feeds[].urlEnv` | variable name | one of the two | set, and an `http` or `https` address | The environment variable holding the address, read at start |
-| `widgets.calendars.feeds[].colour` | colour | no | `blue`, `orange`, `green`, `pink`, `yellow`, `purple`, `teal`, `red`; default the first no other feed has | Its marker on the wall |
+| `widgets.calendars.feeds[].colour` | colour | no | `blue`, `orange`, `green`, `pink`, `yellow`, `purple`, `teal`, `red`; default the first no other feed has | Its marker on the screen |
 | `widgets.calendar.url`, `.homeZone`, `.horizonDays` | | no | as before; not with `calendars` | The one-feed form from before 2026-12-14: one feed named by its host, blue |
 | `widgets.photos` | | no | `immich`, `folder` or both; needs `DATA_DIR` | Photos for the Photo widget ([photos](/docs/feeds/photos/)) |
 | `widgets.photos.immich.url` | URL | with `immich` | `http` or `https`, no query | The Immich server, as its web page opens |
@@ -114,7 +114,7 @@ widgets:
   #   gatusUrl: http://gatus.example.lan:8080
   # cluster:
   #   prometheusUrl: http://prometheus.example.lan:9090
-  # Calendar feeds (ICS), each with the name and colour the wall shows. The panel can add
+  # Calendar feeds (ICS), each with the name and colour the screen shows. The panel can add
   # calendars too, without this block (Settings, Calendars). An address here can come
   # from an environment variable instead, so a private one stays out of this file.
   # calendars:

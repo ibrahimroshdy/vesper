@@ -20,7 +20,7 @@ test('a leading /docs/ follows the base, and nothing else moves', () => {
   assert.equal(withBase('/docs', '/vesper'), '/vesper/');
   assert.equal(withBase('/docs/widgets/', '/'), '/widgets/');
   assert.equal(withBase('/docs/', '/'), '/');
-  for (const href of ['/', '/walls/', '/display/', '/docsy/', 'https://example.com/docs/', '#top', './x/']) {
+  for (const href of ['/', '/screens/', '/display/', '/docsy/', 'https://example.com/docs/', '#top', './x/']) {
     assert.equal(withBase(href, '/vesper'), href);
   }
 });

@@ -1,11 +1,11 @@
-//! Golden frames: the wall's pixels, hashed, for every screen at several instants and through the
+//! Golden frames: the screen's pixels, hashed, for every page at several instants and through the
 //! rotation. The hashes in `golden/frames.txt` were captured from the renderer before layouts
-//! existed, so `Layout::default()` is proved to draw exactly the wall it replaced. Since decision
+//! existed, so `Layout::default()` is proved to draw exactly the screen it replaced. Since decision
 //! W13 (2026-11-13) the default top bar has the date beside the clock ("Thu 22 October"), so all
 //! 70 frames were re-blessed then; nothing below the bar moved. The ten `calendar/` frames came
 //! with the hub's calendar feeds (W17 to W21) and draw a calendar of their own; the 70 did not move.
-//! The six `message/` frames came with messages (W23): the card over the default wall, day and
-//! night; nothing else moved. The six `photo/` frames came with photos (W29 to W33): a photo screen
+//! The six `message/` frames came with messages (W23): the card over the default screen, day and
+//! night; nothing else moved. The six `photo/` frames came with photos (W29 to W33): a photo page
 //! filled by day and by night, with its date, a photo whole on black, a photo still on its way,
 //! and no photos at all; nothing else moved.
 //!
@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use vesper_core::photo::Photo;
-use vesper_core::scene::{rotation, Link, Model, Renderer, Screen, DEFAULT_DWELL};
+use vesper_core::scene::{rotation, Link, Model, Page, Renderer, DEFAULT_DWELL};
 use vesper_types::{HourlyPoint, Layout, WidgetSet};
 
 fn live() -> WidgetSet {
@@ -92,9 +92,9 @@ fn frames() -> BTreeMap<String, String> {
     let w = live();
     let empty = WidgetSet::default();
     let mut out = BTreeMap::new();
-    // Every screen at rest, at every instant.
+    // Every page at rest, at every instant.
     for (name, iso) in INSTANTS {
-        for s in Screen::ALL {
+        for s in Page::ALL {
             let key = format!("pinned/{name}/{}", s.name().to_lowercase());
             out.insert(
                 key,
@@ -117,7 +117,7 @@ fn frames() -> BTreeMap<String, String> {
             );
         }
     }
-    // A bad homelab: HOMELAB comes round after every screen.
+    // A bad homelab: HOMELAB comes round after every page.
     let mut bad = w.clone();
     let mut hl = bad.homelab.clone().unwrap();
     hl.payload.checks[0].status = "DOWN".into();
@@ -159,26 +159,26 @@ fn frames() -> BTreeMap<String, String> {
             format!("calendar/{name}/ahead"),
             frame(&cfg, &cal, |m| {
                 m.now = t(iso);
-                m.pin = Some(Screen::Ahead);
+                m.pin = Some(Page::Ahead);
             }),
         );
         out.insert(
             format!("calendar/{name}/agenda-hero"),
             frame(&agenda, &cal, |m| {
                 m.now = t(iso);
-                m.pin = Some(Screen::Custom(1));
+                m.pin = Some(Page::Custom(1));
             }),
         );
     }
-    for (key, screen) in [
-        ("calendar/noon/agenda-m", Screen::Custom(2)),
-        ("calendar/noon/agenda-l", Screen::Custom(3)),
+    for (key, page) in [
+        ("calendar/noon/agenda-m", Page::Custom(2)),
+        ("calendar/noon/agenda-l", Page::Custom(3)),
     ] {
         out.insert(
             key.into(),
             frame(&agenda, &cal, |m| {
                 m.now = noon;
-                m.pin = Some(screen);
+                m.pin = Some(page);
             }),
         );
     }
@@ -235,7 +235,7 @@ fn frames() -> BTreeMap<String, String> {
                 format!("message/{name}/{key}"),
                 frame(&cfg, &set, |m| {
                     m.now = now;
-                    m.wall = Some("Kitchen");
+                    m.screen = Some("Kitchen");
                 }),
             );
         }
@@ -249,9 +249,9 @@ fn frames() -> BTreeMap<String, String> {
     }));
     let wide = gradient(160, 84, Some("2024-05-12"));
     let tall = gradient(90, 120, None);
-    let one = Screen::from_id("custom-1").unwrap();
-    let dated = Screen::from_id("custom-2").unwrap();
-    let cases: [(&str, &str, Screen, &WidgetSet, Option<&Photo>); 6] = [
+    let one = Page::from_id("custom-1").unwrap();
+    let dated = Page::from_id("custom-2").unwrap();
+    let cases: [(&str, &str, Page, &WidgetSet, Option<&Photo>); 6] = [
         (
             "photo/noon/filled",
             "2026-10-22T09:30:17Z",
@@ -289,15 +289,15 @@ fn frames() -> BTreeMap<String, String> {
         ),
         ("photo/noon/none", "2026-10-22T09:30:17Z", one, &w, None),
     ];
-    for (key, iso, screen, set, photo) in cases {
+    for (key, iso, page, set, photo) in cases {
         let list: Vec<Photo> = photo.into_iter().cloned().collect();
         let mut m = Model::new(t(iso), &photos_layout, set);
-        (m.rev, m.endpoint, m.pin, m.photos) = (1, "http://localhost:7900", Some(screen), &list);
+        (m.rev, m.endpoint, m.pin, m.photos) = (1, "http://localhost:7900", Some(page), &list);
         let mut r = Renderer::new(1280, 800);
         r.render(&m);
         out.insert(key.to_string(), fnv(r.rgba()));
     }
-    for s in Screen::ALL {
+    for s in Page::ALL {
         out.insert(
             format!("empty/{}", s.name().to_lowercase()),
             frame(&cfg, &empty, |m| {
@@ -309,14 +309,14 @@ fn frames() -> BTreeMap<String, String> {
     out
 }
 
-/// A photo screen, and one that writes the day each photo was taken under it.
+/// A photo page, and one that writes the day each photo was taken under it.
 fn photos_layout() -> Layout {
     serde_json::from_value(serde_json::json!({
         "custom": [
             {"id": "custom-1", "name": "Photos", "template": "photos"},
             {"id": "custom-2", "name": "Dated", "template": "photos"}
         ],
-        "screens": {
+        "pages": {
             "custom-2": {"regions": {"photo": {"kind": "photo", "options": {"caption": true}}}}
         }
     }))
@@ -336,7 +336,7 @@ fn gradient(w: u32, h: u32, taken: Option<&str>) -> Photo {
     }
 }
 
-/// Three custom screens holding the Agenda: over the whole content (Hero), in a card beside two
+/// Three custom pages holding the Agenda: over the whole content (Hero), in a card beside two
 /// countdowns (M), and in a grid block (L).
 fn agenda_layout() -> Layout {
     serde_json::from_value(serde_json::json!({
@@ -345,7 +345,7 @@ fn agenda_layout() -> Layout {
             {"id": "custom-2", "name": "Week", "template": "hero-3"},
             {"id": "custom-3", "name": "Grid", "template": "grid-2x2"}
         ],
-        "screens": {
+        "pages": {
             "custom-1": {"regions": {"hero": {"kind": "agenda"}}},
             "custom-2": {"regions": {
                 "hero": {"kind": "events"},
@@ -360,7 +360,7 @@ fn agenda_layout() -> Layout {
 }
 
 #[test]
-fn the_default_wall_draws_the_golden_frames() {
+fn the_default_screen_draws_the_golden_frames() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
         "tests/golden/frames.{}-{}.txt",
         std::env::consts::ARCH,

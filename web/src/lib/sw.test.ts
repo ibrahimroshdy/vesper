@@ -29,11 +29,11 @@ function load() {
 }
 
 describe("a new release is a new worker", () => {
-  const files = ["index.html", "assets/index-aaa111.js", "assets/walls-bbb222.js"];
+  const files = ["index.html", "assets/index-aaa111.js", "assets/screens-bbb222.js"];
   it("another build's files change sw.js, which is how a browser finds it", () => {
     const one = stampWorker(src, files);
     expect(one).not.toContain("@@");
-    expect(stampWorker(src, ["index.html", "assets/index-aaa111.js", "assets/walls-ccc333.js"])).not.toBe(one);
+    expect(stampWorker(src, ["index.html", "assets/index-aaa111.js", "assets/screens-ccc333.js"])).not.toBe(one);
   });
   it("the same files are the same worker, in whatever order they are listed", () => {
     expect(stampWorker(src, [...files].reverse())).toBe(stampWorker(src, files));
@@ -46,15 +46,15 @@ describe("a new release is a new worker", () => {
 describe("the service worker", () => {
   it("never answers /api, whatever it is", () => {
     const { fetchEvent } = load();
-    for (const p of ["/api/v1/walls", "/api/v1/walls/kitchen/mirror.png", "/api/v1/wall/frame", "/api/v1/layouts/x/preview.png"])
+    for (const p of ["/api/v1/screens", "/api/v1/screens/kitchen/mirror.png", "/api/v1/screen/frame", "/api/v1/layouts/x/preview.png"])
       expect(fetchEvent(`https://vesper.test${p}`)).not.toHaveBeenCalled();
   });
   it("answers the shell and hashed files", () => {
     const { fetchEvent } = load();
-    expect(fetchEvent("https://vesper.test/walls", "navigate")).toHaveBeenCalled();
+    expect(fetchEvent("https://vesper.test/screens", "navigate")).toHaveBeenCalled();
     expect(fetchEvent("https://vesper.test/assets/index-abc.js")).toHaveBeenCalled();
   });
-  it("leaves the hub's own pages alone: the docs, the browser wall, the browser mirror, the installer, the licence", () => {
+  it("leaves the hub's own pages alone: the docs, the browser screen, the browser mirror, the installer, the licence", () => {
     const { fetchEvent } = load();
     for (const p of [
       "/docs/",
@@ -63,7 +63,7 @@ describe("the service worker", () => {
       "/docs/_astro/x.css",
       "/display",
       "/display/",
-      "/display/wall.js",
+      "/display/display.js",
       "/display/keep-awake.mp4",
       "/mirror",
       "/frame.png?t=1",

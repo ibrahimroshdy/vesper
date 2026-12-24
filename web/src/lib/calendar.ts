@@ -86,14 +86,14 @@ export function closuresMissing(cal: CalendarCatalog, year: number): string[] {
 export const widgetName = (cat: Catalog, kind: string) => cat.widgets.find((w) => w.kind === kind)?.name ?? kind;
 
 /**
- * What a prayer widget shows when the layout's daily rhythm is not prayer times, as the wall draws
+ * What a prayer widget shows when the layout's daily rhythm is not prayer times, as the screen draws
  * it (W8); null when it shows what its name says.
  */
-export function standsFor(l: Layout, cat: Catalog, screen: string, kind: string): string | null {
+export function standsFor(l: Layout, cat: Catalog, page: string, kind: string): string | null {
   const { rhythm, instead } = calendarOf(l);
   if (rhythm === "prayer") return null;
   if (kind === "next-prayer")
-    return rhythm === "sun" ? "Shows the next sun time" : `Shows ${widgetName(cat, screen === "sky" ? instead.sky : instead.now)} instead`;
+    return rhythm === "sun" ? "Shows the next sun time" : `Shows ${widgetName(cat, page === "sky" ? instead.sky : instead.now)} instead`;
   if (kind === "prayer-list") return rhythm === "sun" ? "Shows the day's sun times" : "Shows what is ahead";
   return null;
 }

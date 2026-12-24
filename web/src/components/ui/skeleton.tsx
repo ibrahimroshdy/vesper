@@ -39,7 +39,7 @@ export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-/** Cards with a 16:10 picture each, as the Walls list draws them. */
+/** Cards with a 16:10 picture each, as the Screens list draws them. */
 export function CardSkeleton({ cards = 2 }: { cards?: number }) {
   return (
     <Delayed>

@@ -87,7 +87,7 @@ pub fn forecast_url(cfg: &WeatherCfg) -> String {
 
 /// The same request for any place, with wind and rain in `units` (Open-Meteo's
 /// `wind_speed_unit` kmh or mph, `precipitation_unit` mm or inch, read from its docs
-/// 2026-11-12). Temperature stays Celsius: the wall converts it itself.
+/// 2026-11-12). Temperature stays Celsius: the screen converts it itself.
 pub fn forecast_url_at(lat: f64, lon: f64, zone: &str, units: Units) -> String {
     let wind = match units.wind {
         WindUnit::Kmh => "kmh",
@@ -184,7 +184,7 @@ pub fn parse_forecast(body: &str) -> Result<WeatherPayload, String> {
 }
 
 pub fn widget(cfg: WeatherCfg, http: Arc<dyn Http>, now: Clock) -> WidgetDef {
-    // Ten minutes: the sky does not move faster on a wall, and every request is
+    // Ten minutes: the sky does not move faster on a screen, and every request is
     // one the Pi does not have to make.
     WidgetDef::new(
         "weather",

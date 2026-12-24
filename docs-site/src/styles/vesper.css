@@ -1,15 +1,15 @@
 /*
- * Vesper's look on Starlight: flat signage, as the wall (v4) and the panel (D1 to D4).
+ * Vesper's look on Starlight: flat signage, as the screen (v4) and the panel (D1 to D4).
  *
  * The colours are the panel's own tokens (tokens.gen.css, copied from web/src/tokens.css, which
  * is generated from vesper-core's palette.rs): RGB triplets, used as rgb(var(--paper)). Starlight
  * writes data-theme="light" or "dark" on <html> before the first paint; the light theme is the
- * wall's day palette, the dark theme its night palette. Every text pair used here is one the
+ * screen's day palette, the dark theme its night palette. Every text pair used here is one the
  * panel's contrast test already holds to 4.5:1 in both palettes (ink on paper, ink on yellow,
  * white on black, ink on sky).
  *
  * Flat: no rounded corners, shadows, gradients, glass or blur, anywhere. A black header, as the
- * wall's top bar, and a black sidebar with the current page as a yellow block, as the panel's.
+ * screen's top bar, and a black sidebar with the current page as a yellow block, as the panel's.
  * Inter from the repo's own variable font file, tabular digits for figures.
  *
  * The focus ring is 3px of --vd-focus: ink on the paper and the poster fields, the accent on black
@@ -285,7 +285,7 @@ starlight-menu-button button svg {
   overflow-wrap: anywhere;
 }
 
-/* Tables: hard lines, a black head row, like the wall's bars. */
+/* Tables: hard lines, a black head row, like the screen's bars. */
 .sl-markdown-content table:not(:where(.not-content *)) {
   border-collapse: collapse;
   border: 1px solid var(--sl-color-hairline);
@@ -536,7 +536,7 @@ mark {
 /* ---------------------------------------------------------------- the landing page */
 
 /* The splash page runs edge to edge: the poster field (src/components/Hero.astro), a band per
-   screen in its own colour, the Runs on strip. Each part keeps its words to the page's width. */
+   page in its own colour, the Runs on strip. Each part keeps its words to the page's width. */
 [data-has-hero] .content-panel {
   padding: 0;
 }

@@ -28,7 +28,7 @@ nothing else. From a pipe it reads two lines and asks nothing.
 
 | Hash | Hub |
 |---|---|
-| Unset or empty | Starts. Sign-in answers 503; walls, the widgets and these docs work |
+| Unset or empty | Starts. Sign-in answers 503; screens, the widgets and these docs work |
 | An argon2 PHC string | Starts, sign-in on |
 | Anything else | Refuses to start, naming `VESPER_PASSWORD_HASH`, before it makes its database. Most often the hash was not in single quotes and the shell took its `$` signs for variables |
 

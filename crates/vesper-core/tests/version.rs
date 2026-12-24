@@ -4,7 +4,7 @@
 use serde_json::Value;
 use std::path::PathBuf;
 use vesper_core::palette::Palette;
-use vesper_core::scene::{Card, Link, Model, Renderer, Screen, TextBox};
+use vesper_core::scene::{Card, Link, Model, Page, Renderer, TextBox};
 use vesper_types::{Layout, WidgetSet};
 
 fn live() -> WidgetSet {
@@ -61,7 +61,7 @@ fn the_version_shows_after_the_name_only_when_given() {
     for (when, iso) in INSTANTS {
         let el = vesper_core::astro::solar_elevation((t(iso) / 60.0).floor() * 60.0, 30.05, 31.23);
         let mut m = Model::new(t(iso), &l, &w);
-        m.pin = Some(Screen::Now);
+        m.pin = Some(Page::Now);
         let (none, _) = boxes(&m);
         assert!(
             !none.iter().any(|b| b.text.starts_with('v') && b.y < 72.0),
@@ -85,7 +85,7 @@ fn the_version_shows_after_the_name_only_when_given() {
             c < name.bg.contrast(name.fg),
             "{when}: not dimmer than VESPER"
         );
-        // A wall still says something is wrong, after the version.
+        // A screen still says something is wrong, after the version.
         m.version = Some("v0.1.26");
         let mut bad = w.clone();
         let mut hl = bad.homelab.clone().unwrap();
@@ -135,7 +135,7 @@ fn the_version_never_shows_on_a_card_or_moves_the_seconds() {
         let mut m = Model::new(base + s as f64, &l, &w);
         m.rev = 1;
         m.version = Some("0.1.26");
-        m.pin = Some(Screen::Now);
+        m.pin = Some(Page::Now);
         inc.render(&m);
         let mut fresh = Renderer::new(1280, 800);
         fresh.render(&m);

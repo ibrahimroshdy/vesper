@@ -1,5 +1,5 @@
 /**
- * One region's widget, edited (spec B2 "Widget sheet"; the Widget and DeskScreen mockups): the
+ * One region's widget, edited (spec B2 "Widget sheet"; the Widget and DeskPage mockups): the
  * draft drawn by the hub, with what it changes outlined and the live picture under a hold; the
  * widget's options as typed controls (components/options); "Put another widget here" lists the
  * widgets that fit the region's size; Cancel, and Apply, which goes live with Undo. The same
@@ -13,10 +13,10 @@ import { summary } from "../lib/diff";
 import { usePosterColour } from "../lib/poster-colour";
 import { rebase, same } from "../lib/rebase";
 import { cn, plural } from "../lib/utils";
-import { isInherited, resolveScreen, valueOn, widgetsFitting, withOption, withWidget } from "../lib/widgets";
+import { isInherited, resolvePage, valueOn, widgetsFitting, withOption, withWidget } from "../lib/widgets";
 import { Check } from "./icons";
 import { OptionControl } from "./options/option-control";
-import { ScreenPicture } from "./screen-picture";
+import { PagePicture } from "./page-picture";
 import { Button, PlainButton } from "./ui/button";
 import { Sheet } from "./ui/sheet";
 import { usePicture } from "./use-picture";
@@ -31,7 +31,7 @@ export interface Applied {
 }
 
 interface Edit {
-  /** Which part of which screen: another one starts clean. */
+  /** Which part of which page: another one starts clean. */
   key: string;
   /** The layout the edit was made on, and what it made of it. */
   base: Layout;
@@ -54,8 +54,8 @@ function kept(key: string): Edit | null {
  * The change being made to one part (`part`, "" while none is open), always on the newest layout:
  * what someone else applies meanwhile shows under it and is sent back as they left it.
  */
-export function useWidgetDraft(detail: LayoutDetail, catalog: Catalog, screen: string, part: string) {
-  const key = part && `${detail.slug}/${screen}/${part}`;
+export function useWidgetDraft(detail: LayoutDetail, catalog: Catalog, page: string, part: string) {
+  const key = part && `${detail.slug}/${page}/${part}`;
   const [edit, setEdit] = useState<Edit | null>(() => kept(key));
   const mine = key && edit?.key === key ? edit : null;
   // A part that closed or changed leaves nothing for the next time it opens.
@@ -81,13 +81,13 @@ export function useWidgetDraft(detail: LayoutDetail, catalog: Catalog, screen: s
 /** Someone else's change came first: the edit is still here, on top of theirs now. */
 export const NOT_YET = "Not applied yet. Your change sits on the latest now: press Apply again.";
 
-/** The applied-to words on the button: "Apply to 1 wall", or "Apply" when no wall uses it. */
-export const applyWords = (walls: number) => (walls ? `Apply to ${plural(walls, "wall")}` : "Apply");
+/** The applied-to words on the button: "Apply to 1 screen", or "Apply" when no screen uses it. */
+export const applyWords = (screens: number) => (screens ? `Apply to ${plural(screens, "screen")}` : "Apply");
 
 export function WidgetEditor({
   detail,
   catalog,
-  screen,
+  page,
   region,
   draft,
   setDraft,
@@ -98,7 +98,7 @@ export function WidgetEditor({
 }: {
   detail: LayoutDetail;
   catalog: Catalog;
-  screen: string;
+  page: string;
   region: string;
   draft: Layout;
   setDraft: (l: Layout) => void;
@@ -109,13 +109,13 @@ export function WidgetEditor({
   onApplied: (a: Applied) => void;
 }) {
   // Keyed by region: another part starts with its own state (swap mode, the active option).
-  return <EditorBody key={region} {...{ detail, catalog, screen, region, draft, setDraft, dirty, pane, onCancel, onApplied }} />;
+  return <EditorBody key={region} {...{ detail, catalog, page, region, draft, setDraft, dirty, pane, onCancel, onApplied }} />;
 }
 
 function EditorBody({
   detail,
   catalog,
-  screen,
+  page,
   region,
   draft,
   setDraft,
@@ -126,7 +126,7 @@ function EditorBody({
 }: {
   detail: LayoutDetail;
   catalog: Catalog;
-  screen: string;
+  page: string;
   region: string;
   draft: Layout;
   setDraft: (l: Layout) => void;
@@ -143,24 +143,24 @@ function EditorBody({
   const colour = usePosterColour(catalog);
   const symbolName = useSymbolNames();
 
-  const s = resolveScreen(draft, catalog, screen);
+  const s = resolvePage(draft, catalog, page);
   const r = s?.regions.find((x) => x.region.id === region);
-  const live = usePicture(["preview", detail.slug, screen, JSON.stringify(detail.layout)], () => api.preview(detail.slug, detail.layout, { screen }), !pane);
+  const live = usePicture(["preview", detail.slug, page, JSON.stringify(detail.layout)], () => api.preview(detail.slug, detail.layout, { page }), !pane);
   const after = usePicture(
-    ["draft", detail.slug, screen, detail.rev, JSON.stringify(draft)],
-    () => api.previewChanged(detail.slug, draft, { screen, before: detail.rev }),
+    ["draft", detail.slug, page, detail.rev, JSON.stringify(draft)],
+    () => api.previewChanged(detail.slug, draft, { page, before: detail.rev }),
     !pane,
   );
   if (!s || !r)
     return pane ? (
-      <p className="p-5 text-body">This part is not on the screen any more.</p>
+      <p className="p-5 text-body">This part is not on the page any more.</p>
     ) : (
       <Sheet open onClose={onCancel} closeOnBack={false} title="Gone">
-        <p className="text-body">This part is not on the screen any more.</p>
+        <p className="text-body">This part is not on the page any more.</p>
       </Sheet>
     );
   const def = r.def;
-  const other = standsFor(draft, catalog, screen, r.spec.kind);
+  const other = standsFor(draft, catalog, page, r.spec.kind);
   const activeOpt = def?.options.find((o) => o.key === active);
   const lit = activeOpt ? (activeOpt.affects === "self" ? [region] : activeOpt.affects) : [];
 
@@ -176,7 +176,7 @@ function EditorBody({
   const body = (
     <div className="grid gap-5">
       {!pane && (
-        <ScreenPicture
+        <PagePicture
           src={after.url}
           before={live.url}
           alt={`${s.name} with these changes`}
@@ -196,7 +196,7 @@ function EditorBody({
                 <PlainButton
                   aria-pressed={w.kind === r.spec.kind}
                   onClick={() => {
-                    if (w.kind !== r.spec.kind) setDraft(withWidget(draft, catalog, screen, region, w.kind));
+                    if (w.kind !== r.spec.kind) setDraft(withWidget(draft, catalog, page, region, w.kind));
                     setSwap(false);
                   }}
                   className="flex min-h-[52px] w-full items-center gap-3 py-2 hover:bg-ink/5"
@@ -222,11 +222,11 @@ function EditorBody({
               <OptionControl
                 key={`${r.spec.kind}.${o.key}`}
                 o={o}
-                value={valueOn(draft, screen, o, r.spec)}
+                value={valueOn(draft, page, o, r.spec)}
                 inherited={isInherited(o, r.spec)}
-                onChange={(v) => setDraft(withOption(draft, catalog, screen, region, o.key, v))}
+                onChange={(v) => setDraft(withOption(draft, catalog, page, region, o.key, v))}
                 onFocus={() => setActive(o.key)}
-                ctx={{ layout: draft, catalog, screen, screenName: s.name, size: r.region.size, def, colour, symbolName }}
+                ctx={{ layout: draft, catalog, page, pageName: s.name, size: r.region.size, def, colour, symbolName }}
               />
             ))
           ) : (
@@ -252,7 +252,7 @@ function EditorBody({
           Cancel
         </Button>
         <Button className="flex-[2]" disabled={!dirty || busy} onClick={() => void go()}>
-          {busy ? "Applying" : applyWords(detail.walls.length)}
+          {busy ? "Applying" : applyWords(detail.screens.length)}
         </Button>
       </div>
     </div>

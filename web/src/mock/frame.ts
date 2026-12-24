@@ -1,17 +1,17 @@
 /**
- * The mock hub's stand-in for the wall's renderer: an SVG in the wall's v4 shape (a black top
- * bar with the clock, one poster field per screen, a black tab bar at the foot) with every
- * region of the screen's template drawn as a box holding its widget's name and values, so a
+ * The mock hub's stand-in for the screen's renderer: an SVG in the screen's v4 shape (a black top
+ * bar with the clock, one poster field per page, a black tab bar at the foot) with every
+ * region of the page's template drawn as a box holding its widget's name and values, so a
  * changed option changes the picture. The real hub renders a PNG with vesper-core; this is not
- * that, and says "Mock" in its corner so a screenshot can never pass for the wall.
+ * that, and says "Mock" in its corner so a screenshot can never pass for the screen.
  *
  * `changedRects` is the mock's pixel diff (C6): the regions whose drawing differs between two
- * layouts, or the whole screen when its colour or theme does.
+ * layouts, or the whole page when its colour or theme does.
  */
-import { type Catalog, type Layout, type Poster, type Rect, screenName } from "../api/types";
+import { type Catalog, type Layout, type Poster, type Rect, pageName } from "../api/types";
 import { scheduleAt } from "../lib/schedule";
-import { resolveScreen, type ResolvedScreen, screenTitle, valueChips, valueOn } from "../lib/widgets";
-import { BUILTIN_SCREENS, TEMPLATES, WIDGETS } from "./catalog";
+import { resolvePage, type ResolvedPage, pageTitle, valueChips, valueOn } from "../lib/widgets";
+import { BUILTIN_PAGES, TEMPLATES, WIDGETS } from "./catalog";
 import { DAY, NIGHT } from "./palette";
 import { SYMBOLS } from "./search";
 
@@ -19,7 +19,7 @@ export { DAY, NIGHT } from "./palette";
 
 const CAT = {
   templates: TEMPLATES,
-  screens: BUILTIN_SCREENS,
+  pages: BUILTIN_PAGES,
   widgets: WIDGETS,
   posters: [],
   dateFormats: [
@@ -39,7 +39,7 @@ const H = 800;
 const BAR_H = 72;
 const TAB_Y = 744;
 
-/** The field each screen wears when its slot names no colour. Invented for the mock. */
+/** The field each page wears when its slot names no colour. Invented for the mock. */
 const OWN: Record<string, Poster | "status"> = {
   now: "paper",
   homelab: "status",
@@ -57,10 +57,10 @@ function esc(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
-/** Which enabled slot shows at `ms`, as the wall's schedule works it out. */
-export function screenAt(layout: Layout, ms: number): { screen: string; left: number } {
+/** Which enabled slot shows at `ms`, as the screen's schedule works it out. */
+export function pageAt(layout: Layout, ms: number): { page: string; left: number } {
   const at = scheduleAt(layout.rotation, Math.floor(ms / 1000));
-  return at ? { screen: at.screen, left: at.left } : { screen: "now", left: 0 };
+  return at ? { page: at.page, left: at.left } : { page: "now", left: 0 };
 }
 
 function night(layout: Layout, ms: number, zone: string): boolean {
@@ -70,34 +70,34 @@ function night(layout: Layout, ms: number, zone: string): boolean {
   return hour < 6 || hour >= 18;
 }
 
-const fieldOf = (layout: Layout, screen: string): Poster => {
-  const slot = layout.rotation.find((s) => s.screen === screen);
-  const own = OWN[screen] ?? "paper";
+const fieldOf = (layout: Layout, page: string): Poster => {
+  const slot = layout.rotation.find((s) => s.page === page);
+  const own = OWN[page] ?? "paper";
   return slot?.colour ?? (own === "status" ? "green" : own);
 };
 
 const symbolName = (s: string) => SYMBOLS.find((x) => x.symbol === s)?.name ?? s;
 
 /** What a region draws, in words: the same words make the same pixels. */
-function regionWords(l: Layout, s: ResolvedScreen, i: number): { title: string; lines: string[] } {
+function regionWords(l: Layout, s: ResolvedPage, i: number): { title: string; lines: string[] } {
   const r = s.regions[i]!;
   if (!r.def) return { title: "Empty", lines: [] };
-  return { title: r.def.name, lines: valueChips(r.def, r.spec, { layout: l, catalog: CAT, screen: s.id, symbolName }) };
+  return { title: r.def.name, lines: valueChips(r.def, r.spec, { layout: l, catalog: CAT, page: s.id, symbolName }) };
 }
 
-function regionSignature(l: Layout, s: ResolvedScreen, i: number): string {
+function regionSignature(l: Layout, s: ResolvedPage, i: number): string {
   const r = s.regions[i]!;
   const opts = r.def ? r.def.options.map((o) => valueOn(l, s.id, o, r.spec)) : [];
   return JSON.stringify([r.spec.kind, opts]);
 }
 
 /** The mock's pixel diff: regions that draw differently, or the whole frame for a new field colour. */
-export function changedRects(before: Layout, after: Layout, screen: string): Rect[] {
-  const a = resolveScreen(before, CAT, screen);
-  const b = resolveScreen(after, CAT, screen);
+export function changedRects(before: Layout, after: Layout, page: string): Rect[] {
+  const a = resolvePage(before, CAT, page);
+  const b = resolvePage(after, CAT, page);
   const all = [{ x: 0, y: 0, w: W, h: H }];
   if (!a || !b || a.template.id !== b.template.id) return b || a ? all : [];
-  if (fieldOf(before, screen) !== fieldOf(after, screen) || before.theme !== after.theme) return all;
+  if (fieldOf(before, page) !== fieldOf(after, page) || before.theme !== after.theme) return all;
   const out: Rect[] = [];
   b.regions.forEach((r, i) => {
     if (regionSignature(before, a, i) !== regionSignature(after, b, i)) out.push({ x: r.region.x, y: r.region.y, w: r.region.w, h: r.region.h });
@@ -105,7 +105,7 @@ export function changedRects(before: Layout, after: Layout, screen: string): Rec
   return out;
 }
 
-/** A message up on the wall, for the mock's picture of it (W23). */
+/** A message up on the screen, for the mock's picture of it (W23). */
 export interface FrameMessage {
   text: string;
   title?: string;
@@ -113,7 +113,7 @@ export interface FrameMessage {
   more: number;
 }
 
-/** Words in lines of at most `n` characters: the mock's stand-in for the wall's own fitting. */
+/** Words in lines of at most `n` characters: the mock's stand-in for the screen's own fitting. */
 function wrap(text: string, n: number): string[] {
   const out: string[] = [];
   let line = "";
@@ -130,13 +130,13 @@ function wrap(text: string, n: number): string[] {
 export function renderFrame(
   layout: Layout,
   ms: number,
-  opts: { screen?: string; width?: number; height?: number; label?: string; message?: FrameMessage } = {},
+  opts: { page?: string; width?: number; height?: number; label?: string; message?: FrameMessage } = {},
 ): string {
   const zone = layout.zones.home || "Africa/Cairo";
   const p = night(layout, ms, zone) ? NIGHT : DAY;
-  const at = screenAt(layout, ms);
-  const screen = opts.screen ?? at.screen;
-  const field = fieldOf(layout, screen);
+  const at = pageAt(layout, ms);
+  const page = opts.page ?? at.page;
+  const field = fieldOf(layout, page);
   const fill = p[field] ?? p.paper!;
   const text = DARK_TEXT_ON.has(field) ? p.white! : p.ink!;
   const clock = new Intl.DateTimeFormat("en-GB", {
@@ -150,13 +150,13 @@ export function renderFrame(
   const tabW = W / Math.max(1, on.length);
   const tabs = on
     .map((s, i) => {
-      const cur = s.screen === screen;
-      const name = s.screen.startsWith("custom-") ? screenTitle(layout, CAT, s.screen).toUpperCase() : screenName(s.screen);
+      const cur = s.page === page;
+      const name = s.page.startsWith("custom-") ? pageTitle(layout, CAT, s.page).toUpperCase() : pageName(s.page);
       return `<rect x="${i * tabW}" y="${TAB_Y}" width="${tabW}" height="${H - TAB_Y}" fill="${cur ? p.accent : p.black}"/>
 <text x="${i * tabW + tabW / 2}" y="${TAB_Y + 36}" font-size="22" font-weight="700" text-anchor="middle" fill="${cur ? p.black : p.white}">${esc(name)}</text>`;
     })
     .join("\n");
-  const s = resolveScreen(layout, CAT, screen);
+  const s = resolvePage(layout, CAT, page);
   const regions = s
     ? s.regions
         .map((r, i) => {
@@ -175,7 +175,7 @@ export function renderFrame(
 <text x="${x + 24}" y="${y + 44}" font-size="28" font-weight="900" fill="${text}">${esc(title.toUpperCase())}</text>${body}</g>`;
         })
         .join("\n")
-    : `<text x="64" y="${H / 2 + 80}" font-size="200" font-weight="900" fill="${text}">${esc(screenName(screen))}</text>`;
+    : `<text x="64" y="${H / 2 + 80}" font-size="200" font-weight="900" fill="${text}">${esc(pageName(page))}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${opts.width ?? W}" height="${opts.height ?? H}" font-family="Inter, system-ui, sans-serif">
 <rect width="${W}" height="${H}" fill="${fill}"/>
 <rect width="${W}" height="${BAR_H}" fill="${p.black}"/>
@@ -188,7 +188,7 @@ ${opts.message ? messageCard(opts.message, p) : `${regions}\n${tabs}`}
 
 /**
  * The message card as the mock draws it: the amber field under the black bar, the title in
- * capitals, the words big and wrapped, "+N MORE". The wall fits the words to the screen with
+ * capitals, the words big and wrapped, "+N MORE". The screen fits the words to the page with
  * vesper-core; the mock picks one of three sizes by length.
  */
 function messageCard(m: FrameMessage, p: Record<string, string | undefined>): string {
@@ -210,9 +210,9 @@ function messageCard(m: FrameMessage, p: Record<string, string | undefined>): st
 }
 
 /**
- * The claim card the hub sends a wall that is waiting to be claimed. The real hub draws the code
+ * The claim card the hub sends a screen that is waiting to be claimed. The real hub draws the code
  * and a QR to the panel's claim sheet with vesper-core; the mock draws the code and a plain
- * square where the QR goes, and says "Mock" so a screenshot can never pass for the wall.
+ * square where the QR goes, and says "Mock" so a screenshot can never pass for the screen.
  */
 export function renderClaimFrame(code: string, ms: number, zone = "Africa/Cairo"): string {
   const p = DAY;
@@ -226,7 +226,7 @@ export function renderClaimFrame(code: string, ms: number, zone = "Africa/Cairo"
 <rect width="${W}" height="72" fill="${p.black}"/>
 <text x="40" y="52" font-size="36" font-weight="800" fill="${p.white}" font-variant-numeric="tabular-nums">${esc(clock)}</text>
 <text x="${W - 40}" y="50" font-size="24" font-weight="700" text-anchor="end" fill="${p.accent}">Mock</text>
-<text x="48" y="150" font-size="44" font-weight="900" letter-spacing="4" fill="${p.ink}">CLAIM THIS WALL</text>
+<text x="48" y="150" font-size="44" font-weight="900" letter-spacing="4" fill="${p.ink}">CLAIM THIS SCREEN</text>
 <text x="48" y="318" font-size="200" font-weight="900" letter-spacing="12" fill="${p.ink}">${esc(code)}</text>
 <text x="48" y="510" font-size="36" font-weight="700" fill="${p.ink}">Scan it with your phone,</text>
 <text x="48" y="558" font-size="36" font-weight="700" fill="${p.ink}">or type the code at</text>
@@ -237,12 +237,12 @@ export function renderClaimFrame(code: string, ms: number, zone = "Africa/Cairo"
 }
 
 /**
- * A wall's mirror in the mock: the frame drawn into the wall's safe area (its edges in, the
- * margin black) at its screen's shape, or, while the panel fits the screen, the calibration
+ * A screen's mirror in the mock: the frame drawn into the screen's safe area (its edges in, the
+ * margin black) at its screen's shape, or, while the panel fits the display, the calibration
  * card: the yellow field, a bracket in each corner of the safe area, the mode, the sample line
- * at the wall's text size. The real hub draws these with vesper-core; this one says "Mock".
+ * at the screen's text size. The real hub draws these with vesper-core; this one says "Mock".
  */
-export function renderWallFrame(
+export function renderScreenFrame(
   inner: string,
   o: {
     width: number;

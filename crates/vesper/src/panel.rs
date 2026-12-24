@@ -4,7 +4,7 @@
 //!   are cached for a year; `index.html` and `sw.js` are `no-cache`, so a new release is seen on
 //!   the next load; the rest (icons, the manifest) for an hour.
 //! * Any other path that is not under `/api` and does not look like a file (no dot in its last
-//!   segment) is the app's own route (`/walls/kitchen`): it gets `index.html` (SPA fallback).
+//!   segment) is the app's own route (`/screens/kitchen`): it gets `index.html` (SPA fallback).
 //! * A missing file (`/assets/gone.js`) and an unknown `/api/...` path are 404.
 //! * A binary built without `web/dist` answers every panel path with a one-line page saying so.
 
@@ -140,8 +140,8 @@ pub(crate) mod tests {
     async fn app_routes_get_index_html_and_missing_files_do_not() {
         for p in [
             "/",
-            "/walls",
-            "/walls/kitchen/mirror",
+            "/screens",
+            "/screens/kitchen/mirror",
             "/layouts/living-room",
             "/index.html",
         ] {
@@ -163,7 +163,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn without_a_built_panel_it_says_so() {
-        let (s, _, _, b) = get(&[], "/walls").await;
+        let (s, _, _, b) = get(&[], "/screens").await;
         assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
         assert!(String::from_utf8(b).unwrap().contains("not built"));
     }

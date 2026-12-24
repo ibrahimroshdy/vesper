@@ -1,15 +1,16 @@
-//! The hub's HTTP API: the owner's routes (behind a session cookie) and the walls' routes
-//! (behind a wall key). Mounted only when the hub is on (`DATA_DIR` set).
+//! The hub's HTTP API: the owner's routes (behind a session cookie) and the screens' routes
+//! (behind a screen key). Mounted only when the hub is on (`DATA_DIR` set).
 //!
 //! Every answer is JSON in camelCase; every error is `{ "error": "<plain words>", "key"?:
 //! "<dotted path>" }`. Handlers call the store inside `spawn_blocking`.
 
-use crate::auth::{self, Owner, Wall};
+use crate::auth::{self, Owner, Screen};
 use crate::keys;
 use crate::render::{self, CardText, Rect, Shot};
 use crate::routes::AppState;
 use crate::store::{
-    self, LayoutFrom, Status, Store, StoreError, TemplateFrom, Throttle, VersionFilter, WallFilter,
+    self, LayoutFrom, ScreenFilter, Status, Store, StoreError, TemplateFrom, Throttle,
+    VersionFilter,
 };
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Path, Query, Request, State};
@@ -24,11 +25,12 @@ use serde_json::{json, Value};
 use sha2::Digest;
 use std::sync::Arc;
 use vesper_core::panel::Fit;
-use vesper_core::scene::{self, Model, Screen};
+use vesper_core::scene::{self, Model, Page};
 use vesper_types::{
     DataKey, Depth, DisplaySettings, Enrol, EnrolReply, Heartbeat, Layout, LayoutError, WidgetSet,
 };
 
+mod before_0_7;
 mod calendars;
 mod messages;
 mod photos;
@@ -43,7 +45,7 @@ mod photos_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 
-/// How long Identify shows a wall's name.
+/// How long Identify shows a screen's name.
 pub const IDENTIFY_SECS: i64 = 10;
 /// How long a calibration session lasts unless it is ended sooner.
 pub const CALIBRATE_SECS: i64 = 300;
@@ -117,14 +119,14 @@ pub fn parse_panel_url(v: &str) -> Result<Option<String>, String> {
     Ok(Some(v.to_owned()))
 }
 
-/// The panel's address for the claim card: `VESPER_PANEL_URL`, else the walls' own address
-/// (`VESPER_WALL_URL`), where the panel is too. Not when the session cookie is `Secure` and that
+/// The panel's address for the claim card: `VESPER_PANEL_URL`, else the screens' own address
+/// (`VESPER_HUB_URL`), where the panel is too. Not when the session cookie is `Secure` and that
 /// address is plain HTTP: a browser would not keep the sign-in there.
-pub fn panel_url_from(panel: &str, wall: &str, secure: bool) -> Result<Option<String>, String> {
+pub fn panel_url_from(panel: &str, screen: &str, secure: bool) -> Result<Option<String>, String> {
     if let Some(p) = parse_panel_url(panel)? {
         return Ok(Some(p));
     }
-    Ok(parse_panel_url(wall)
+    Ok(parse_panel_url(screen)
         .unwrap_or(None)
         .filter(|w| !secure || w.starts_with("https://")))
 }
@@ -216,7 +218,7 @@ impl ApiError {
         Self::new(StatusCode::UNAUTHORIZED, "sign in first")
     }
 
-    /// A wall that is not claimed yet: 403 with the code it should be showing, and the panel's
+    /// A screen that is not claimed yet: 403 with the code it should be showing, and the panel's
     /// address for its claim card when the hub knows it, and the hub's zone for the card's clock.
     pub fn pending(code: &str, panel: Option<&str>, zone: &str) -> Self {
         let mut body = json!({ "state": "pending", "code": code, "zone": zone });
@@ -253,26 +255,28 @@ impl IntoResponse for ApiError {
 
 type ApiResult<T> = Result<T, ApiError>;
 
-/// Keep reading what every claimed wall's layout needs beyond the default set (plan C5). A key
+/// Keep reading what every claimed screen's layout needs beyond the default set (plan C5). A key
 /// new to the hub is read straight away, so a place or a ticker just saved has data on the
-/// wall's next poll. Call after anything that can change what a wall shows; the hub also runs
-/// it every ten minutes, so a wall switched off for a while keeps its data warm.
+/// screen's next poll. Call after anything that can change what a screen shows; the hub also runs
+/// it every ten minutes, so a screen switched off for a while keeps its data warm.
 pub async fn sync_data(s: &AppState) -> ApiResult<()> {
-    let layouts = blocking(&hub(s)?.store, |st| st.wall_layouts()).await?;
+    let layouts = blocking(&hub(s)?.store, |st| st.screen_layouts()).await?;
     s.data.keep(&layouts);
     Ok(())
 }
 
-/// The claimed wall whose key `headers` carries: its id and its live layout. `None` for no key,
+/// The claimed screen whose key `headers` carries: its id and its live layout. `None` for no key,
 /// a key still waiting to be claimed or one the hub does not know, and when the hub is off: those
 /// callers read the default set (with the hub on, only its owner gets that far, see
-/// [`may_read_wall_data`]).
-pub async fn caller_wall(s: &AppState, headers: &HeaderMap) -> Option<(i64, Layout)> {
+/// [`may_read_screen_data`]).
+pub async fn caller_screen(s: &AppState, headers: &HeaderMap) -> Option<(i64, Layout)> {
     let hub = s.hub.as_ref()?;
     let h = keys::hash(&auth::bearer(headers)?);
     blocking(&hub.store, move |st| {
-        Ok(match st.wall_auth(&h)? {
-            store::WallAuth::Wall(w) => Some((w.id, st.wall_render(None, Some(w.id))?.layout)),
+        Ok(match st.screen_auth(&h)? {
+            store::ScreenAuth::Screen(w) => {
+                Some((w.id, st.screen_render(None, Some(w.id))?.layout))
+            }
             _ => None,
         })
     })
@@ -281,23 +285,24 @@ pub async fn caller_wall(s: &AppState, headers: &HeaderMap) -> Option<(i64, Layo
     .flatten()
 }
 
-/// The `messages` widget for the claimed wall `id` (W25): with its data every poll, even empty.
-pub async fn wall_messages(
+/// The `messages` widget for the claimed screen `id` (W25): with its data every poll, even empty.
+pub async fn screen_messages(
     s: &AppState,
     id: i64,
 ) -> ApiResult<vesper_types::WidgetData<vesper_types::MessagesPayload>> {
-    messages::wall_widget(s, id).await
+    messages::screen_widget(s, id).await
 }
 
-/// Whether a request may read the walls' data and the config: always without the hub (the
-/// plain widget API, as before); with it, a claimed wall's key or a signed-in owner's session.
-pub async fn may_read_wall_data(s: &AppState, headers: &HeaderMap) -> bool {
+/// Whether a request may read the screens' data and the config: always without the hub (the
+/// plain widget API, as before); with it, a claimed screen's key or a signed-in owner's session.
+pub async fn may_read_screen_data(s: &AppState, headers: &HeaderMap) -> bool {
     let Some(hub) = s.hub.as_ref() else {
         return true;
     };
     if let Some(key) = auth::bearer(headers) {
         let h = keys::hash(&key);
-        if let Ok(store::WallAuth::Wall(_)) = blocking(&hub.store, move |st| st.wall_auth(&h)).await
+        if let Ok(store::ScreenAuth::Screen(_)) =
+            blocking(&hub.store, move |st| st.screen_auth(&h)).await
         {
             return true;
         }
@@ -413,19 +418,19 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/auth/me", get(me))
         .route("/api/v1/auth/sessions", get(sessions))
         .route("/api/v1/auth/sessions/{id}", delete(delete_session))
-        // Walls, owner side.
-        .route("/api/v1/walls", get(walls))
-        .route("/api/v1/walls/claim", post(claim))
+        // Screens, owner side.
+        .route("/api/v1/screens", get(screens))
+        .route("/api/v1/screens/claim", post(claim))
         .route(
-            "/api/v1/walls/{slug}",
-            get(wall).patch(patch_wall).delete(forget_wall),
+            "/api/v1/screens/{slug}",
+            get(screen).patch(patch_screen).delete(forget_screen),
         )
-        .route("/api/v1/walls/{slug}/identify", post(identify))
+        .route("/api/v1/screens/{slug}/identify", post(identify))
         .route(
-            "/api/v1/walls/{slug}/calibrate",
+            "/api/v1/screens/{slug}/calibrate",
             post(calibrate).delete(stop_calibrate),
         )
-        .route("/api/v1/walls/{slug}/mirror.png", get(mirror))
+        .route("/api/v1/screens/{slug}/mirror.png", get(mirror))
         // Layouts.
         .route("/api/v1/layouts", get(layouts).post(create_layout))
         .route(
@@ -467,18 +472,19 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/import",
             post(import).layer(DefaultBodyLimit::max(IMPORT_MAX)),
         )
-        // Walls, wall side.
+        // Screens, screen side.
         .route("/api/v1/enrol", post(enrol))
-        .route("/api/v1/wall", get(wall_state))
-        .route("/api/v1/wall/heartbeat", post(heartbeat))
-        .route("/api/v1/wall/frame", get(frame))
-        .route("/api/v1/wall/photo", get(photos::wall_photo))
+        .route("/api/v1/screen", get(screen_state))
+        .route("/api/v1/screen/heartbeat", post(heartbeat))
+        .route("/api/v1/screen/frame", get(frame))
+        .route("/api/v1/screen/photo", get(photos::screen_photo))
+        .merge(before_0_7::routes())
         // Messages: the owner's session or the message token.
         .merge(messages::routes())
         // Calendars added from the panel, beside the config's.
         .merge(calendars::routes())
-        // The browser wall's own page, beside the panel and not part of it.
-        .merge(crate::wall_page::routes())
+        // The browser screen's own page, beside the panel and not part of it.
+        .merge(crate::display_page::routes())
 }
 
 // ── sign-in ─────────────────────────────────────────────────────────────────
@@ -589,14 +595,14 @@ async fn delete_session(
     Ok(StatusCode::NO_CONTENT)
 }
 
-// ── walls, owner side ───────────────────────────────────────────────────────
+// ── screens, owner side ───────────────────────────────────────────────────────
 
-async fn walls(
+async fn screens(
     State(s): State<AppState>,
     _: Owner,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Value>> {
-    let f = WallFilter {
+    let f = ScreenFilter {
         q: q.q(),
         status: match q.status.as_deref() {
             Some("online") => Some(Status::Online),
@@ -606,7 +612,7 @@ async fn walls(
         page: q.page(),
     };
     let ((items, total), pending) = blocking(&hub(&s)?.store, move |st| {
-        Ok((st.walls(&f)?, st.pending()?))
+        Ok((st.screens(&f)?, st.pending()?))
     })
     .await?;
     Ok(Json(
@@ -635,27 +641,27 @@ async fn claim(
     Ok((StatusCode::CREATED, Json(w)).into_response())
 }
 
-async fn wall(
+async fn screen(
     State(s): State<AppState>,
     _: Owner,
     Path(slug): Path<String>,
 ) -> ApiResult<Response> {
-    let w = blocking(&hub(&s)?.store, move |st| st.wall(&slug)).await?;
+    let w = blocking(&hub(&s)?.store, move |st| st.screen(&slug)).await?;
     Ok(Json(w).into_response())
 }
 
 #[derive(Deserialize)]
-struct PatchWall {
+struct PatchScreen {
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
     layout: Option<String>,
-    /// Some of the display settings, merged over the wall's own (`merge_display`).
+    /// Some of the display settings, merged over the screen's own (`merge_display`).
     #[serde(default)]
     display: Option<Value>,
 }
 
-/// `display` from a `PATCH` over the wall's settings: only the keys it names change (`edges`
+/// `display` from a `PATCH` over the screen's settings: only the keys it names change (`edges`
 /// key by key). A value of the wrong type is named by its dotted key, as `validate` names one
 /// out of range.
 pub fn merge_display(cur: &DisplaySettings, patch: &Value) -> Result<DisplaySettings, LayoutError> {
@@ -718,25 +724,25 @@ pub fn merge_display(cur: &DisplaySettings, patch: &Value) -> Result<DisplaySett
     Ok(out)
 }
 
-async fn patch_wall(
+async fn patch_screen(
     State(s): State<AppState>,
     _: Owner,
     Path(slug): Path<String>,
-    JsonBody(b): JsonBody<PatchWall>,
+    JsonBody(b): JsonBody<PatchScreen>,
 ) -> ApiResult<Response> {
     let w = blocking(&hub(&s)?.store, move |st| {
         // Settings first: a bad one changes nothing, not even the name.
         let display = match &b.display {
             None => None,
             Some(d) => {
-                let w = st.wall(&slug)?;
+                let w = st.screen(&slug)?;
                 let next = merge_display(&w.display_settings, d)
                     .and_then(|n| n.validate(w.display.as_ref()).map(|_| n))
                     .map_err(|e| StoreError::invalid(&e.key, e.message))?;
                 Some(next)
             }
         };
-        let mut w = st.update_wall(&slug, b.name.as_deref(), b.layout.as_deref())?;
+        let mut w = st.update_screen(&slug, b.name.as_deref(), b.layout.as_deref())?;
         if let Some(d) = display {
             w = st.set_display(&slug, &d)?;
         }
@@ -747,7 +753,7 @@ async fn patch_wall(
     Ok(Json(w).into_response())
 }
 
-async fn forget_wall(
+async fn forget_screen(
     State(s): State<AppState>,
     _: Owner,
     Path(slug): Path<String>,
@@ -765,7 +771,7 @@ async fn identify(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Start fitting a wall's screen: it shows the calibration card for five minutes (asking again
+/// Start fitting a screen's display: it shows the calibration card for five minutes (asking again
 /// starts the five minutes afresh) and polls every second meanwhile.
 async fn calibrate(
     State(s): State<AppState>,
@@ -779,7 +785,7 @@ async fn calibrate(
     Ok(Json(w).into_response())
 }
 
-/// Done fitting: the wall goes back to its rotation on its next poll.
+/// Done fitting: the screen goes back to its rotation on its next poll.
 async fn stop_calibrate(
     State(s): State<AppState>,
     _: Owner,
@@ -869,7 +875,7 @@ async fn layout(
     Ok(Json(info).into_response())
 }
 
-/// `{ turns }`: the screens that come round on a wall with this layout now, in order, with the
+/// `{ turns }`: the pages that come round on a screen with this layout now, in order, with the
 /// data there is: one with nothing to show is not among them, and while the homelab has a problem
 /// HOMELAB comes after every other. The panel counts down by it.
 async fn layout_turns(
@@ -880,7 +886,7 @@ async fn layout_turns(
     let info = blocking(&hub(&s)?.store, move |st| st.layout(&slug)).await?;
     let widgets = data_for(&s, &info.layout).await;
     let m = Model::new(unix_now(), &info.layout, &widgets);
-    let turns: Vec<_> = scene::turns(&m).into_iter().map(Screen::id).collect();
+    let turns: Vec<_> = scene::turns(&m).into_iter().map(Page::id).collect();
     Ok(Json(json!({ "turns": turns })))
 }
 
@@ -1094,8 +1100,8 @@ async fn apply_template(
 
 // ── catalog, export, import ─────────────────────────────────────────────────
 
-/// The registry's choices, and what this hub knows about itself: `hub.wallUrl`, the address
-/// walls reach it at (`VESPER_WALL_URL`), `null` when it is not set, so the panel's Add a wall
+/// The registry's choices, and what this hub knows about itself: `hub.hubUrl`, the address
+/// screens reach it at (`VESPER_HUB_URL`), `null` when it is not set, so the panel's Add a screen
 /// says how to set it instead of showing an install command that cannot work.
 async fn catalog(State(s): State<AppState>, _: Owner) -> Json<Value> {
     let now = std::time::SystemTime::now()
@@ -1103,7 +1109,7 @@ async fn catalog(State(s): State<AppState>, _: Owner) -> Json<Value> {
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0);
     let mut v = crate::catalog::catalog(now, s.config.zones.home.0);
-    v["hub"] = json!({ "wallUrl": s.install.wall_url });
+    v["hub"] = json!({ "hubUrl": s.install.hub_url });
     Json(v)
 }
 
@@ -1238,7 +1244,7 @@ async fn search_symbol(
     Ok(Json(Value::Array(hits)))
 }
 
-// ── walls, wall side ────────────────────────────────────────────────────────
+// ── screens, screen side ────────────────────────────────────────────────────────
 
 async fn enrol(
     State(s): State<AppState>,
@@ -1250,7 +1256,7 @@ async fn enrol(
         return Err(ApiError::keyed(
             StatusCode::UNPROCESSABLE_ENTITY,
             "key",
-            "a wall key is 16 to 256 characters",
+            "a screen key is 16 to 256 characters",
         ));
     }
     let h = keys::hash(&b.key);
@@ -1282,22 +1288,25 @@ async fn enrol(
     }))
 }
 
-async fn wall_state(State(s): State<AppState>, Wall(w): Wall) -> ApiResult<Response> {
-    let st = blocking(&hub(&s)?.store, move |st| st.wall_state(w.id))
+async fn screen_state(State(s): State<AppState>, Screen(w): Screen) -> ApiResult<Response> {
+    Ok(Json(screen_state_of(&s, w.id).await?).into_response())
+}
+
+async fn screen_state_of(s: &AppState, id: i64) -> ApiResult<vesper_types::ScreenState> {
+    blocking(&hub(s)?.store, move |st| st.screen_state(id))
         .await
         .map_err(|e| {
             if e.status == StatusCode::NOT_FOUND {
-                ApiError::new(StatusCode::UNAUTHORIZED, "this wall was forgotten")
+                ApiError::new(StatusCode::UNAUTHORIZED, "this screen was forgotten")
             } else {
                 e
             }
-        })?;
-    Ok(Json(st).into_response())
+        })
 }
 
 async fn heartbeat(
     State(s): State<AppState>,
-    Wall(w): Wall,
+    Screen(w): Screen,
     ClientIp(ip): ClientIp,
     JsonBody(mut hb): JsonBody<Heartbeat>,
 ) -> ApiResult<StatusCode> {
@@ -1313,9 +1322,9 @@ async fn heartbeat(
 
 #[derive(Debug, Default, Deserialize)]
 pub struct PicQuery {
-    /// Draw at this wall's screen: its shape, safe area and text size (previews).
-    wall: Option<String>,
+    /// Draw at this screen's display: its shape, safe area and text size (previews).
     screen: Option<String>,
+    page: Option<String>,
     at: Option<String>,
     /// A revision of the layout to compare the picture with (`X-Vesper-Changed`).
     before: Option<String>,
@@ -1335,14 +1344,14 @@ impl PicQuery {
         }
     }
 
-    fn pin(&self) -> ApiResult<Option<Screen>> {
-        match self.screen.as_deref().filter(|s| !s.is_empty()) {
+    fn pin(&self) -> ApiResult<Option<Page>> {
+        match self.page.as_deref().filter(|s| !s.is_empty()) {
             None => Ok(None),
-            Some(s) => Screen::parse(s).map(Some).ok_or_else(|| {
+            Some(s) => Page::parse(s).map(Some).ok_or_else(|| {
                 ApiError::keyed(
                     StatusCode::UNPROCESSABLE_ENTITY,
-                    "screen",
-                    format!("unknown screen {s:?}"),
+                    "page",
+                    format!("unknown page {s:?}"),
                 )
             }),
         }
@@ -1372,35 +1381,35 @@ fn unix_now() -> f64 {
 struct Pic {
     layout: Layout,
     size: (u32, u32),
-    pin: Option<Screen>,
+    pin: Option<Page>,
     now: f64,
     animated: bool,
     depth: Depth,
     card: Option<CardText>,
     fit: Fit,
-    /// The wall's name, for a top bar that shows it.
-    wall: Option<String>,
-    /// The photos its photo screens draw (`photos::fill`).
+    /// The screen's name, for a top bar that shows it.
+    screen: Option<String>,
+    /// The photos its photo pages draw (`photos::fill`).
     photos: Vec<vesper_core::photo::Photo>,
-    /// Whether drawing it deals photos (a frame wall, a mirror of a wall: what a room sees) or
-    /// only looks them up (the panel's previews, which no wall shows: D46).
+    /// Whether drawing it deals photos (a picture frame, a mirror of a screen: what a room sees) or
+    /// only looks them up (the panel's previews, which no screen shows: D46).
     deals: bool,
 }
 
-/// A wall's screen as the hub draws it for the panel: its shape (its mode, else its last
+/// A screen's display as the hub draws it for the panel: its shape (its mode, else its last
 /// heartbeat's size, else its profile) fitted into `max`, its edges and text size, never
 /// turned (the panel shows the picture the way the room sees it). While the panel fits the
-/// screen it is the calibration card, its ruler scaled to the picture.
-struct WallView {
+/// page it is the calibration card, its ruler scaled to the picture.
+struct ScreenView {
     size: (u32, u32),
     fit: Fit,
     card: Option<CardText>,
-    wall: String,
+    screen: String,
 }
 
-/// The pixels a wall says its screen has: its mode (a browser's window in device pixels, from its
+/// The pixels a screen says its screen has: its mode (a browser's window in device pixels, from its
 /// last heartbeat that said), else its last heartbeat's size, else its profile.
-fn reported_size(w: &store::WallRender) -> (u32, u32) {
+fn reported_size(w: &store::ScreenRender) -> (u32, u32) {
     w.display
         .as_ref()
         .and_then(|d| d.mode)
@@ -1409,7 +1418,7 @@ fn reported_size(w: &store::WallRender) -> (u32, u32) {
         .unwrap_or((w.profile.width, w.profile.height))
 }
 
-fn wall_view(w: &store::WallRender, max: (u32, u32)) -> WallView {
+fn screen_view(w: &store::ScreenRender, max: (u32, u32)) -> ScreenView {
     let full = reported_size(w);
     let size = render::fit(full, max);
     let fit = Fit {
@@ -1422,32 +1431,34 @@ fn wall_view(w: &store::WallRender, max: (u32, u32)) -> WallView {
         ruler_px: vesper_core::scene::ruler_px(w.display.as_ref())
             .map(|px| (px as f64 * size.0 as f64 / full.0.max(1) as f64).round() as u32),
     });
-    WallView {
+    ScreenView {
         size,
         fit,
         card,
-        wall: w.name.clone(),
+        screen: w.name.clone(),
     }
 }
 
 impl PicQuery {
-    /// The wall a preview is drawn for (`?wall=`), its view at most `max`; `None` draws the
+    /// The screen a preview is drawn for (`?screen=`), its view at most `max`; `None` draws the
     /// layout at the design canvas.
-    async fn view(&self, s: &AppState, max: (u32, u32)) -> ApiResult<Option<WallView>> {
-        let Some(slug) = self.wall.clone().filter(|w| !w.is_empty()) else {
+    async fn view(&self, s: &AppState, max: (u32, u32)) -> ApiResult<Option<ScreenView>> {
+        let Some(slug) = self.screen.clone().filter(|w| !w.is_empty()) else {
             return Ok(None);
         };
-        let w = blocking(&hub(s)?.store, move |st| st.wall_render(Some(&slug), None))
-            .await
-            .map_err(|e| match e.status {
-                StatusCode::NOT_FOUND => ApiError::keyed(
-                    StatusCode::NOT_FOUND,
-                    "wall",
-                    e.body["error"].as_str().unwrap_or_default(),
-                ),
-                _ => e,
-            })?;
-        let mut v = wall_view(&w, max);
+        let w = blocking(&hub(s)?.store, move |st| {
+            st.screen_render(Some(&slug), None)
+        })
+        .await
+        .map_err(|e| match e.status {
+            StatusCode::NOT_FOUND => ApiError::keyed(
+                StatusCode::NOT_FOUND,
+                "screen",
+                e.body["error"].as_str().unwrap_or_default(),
+            ),
+            _ => e,
+        })?;
+        let mut v = screen_view(&w, max);
         // A preview is of the layout, not of the card.
         v.card = None;
         Ok(Some(v))
@@ -1467,14 +1478,14 @@ impl Pic {
             version,
             card: self.card.as_ref().map(CardText::card),
             fit: self.fit,
-            wall: self.wall.as_deref(),
+            screen: self.screen.as_deref(),
             photos: &self.photos,
         }
     }
 }
 
 /// The data `layout` draws from: the default set with the layout's own reads in (plan C5), so
-/// a wall's mirror, a draft's preview and a frame wall's picture show that layout's place.
+/// a screen's mirror, a draft's preview and a picture frame's picture show that layout's place.
 async fn data_for(s: &AppState, layout: &Layout) -> WidgetSet {
     let mut list = s.data.widgets_for(s.snapshot(), layout).await;
     list.extend(photos::widget(s));
@@ -1496,7 +1507,7 @@ async fn draw(s: &AppState, p: Pic) -> ApiResult<Vec<u8>> {
     draw_with(s, p, widgets).await
 }
 
-/// Draw on a blocking thread with `widgets`, with the photos its photo screens show.
+/// Draw on a blocking thread with `widgets`, with the photos its photo pages show.
 async fn draw_with(s: &AppState, mut p: Pic, widgets: WidgetSet) -> ApiResult<Vec<u8>> {
     photos::fill(s, &mut p, &widgets).await;
     let frames = hub(s)?.frames.clone();
@@ -1507,7 +1518,7 @@ async fn draw_with(s: &AppState, mut p: Pic, widgets: WidgetSet) -> ApiResult<Ve
         .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
-/// Draw `p`, and `before` at the same instant, size and screen (each with its own data): the
+/// Draw `p`, and `before` at the same instant, size and page (each with its own data): the
 /// picture of `p` and where the two differ, in design units.
 async fn draw_compared(
     s: &AppState,
@@ -1542,8 +1553,8 @@ fn png(bytes: Vec<u8>) -> Response {
         .into_response()
 }
 
-/// What a wall is drawing now, at its screen's shape and with its own edges and text size
-/// (`wall_view`), fitted to the design canvas: the calibration card while the panel fits it.
+/// What a screen is drawing now, at its screen's shape and with its own edges and text size
+/// (`screen_view`), fitted to the design canvas: the calibration card while the panel fits it.
 async fn mirror(
     State(s): State<AppState>,
     _: Owner,
@@ -1551,13 +1562,16 @@ async fn mirror(
     Query(q): Query<PicQuery>,
 ) -> ApiResult<Response> {
     let pin = q.pin()?;
-    let w = blocking(&hub(&s)?.store, move |st| st.wall_render(Some(&slug), None)).await?;
-    let v = wall_view(&w, render::MIRROR_MAX);
+    let w = blocking(&hub(&s)?.store, move |st| {
+        st.screen_render(Some(&slug), None)
+    })
+    .await?;
+    let v = screen_view(&w, render::MIRROR_MAX);
     let mut widgets = data_for(&s, &w.layout).await;
-    // The wall's messages over its screens, as it shows them; a screen asked for by name is
-    // that screen.
+    // The screen's messages over its pages, as it shows them; a page asked for by name is
+    // that page.
     if pin.is_none() {
-        widgets.messages = Some(wall_messages(&s, w.id).await?);
+        widgets.messages = Some(screen_messages(&s, w.id).await?);
     }
     let bytes = draw_with(
         &s,
@@ -1570,7 +1584,7 @@ async fn mirror(
             depth: Depth::Rgb,
             card: v.card,
             fit: v.fit,
-            wall: Some(v.wall),
+            screen: Some(v.screen),
             photos: Vec::new(),
             deals: true,
         },
@@ -1624,7 +1638,7 @@ async fn preview_draft(
         depth: Depth::Rgb,
         card: None,
         fit: view.as_ref().map_or(Fit::default(), |v| v.fit),
-        wall: view.as_ref().map(|v| v.wall.clone()),
+        screen: view.as_ref().map(|v| v.screen.clone()),
         photos: Vec::new(),
         deals: false,
     };
@@ -1639,8 +1653,8 @@ async fn preview_draft(
     Ok(res)
 }
 
-/// What changed in a version against the one before it: `{ rects, screen, before }`. `screen`
-/// is the one asked for, else the first screen whose picture changed (the screen that moved,
+/// What changed in a version against the one before it: `{ rects, page, before }`. `page`
+/// is the one asked for, else the first page whose picture changed (the page that moved,
 /// or the first switched on, when none did); `before` is the previous version's id, `null` for
 /// a layout's first. Both are drawn at the same instant (`at`, else now).
 async fn version_changed(
@@ -1659,36 +1673,34 @@ async fn version_changed(
             l.rotation
                 .iter()
                 .zip(b.rotation.iter())
-                .find(|(n, o)| n.screen != o.screen)
-                .map(|(n, _)| n.screen.clone())
+                .find(|(n, o)| n.page != o.page)
+                .map(|(n, _)| n.page.clone())
         });
         moved
             .or_else(|| {
                 l.rotation
                     .iter()
                     .find(|s| s.enabled)
-                    .map(|s| s.screen.clone())
+                    .map(|s| s.page.clone())
             })
             .unwrap_or_else(|| "now".into())
     };
     let Some((before_id, before)) = prev else {
-        let screen = asked
+        let page = asked
             .map(|p| p.id().into_owned())
             .unwrap_or_else(|| fallback(&layout, None));
-        return Ok(Json(
-            json!({ "rects": [], "screen": screen, "before": null }),
-        ));
+        return Ok(Json(json!({ "rects": [], "page": page, "before": null })));
     };
-    let candidates: Vec<Screen> = match asked {
+    let candidates: Vec<Page> = match asked {
         Some(p) => vec![p],
         None => {
             let mut ids: Vec<&str> = Vec::new();
             for slot in before.rotation.iter().chain(layout.rotation.iter()) {
-                if !ids.contains(&slot.screen.as_str()) {
-                    ids.push(&slot.screen);
+                if !ids.contains(&slot.page.as_str()) {
+                    ids.push(&slot.page);
                 }
             }
-            ids.into_iter().filter_map(Screen::from_id).collect()
+            ids.into_iter().filter_map(Page::from_id).collect()
         }
     };
     let (after_set, before_set) = (data_for(&s, &layout).await, data_for(&s, &before).await);
@@ -1697,20 +1709,20 @@ async fn version_changed(
     let found = tokio::task::spawn_blocking({
         let (layout, before) = (layout.clone(), before.clone());
         move || {
-            for screen in candidates {
+            for page in candidates {
                 let shot = |l: &'_ Layout, w: &'_ WidgetSet| {
                     frames.rgba(&Shot {
                         layout: l,
                         widgets: w,
                         size: render::MIRROR_MAX,
                         now,
-                        pin: Some(screen),
+                        pin: Some(page),
                         animated: true,
                         depth: Depth::Rgb,
                         version: &version,
                         card: None,
                         fit: Fit::default(),
-                        wall: None,
+                        screen: None,
                         photos: &[],
                     })
                 };
@@ -1720,7 +1732,7 @@ async fn version_changed(
                     render::MIRROR_MAX,
                 );
                 if asked.is_some() || !rects.is_empty() {
-                    return Some((screen, rects));
+                    return Some((page, rects));
                 }
             }
             None
@@ -1728,12 +1740,12 @@ async fn version_changed(
     })
     .await
     .map_err(blocking_failed)?;
-    let (screen, rects) = match found {
-        Some((screen, rects)) => (screen.id().into_owned(), rects),
+    let (page, rects) = match found {
+        Some((page, rects)) => (page.id().into_owned(), rects),
         None => (fallback(&layout, Some(&before)), Vec::new()),
     };
     Ok(Json(
-        json!({ "rects": rects, "screen": screen, "before": before_id }),
+        json!({ "rects": rects, "page": page, "before": before_id }),
     ))
 }
 
@@ -1757,7 +1769,7 @@ async fn preview_version(
             depth: Depth::Rgb,
             card: None,
             fit: view.as_ref().map_or(Fit::default(), |v| v.fit),
-            wall: view.as_ref().map(|v| v.wall.clone()),
+            screen: view.as_ref().map(|v| v.screen.clone()),
             photos: Vec::new(),
             deals: false,
         },
@@ -1786,7 +1798,7 @@ async fn preview_template(
             depth: Depth::Rgb,
             card: None,
             fit: view.as_ref().map_or(Fit::default(), |v| v.fit),
-            wall: view.as_ref().map(|v| v.wall.clone()),
+            screen: view.as_ref().map(|v| v.screen.clone()),
             photos: Vec::new(),
             deals: false,
         },
@@ -1795,37 +1807,37 @@ async fn preview_template(
     Ok(png(bytes))
 }
 
-/// A frame wall's picture: its profile's size (fitted to the frame cap) and depth. Answered
+/// A picture frame's picture: its profile's size (fitted to the frame cap) and depth. Answered
 /// with an ETag; the same picture again is a 304 with no body, and for a still display (a
-/// browser wall) the tag is worked out before drawing, so an unchanged picture costs no render. The hub draws the cards too, so a
-/// frame wall needs no drawing code of its own: while it waits to be claimed it gets the claim
+/// browser screen) the tag is worked out before drawing, so an unchanged picture costs no render. The hub draws the cards too, so a
+/// picture frame needs no drawing code of its own: while it waits to be claimed it gets the claim
 /// card with its code (at the size and depth it enrolled with), and while the panel's Identify
 /// lasts it gets its name. Asking for a frame starts a pending Identify's ten seconds, as asking
-/// for the wall's state does.
+/// for the screen's state does.
 async fn frame(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
     let store = hub(&s)?.store.clone();
     let key = auth::bearer(&headers).ok_or_else(|| {
         ApiError::new(
             StatusCode::UNAUTHORIZED,
-            "send the wall key as a bearer token",
+            "send the screen key as a bearer token",
         )
     })?;
     let h = keys::hash(&key);
     let panel = hub(&s)?.panel_url.as_deref().map(String::from);
     let zone = s.config.zones.home.0.name().to_owned();
-    let (layout, profile, size, card, fit, wall, id) = blocking(&store, move |st| {
-        Ok(match st.wall_auth(&h)? {
-            store::WallAuth::Wall(w) => {
-                let state = st.wall_state(w.id)?;
-                let r = st.wall_render(None, Some(w.id))?;
-                // At the size it last reported (a browser wall follows its window as it turns
+    let (layout, profile, size, card, fit, screen, id) = blocking(&store, move |st| {
+        Ok(match st.screen_auth(&h)? {
+            store::ScreenAuth::Screen(w) => {
+                let state = st.screen_state(w.id)?;
+                let r = st.screen_render(None, Some(w.id))?;
+                // At the size it last reported (a browser screen follows its window as it turns
                 // and resizes), at the owner's picture size, within the cap.
                 let size = render::frame_size(reported_size(&r), r.display_settings.render_size);
                 // Identify for its ten seconds, else the calibration card while the panel fits
-                // the screen. A frame wall's picture is turned for it when it hangs upside down.
+                // the page. A picture frame's picture is turned for it when it hangs upside down.
                 let card = match state.identify_until {
-                    Some(_) => Some(CardText::Identify(state.wall.name.clone())),
-                    None => wall_view(&r, size).card,
+                    Some(_) => Some(CardText::Identify(state.screen.name.clone())),
+                    None => screen_view(&r, size).card,
                 };
                 let fit = Fit::from(&r.display_settings);
                 Some((
@@ -1839,7 +1851,7 @@ async fn frame(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Respo
                 ))
             }
             // It has no layout yet: the card's clock and its day or night are the hub's own.
-            store::WallAuth::Pending { code } => st.pending_profile(&h)?.map(|p| {
+            store::ScreenAuth::Pending { code } => st.pending_profile(&h)?.map(|p| {
                 let mut l = Layout::default();
                 l.zones.home = zone;
                 (
@@ -1852,14 +1864,14 @@ async fn frame(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Respo
                     None,
                 )
             }),
-            store::WallAuth::Unknown => None,
+            store::ScreenAuth::Unknown => None,
         })
     })
     .await?
     .ok_or_else(|| {
         ApiError::new(
             StatusCode::UNAUTHORIZED,
-            "this wall key is not known here; enrol again",
+            "this screen key is not known here; enrol again",
         )
     })?;
     let mut pic = Pic {
@@ -1871,13 +1883,13 @@ async fn frame(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Respo
         depth: profile.depth,
         card,
         fit,
-        wall,
+        screen,
         photos: Vec::new(),
         deals: true,
     };
     let mut widgets = data_for(&s, &pic.layout).await;
     if let Some(id) = id {
-        widgets.messages = Some(wall_messages(&s, id).await?);
+        widgets.messages = Some(screen_messages(&s, id).await?);
     }
     // The photo up now, prepared at this picture's field, and the next one made ready.
     photos::fill(&s, &mut pic, &widgets).await;

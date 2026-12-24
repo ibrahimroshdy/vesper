@@ -1,14 +1,14 @@
-//! Photos on the wall (decisions W29 to W33): the picture a photo screen draws, how it sits in
+//! Photos on the screen (decisions W29 to W33): the picture a photo page draws, how it sits in
 //! the field, and the decoder for the JPEG the hub prepares.
 //!
-//! The hub picks the photo for each visit to a photo screen and prepares it at the wall's size
-//! (`vesper-server`'s `photos`); the wall, or the hub drawing a frame wall's picture, hands the
+//! The hub picks the photo for each visit to a photo page and prepares it at the screen's size
+//! (`vesper-server`'s `photos`); the screen, or the hub drawing a picture frame's picture, hands the
 //! decoded pixels to the renderer in `Model::photos`, one per visit (the rotation slot,
 //! `Schedule::index`). Nothing here reads a file or the network.
 
 use std::sync::Arc;
 
-/// A photo for any visit: what a preview (one screen held, no rotation) draws.
+/// A photo for any visit: what a preview (one page held, no rotation) draws.
 pub const ANY: i64 = i64::MIN;
 
 /// A photo is cropped to fill the field when its shape is within this ratio of the field's
@@ -144,7 +144,7 @@ pub fn prepared_size(photo: (u32, u32), field: (u32, u32)) -> (u32, u32) {
 }
 
 /// The photo for `visit`: its own, else one for any visit.
-/// The pixels of a photo screen's field (a `Size::Full` region, edges on whole pixels as
+/// The pixels of a photo page's field (a `Size::Full` region, edges on whole pixels as
 /// `Canvas::photo` draws it) on a `w` by `h` canvas at text `scale`, worked out without one.
 pub fn field_px(w: u32, h: u32, scale: f32) -> (u32, u32) {
     let st = crate::gfx::Stage::of(w, h, scale);
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_shape_close_to_the_fields_fills_it_and_a_far_one_shows_whole() {
-        // 16:9 on the 16:10 screen's field (1280 by 672, about 1.9:1): within a quarter.
+        // 16:9 on the 16:10 page's field (1280 by 672, about 1.9:1): within a quarter.
         assert_eq!(fit((1920, 1080), (1280, 672)), Fit::Fill);
         // Exactly the field's shape.
         assert_eq!(fit((2560, 1344), (1280, 672)), Fit::Fill);

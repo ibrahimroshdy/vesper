@@ -1,6 +1,6 @@
 ---
 title: Your calendar
-description: What the day is measured by (prayer times, the sun or nothing), how prayer times are worked out where you live, and which holidays the wall shows.
+description: What the day is measured by (prayer times, the sun or nothing), how prayer times are worked out where you live, and which holidays the screen shows.
 ---
 
 A layout's calendar has three parts: the **daily rhythm**, the **prayer settings** and the
@@ -20,16 +20,16 @@ What NOW's card and SKY measure the day by.
 A new hub's layouts start on **Sun times**. A layout saved before 2026-12-06 keeps what it had:
 **Prayer times** unless it picked another.
 
-On a screen's page these parts keep their names, **Next prayer** and **Prayers**. Without prayer
+On a page's page these parts keep their names, **Next prayer** and **Prayers**. Without prayer
 times each says what it shows there, such as "Shows the next sun time".
 
-Sun times are worked out on the wall from the place's position: nothing is fetched. Dawn and
+Sun times are worked out on the screen from the place's position: nothing is fetched. Dawn and
 dusk are when the sun is 6 degrees below the horizon; golden hour starts when it sinks under
 6 degrees above it. Far north and far south, a day the sun never sets says "Sun up all day" and
 one it never rises says "No sun today".
 
 Prayer times are the day's. Just after midnight yesterday's stand in until the hub has read the
-new ones; older than that, the wall says it has none.
+new ones; older than that, the screen says it has none.
 
 ## Prayer settings
 
@@ -69,7 +69,7 @@ length.
 
 Where they show:
 
-| On the wall | |
+| On the screen | |
 |---|---|
 | AHEAD | Each holiday with its countdown, where it is a public holiday under its name |
 | NOW | "Today: Coptic Christmas" at the end of the place line, on the day |
@@ -77,7 +77,7 @@ Where they show:
 | MARKETS, MONEY | "Closed today" and the holiday on a tile whose exchange is shut, the last close under it |
 
 Market closures are kept by hand from each exchange's own page: NYSE for 2026 and 2027, EGX for
-2026. EGX had not published 2027 on 12 November 2026, so its 2027 closures are not on the wall
+2026. EGX had not published 2027 on 12 November 2026, so its 2027 closures are not on the screen
 until it does; the panel says so beside the switch.
 
 ## Where the dates come from

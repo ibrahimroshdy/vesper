@@ -2,7 +2,7 @@
 //! testing without a screen (the ioctls live in `drm_out`, Linux only).
 //!
 //! The kernel lists a connector's modes best first with one flagged preferred (usually the
-//! panel's native size). Interlaced and double-scan modes are left out: the wall draws whole
+//! panel's native size). Interlaced and double-scan modes are left out: the screen draws whole
 //! frames into a dumb buffer and a TV's 1080i is no sharper than its 1080p. The same size and
 //! refresh listed twice (59.94 and 60 Hz both report 60) is one mode.
 
@@ -97,7 +97,7 @@ mod tests {
             Some(1),
             "the progressive entry, never 1080i"
         );
-        // A mode the screen no longer lists (another TV on the same wall) falls back.
+        // A mode the screen no longer lists (another TV on the same screen) falls back.
         assert_eq!(pick(&list, Some(DisplayMode::new(2560, 1440, 60))), Some(0));
     }
 

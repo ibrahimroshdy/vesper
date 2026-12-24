@@ -3,10 +3,10 @@
 //! nothing is ever filled in.
 //!
 //! Which symbols, and in what order, is the layout's (`markets`, `money`); the defaults are the
-//! boards below. A symbol the wall has no words for is named by its quote's label (else the
+//! boards below. A symbol the screen has no words for is named by its quote's label (else the
 //! symbol itself) and its unit line says the currency it is priced in.
 
-use super::{names, stack, Ctx, Row, Screen};
+use super::{names, stack, Ctx, Page, Row};
 use crate::font::{Anchor, Face};
 use crate::timez;
 use crate::widgets::{Opts, Region, Scope, Widget};
@@ -139,22 +139,22 @@ fn moved(sp: &Tile, q: &Quote) -> String {
     format!("{}{}", if v < 0.0 { "" } else { "+" }, figure(v, d))
 }
 
-/// The board's symbols on this screen: MONEY's list on MONEY, MARKETS's everywhere else.
-fn board_symbols(layout: &Layout, screen: Screen) -> &[String] {
-    if screen == Screen::Money {
+/// The board's symbols on this page: MONEY's list on MONEY, MARKETS's everywhere else.
+fn board_symbols(layout: &Layout, page: Page) -> &[String] {
+    if page == Page::Money {
         &layout.money
     } else {
         &layout.markets
     }
 }
 
-/// A board's symbols: its own, else the screen's list in the layout.
-fn symbols(o: &Opts, l: &Layout, s: Screen) -> Vec<String> {
+/// A board's symbols: its own, else the page's list in the layout.
+fn symbols(o: &Opts, l: &Layout, s: Page) -> Vec<String> {
     o.strs("symbols")
         .unwrap_or_else(|| board_symbols(l, s).to_vec())
 }
 
-/// Quotes the wall can show: real ones (never the fixture).
+/// Quotes the screen can show: real ones (never the fixture).
 fn live_quotes(w: &WidgetSet) -> Vec<&Quote> {
     w.markets
         .as_ref()
@@ -189,20 +189,20 @@ impl Widget for TickerBoard {
             OptionSpec::toggle("closed", "Closed", true),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, s: Page) -> Vec<DataKey> {
         symbols(o, l, s)
             .into_iter()
             .map(|symbol| DataKey::Quote { symbol })
             .collect()
     }
     fn has_data(&self, o: &Opts, s: Scope) -> bool {
-        !symbols(o, s.layout, s.screen).is_empty() && !live_quotes(s.widgets).is_empty()
+        !symbols(o, s.layout, s.page).is_empty() && !live_quotes(s.widgets).is_empty()
     }
-    fn shows_holidays(&self, _o: &Opts, l: &Layout, _s: Screen) -> bool {
+    fn shows_holidays(&self, _o: &Opts, l: &Layout, _s: Page) -> bool {
         l.calendar.holidays.markets
     }
     fn draw(&self, cx: &mut Ctx, r: &Region, o: &Opts) -> f32 {
-        let mut syms = symbols(o, cx.m.layout, cx.sch.screen);
+        let mut syms = symbols(o, cx.m.layout, cx.sch.page);
         if !o.flag("closed") {
             let quotes = live_quotes(cx.m.widgets);
             syms.retain(|s| !quotes.iter().any(|q| q.symbol == *s && q.is_closed));
@@ -247,13 +247,13 @@ impl Widget for Ticker {
             ),
         ]
     }
-    fn needs(&self, o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         o.str("symbol")
             .map(|s| DataKey::Quote { symbol: s.into() })
             .into_iter()
             .collect()
     }
-    fn shows_holidays(&self, _o: &Opts, l: &Layout, _s: Screen) -> bool {
+    fn shows_holidays(&self, _o: &Opts, l: &Layout, _s: Page) -> bool {
         l.calendar.holidays.markets
     }
     fn has_data(&self, o: &Opts, s: Scope) -> bool {
@@ -562,12 +562,12 @@ fn label_fit(cx: &mut Ctx, width: f32, label: &str) -> (f32, String) {
     (z, name.concat())
 }
 
-/// Where the prices come from, in the cells the board leaves over: titled with the screen's own
+/// Where the prices come from, in the cells the board leaves over: titled with the page's own
 /// name, the times in the home place's zone.
 fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
     let p = cx.pal;
     cx.block(x, y, w, h, p.black);
-    let title = cx.sch.screen.title(cx.m.layout);
+    let title = cx.sch.page.title(cx.m.layout);
     if h < TILE_H - 0.5 || more > 0 {
         return compact_info(cx, (x, y, w, h), &title, more);
     }
@@ -650,7 +650,7 @@ fn change_words(cx: &Ctx, sp: &Tile, q: &Quote) -> (String, [String; 2]) {
 }
 
 /// The day a quote is from when that is not today, by its exchange's calendar (else the
-/// wall's): "Fri", or "2 Oct" once the weekday would not tell.
+/// screen's): "Fri", or "2 Oct" once the weekday would not tell.
 fn day_struck(cx: &Ctx, q: &Quote) -> Option<String> {
     let tz = exchange_of(&q.market).map_or(cx.tz, |(_, zone)| timez::zone(zone));
     let (now, then) = (timez::local(cx.m.now, tz), timez::local(q.as_of?, tz));
@@ -662,11 +662,11 @@ fn day_struck(cx: &Ctx, q: &Quote) -> Option<String> {
     }
 }
 
-/// When a quote was struck, in the wall's time: with its day ("Fri 23:00") and without.
+/// When a quote was struck, in the screen's time: with its day ("Fri 23:00") and without.
 fn times(cx: &Ctx, q: &Quote) -> Option<(String, String)> {
     let t = timez::local(q.as_of?, cx.tz);
     let hm = cx.hm(&t);
-    // A price from ahead of the wall's clock is no other day's.
+    // A price from ahead of the screen's clock is no other day's.
     let day = if q.as_of? > cx.m.now {
         hm.clone()
     } else {
@@ -1028,7 +1028,7 @@ fn draw_rows(
     }
 }
 
-/// The note tile, smaller than the board's or counting symbols that did not fit: the screen's
+/// The note tile, smaller than the board's or counting symbols that did not fit: the page's
 /// name, "+N more", and where the prices come from and in which zone their times are, wrapped
 /// to fit (the source is never dropped).
 fn compact_info(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), title: &str, more: usize) {

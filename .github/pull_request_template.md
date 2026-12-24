@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- What changes on the wall, the hub or the panel, and why. -->
+<!-- What changes on the screen, the hub or the panel, and why. -->
 
 ## Checks
 

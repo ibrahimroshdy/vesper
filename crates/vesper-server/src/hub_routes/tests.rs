@@ -113,8 +113,8 @@ fn profile() -> Value {
     json!({ "width": 1280, "height": 800, "depth": "rgb", "refreshSecs": 1, "animated": true })
 }
 
-pub(crate) const KEY_A: &str = "wall-key-aaaaaaaaaaaaaaaaaaaa";
-pub(crate) const KEY_B: &str = "wall-key-bbbbbbbbbbbbbbbbbbbb";
+pub(crate) const KEY_A: &str = "screen-key-aaaaaaaaaaaaaaaaaaaa";
+pub(crate) const KEY_B: &str = "screen-key-bbbbbbbbbbbbbbbbbbbb";
 
 pub(crate) async fn enrol(state: &AppState, key: &str) -> String {
     let r = call(
@@ -136,7 +136,7 @@ pub(crate) async fn claimed(state: &AppState, key: &str) -> String {
     let r = call(
         state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Kitchen", "layout": "living-room" })),
     )
@@ -154,7 +154,7 @@ fn bearer(key: &str) -> String {
 #[tokio::test]
 async fn without_a_hub_the_hub_routes_do_not_exist_and_the_legacy_ones_do() {
     let state = AppState::new(cfg(), Registry::new(vec![]));
-    for uri in ["/api/v1/walls", "/api/v1/wall", "/api/v1/auth/me"] {
+    for uri in ["/api/v1/screens", "/api/v1/screen", "/api/v1/auth/me"] {
         let r = call(&state, Method::GET, uri, &[], None).await;
         assert_eq!(r.status, StatusCode::NOT_FOUND, "{uri}");
     }
@@ -166,10 +166,10 @@ async fn without_a_hub_the_hub_routes_do_not_exist_and_the_legacy_ones_do() {
     }
 }
 
-/// With the hub on, the walls' data and the config are for its walls and its owner: a claimed
-/// wall's key or a signed-in session. Health stays open (probes, the installer, a browser wall).
+/// With the hub on, the screens' data and the config are for its screens and its owner: a claimed
+/// screen's key or a signed-in session. Health stays open (probes, the installer, a browser screen).
 #[tokio::test]
-async fn with_the_hub_on_wall_data_needs_a_wall_key_or_a_session() {
+async fn with_the_hub_on_screen_data_needs_a_screen_key_or_a_session() {
     let t = hub();
     for uri in ["/api/v1/widgets", "/api/v1/widgets/clock", "/api/v1/config"] {
         let r = call(&t.state, Method::GET, uri, &[], None).await;
@@ -185,7 +185,7 @@ async fn with_the_hub_on_wall_data_needs_a_wall_key_or_a_session() {
         .await;
         assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{uri}: an unknown key");
     }
-    // A wall waiting to be claimed reads nothing yet.
+    // A screen waiting to be claimed reads nothing yet.
     enrol(&t.state, KEY_B).await;
     let r = call(
         &t.state,
@@ -199,7 +199,7 @@ async fn with_the_hub_on_wall_data_needs_a_wall_key_or_a_session() {
     let cookie = claimed(&t.state, KEY_A).await;
     let key = bearer(KEY_A);
     for (h, who) in [
-        (("authorization", key.as_str()), "wall"),
+        (("authorization", key.as_str()), "screen"),
         (("cookie", cookie.as_str()), "owner"),
     ] {
         for uri in ["/api/v1/widgets", "/api/v1/config"] {
@@ -552,13 +552,13 @@ fn owner_routes() -> Vec<(Method, &'static str)> {
         (Method::GET, "/api/v1/auth/me"),
         (Method::GET, "/api/v1/auth/sessions"),
         (Method::DELETE, "/api/v1/auth/sessions/1"),
-        (Method::GET, "/api/v1/walls"),
-        (Method::POST, "/api/v1/walls/claim"),
-        (Method::GET, "/api/v1/walls/kitchen"),
-        (Method::PATCH, "/api/v1/walls/kitchen"),
-        (Method::DELETE, "/api/v1/walls/kitchen"),
-        (Method::POST, "/api/v1/walls/kitchen/identify"),
-        (Method::GET, "/api/v1/walls/kitchen/mirror.png"),
+        (Method::GET, "/api/v1/screens"),
+        (Method::POST, "/api/v1/screens/claim"),
+        (Method::GET, "/api/v1/screens/kitchen"),
+        (Method::PATCH, "/api/v1/screens/kitchen"),
+        (Method::DELETE, "/api/v1/screens/kitchen"),
+        (Method::POST, "/api/v1/screens/kitchen/identify"),
+        (Method::GET, "/api/v1/screens/kitchen/mirror.png"),
         (Method::POST, "/api/v1/layouts/living-room/preview.png"),
         (Method::GET, "/api/v1/versions/1/preview.png"),
         (Method::GET, "/api/v1/versions/1/changed"),
@@ -592,24 +592,35 @@ fn owner_routes() -> Vec<(Method, &'static str)> {
 }
 
 #[tokio::test]
-async fn every_owner_route_is_401_without_a_session_even_with_a_wall_key() {
+async fn every_owner_route_is_401_without_a_session_even_with_a_screen_key() {
     let t = hub();
     claimed(&t.state, KEY_A).await;
-    let wall = bearer(KEY_A);
+    let screen = bearer(KEY_A);
     for (m, uri) in owner_routes() {
         let body = (m != Method::GET && m != Method::DELETE).then(|| json!({}));
         let r = call(&t.state, m.clone(), uri, &[], body.clone()).await;
         assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{m} {uri}");
         assert_eq!(r.json()["error"], "sign in first", "{m} {uri}");
-        let r = call(&t.state, m.clone(), uri, &[("authorization", &wall)], body).await;
-        assert_eq!(r.status, StatusCode::UNAUTHORIZED, "wall key on {m} {uri}");
+        let r = call(
+            &t.state,
+            m.clone(),
+            uri,
+            &[("authorization", &screen)],
+            body,
+        )
+        .await;
+        assert_eq!(
+            r.status,
+            StatusCode::UNAUTHORIZED,
+            "screen key on {m} {uri}"
+        );
     }
     // Nothing was changed by any of it.
     let cookie = login(&t.state).await;
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen",
+        "/api/v1/screens/kitchen",
         &[("cookie", &cookie)],
         None,
     )
@@ -618,12 +629,12 @@ async fn every_owner_route_is_401_without_a_session_even_with_a_wall_key() {
 }
 
 #[tokio::test]
-async fn a_session_cannot_call_the_wall_routes() {
+async fn a_session_cannot_call_the_screen_routes() {
     let t = hub();
     let cookie = claimed(&t.state, KEY_A).await;
     let c = [("cookie", cookie.as_str())];
     assert_eq!(
-        call(&t.state, Method::GET, "/api/v1/wall", &c, None)
+        call(&t.state, Method::GET, "/api/v1/screen", &c, None)
             .await
             .status,
         StatusCode::UNAUTHORIZED
@@ -631,7 +642,7 @@ async fn a_session_cannot_call_the_wall_routes() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &c,
         Some(json!({})),
     )
@@ -639,17 +650,17 @@ async fn a_session_cannot_call_the_wall_routes() {
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 }
 
-// ── walls ───────────────────────────────────────────────────────────────────
+// ── screens ───────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn a_wall_enrols_waits_is_claimed_and_draws_its_layout() {
+async fn a_screen_enrols_waits_is_claimed_and_draws_its_layout() {
     let t = hub();
     let code = enrol(&t.state, KEY_A).await;
     assert_eq!(code.len(), 6);
     assert_eq!(enrol(&t.state, KEY_A).await, code, "same key, same code");
     let auth = bearer(KEY_A);
     let h = [("authorization", auth.as_str())];
-    let r = call(&t.state, Method::GET, "/api/v1/wall", &h, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screen", &h, None).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
     assert_eq!(
         r.json(),
@@ -658,7 +669,7 @@ async fn a_wall_enrols_waits_is_claimed_and_draws_its_layout() {
 
     let cookie = login(&t.state).await;
     let c = [("cookie", cookie.as_str())];
-    let r = call(&t.state, Method::GET, "/api/v1/walls", &c, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screens", &c, None).await;
     assert_eq!(r.json()["pending"][0]["code"], code.as_str());
     assert_eq!(r.json()["pending"][0]["profile"], profile());
     assert_eq!(r.json()["total"], 0);
@@ -666,7 +677,7 @@ async fn a_wall_enrols_waits_is_claimed_and_draws_its_layout() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &c,
         Some(json!({ "code": code, "name": "Kitchen", "layout": "living-room" })),
     )
@@ -686,11 +697,11 @@ async fn a_wall_enrols_waits_is_claimed_and_draws_its_layout() {
         (json!(false), json!(1))
     );
 
-    let r = call(&t.state, Method::GET, "/api/v1/wall", &h, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screen", &h, None).await;
     assert_eq!(r.status, StatusCode::OK);
     let st = r.json();
     assert_eq!(
-        st["wall"],
+        st["screen"],
         json!({ "id": w["id"], "slug": "kitchen", "name": "Kitchen" })
     );
     assert_eq!(st["rev"], 1);
@@ -713,23 +724,23 @@ async fn a_wall_enrols_waits_is_claimed_and_draws_its_layout() {
 }
 
 #[tokio::test]
-async fn heartbeat_shows_the_wall_online_with_what_it_is_on() {
+async fn heartbeat_shows_the_screen_online_with_what_it_is_on() {
     let t = hub();
     let cookie = claimed(&t.state, KEY_A).await;
     let auth = bearer(KEY_A);
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &[("authorization", &auth), ("x-forwarded-for", "192.168.1.40")],
-        Some(json!({ "version": "0.5.2", "screen": "markets", "rev": 1, "width": 1680, "height": 1050, "uptimeSecs": 300, "screenSince": "2027-01-15T07:59:54Z" })),
+        Some(json!({ "version": "0.5.2", "page": "markets", "rev": 1, "width": 1680, "height": 1050, "uptimeSecs": 300, "pageSince": "2027-01-15T07:59:54Z" })),
     )
     .await;
     assert_eq!(r.status, StatusCode::NO_CONTENT);
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls?status=online",
+        "/api/v1/screens?status=online",
         &[("cookie", &cookie)],
         None,
     )
@@ -737,24 +748,20 @@ async fn heartbeat_shows_the_wall_online_with_what_it_is_on() {
     let w = &r.json()["items"][0];
     assert_eq!(w["online"], true);
     assert_eq!(
-        (
-            w["screen"].as_str(),
-            w["rev"].as_u64(),
-            w["version"].as_str()
-        ),
+        (w["page"].as_str(), w["rev"].as_u64(), w["version"].as_str()),
         (Some("markets"), Some(1), Some("0.5.2"))
     );
     assert_eq!(w["address"], "192.168.1.40");
     // Enough for "MARKETS, 6 s left" without inventing a number.
     assert_eq!(
-        (w["screenSince"].clone(), w["dwell"].clone()),
+        (w["pageSince"].clone(), w["dwell"].clone()),
         (json!("2027-01-15T07:59:54Z"), json!(14))
     );
     t.clock.fetch_add(91, Ordering::SeqCst);
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls?status=online",
+        "/api/v1/screens?status=online",
         &[("cookie", &cookie)],
         None,
     )
@@ -763,7 +770,7 @@ async fn heartbeat_shows_the_wall_online_with_what_it_is_on() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls?status=offline&q=kit",
+        "/api/v1/screens?status=offline&q=kit",
         &[("cookie", &cookie)],
         None,
     )
@@ -828,7 +835,7 @@ async fn enrol_checks_its_body() {
 }
 
 #[tokio::test]
-async fn a_flood_of_waiting_walls_is_429() {
+async fn a_flood_of_waiting_screens_is_429() {
     let t = hub();
     for i in 0..crate::store::MAX_PENDING {
         enrol(&t.state, &format!("{KEY_A}-{i}")).await;
@@ -845,7 +852,7 @@ async fn a_flood_of_waiting_walls_is_429() {
 }
 
 #[tokio::test]
-async fn the_suggested_name_waits_with_the_wall_and_names_it_on_claim() {
+async fn the_suggested_name_waits_with_the_screen_and_names_it_on_claim() {
     let t = hub();
     let r = call(
         &t.state,
@@ -858,12 +865,12 @@ async fn the_suggested_name_waits_with_the_wall_and_names_it_on_claim() {
     let code = r.json()["code"].as_str().unwrap().to_owned();
     let cookie = login(&t.state).await;
     let c = [("cookie", cookie.as_str())];
-    let r = call(&t.state, Method::GET, "/api/v1/walls", &c, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screens", &c, None).await;
     assert_eq!(r.json()["pending"][0]["suggestedName"], "Desk");
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &c,
         Some(json!({ "code": code, "layout": "living-room" })),
     )
@@ -883,7 +890,7 @@ async fn claim_with_an_unknown_code_or_layout_says_which() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &c,
         Some(json!({ "code": "ZZZZZZ", "name": "X", "layout": "living-room" })),
     )
@@ -892,7 +899,7 @@ async fn claim_with_an_unknown_code_or_layout_says_which() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &c,
         Some(json!({ "code": code, "name": "X", "layout": "nope" })),
     )
@@ -904,7 +911,7 @@ async fn claim_with_an_unknown_code_or_layout_says_which() {
 }
 
 #[tokio::test]
-async fn a_wall_is_renamed_moved_identified_and_forgotten() {
+async fn a_screen_is_renamed_moved_identified_and_forgotten() {
     let t = hub();
     let cookie = claimed(&t.state, KEY_A).await;
     let c = [("cookie", cookie.as_str())];
@@ -919,7 +926,7 @@ async fn a_wall_is_renamed_moved_identified_and_forgotten() {
     let r = call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/kitchen",
+        "/api/v1/screens/kitchen",
         &c,
         Some(json!({ "name": "Fridge", "layout": "desk" })),
     )
@@ -929,10 +936,10 @@ async fn a_wall_is_renamed_moved_identified_and_forgotten() {
         (r.json()["name"].clone(), r.json()["layout"]["slug"].clone()),
         (json!("Fridge"), json!("desk"))
     );
-    let r = call(&t.state, Method::GET, "/api/v1/walls/kitchen", &c, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screens/kitchen", &c, None).await;
     assert_eq!(r.json()["slug"], "kitchen", "the slug stays");
     assert_eq!(
-        call(&t.state, Method::GET, "/api/v1/walls/nope", &c, None)
+        call(&t.state, Method::GET, "/api/v1/screens/nope", &c, None)
             .await
             .status,
         StatusCode::NOT_FOUND
@@ -941,7 +948,7 @@ async fn a_wall_is_renamed_moved_identified_and_forgotten() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/kitchen/identify",
+        "/api/v1/screens/kitchen/identify",
         &c,
         None,
     )
@@ -949,22 +956,29 @@ async fn a_wall_is_renamed_moved_identified_and_forgotten() {
     assert_eq!(r.status, StatusCode::NO_CONTENT);
     let auth = bearer(KEY_A);
     let h = [("authorization", auth.as_str())];
-    // The ten seconds start when the wall next asks, not when the owner tapped Identify.
+    // The ten seconds start when the screen next asks, not when the owner tapped Identify.
     t.clock.fetch_add(8, Ordering::SeqCst);
-    let st = call(&t.state, Method::GET, "/api/v1/wall", &h, None)
+    let st = call(&t.state, Method::GET, "/api/v1/screen", &h, None)
         .await
         .json();
     assert_eq!(st["identifyUntil"], "2027-01-15T08:00:18Z");
-    assert_eq!(st["wall"]["name"], "Fridge");
+    assert_eq!(st["screen"]["name"], "Fridge");
 
-    let r = call(&t.state, Method::DELETE, "/api/v1/walls/kitchen", &c, None).await;
+    let r = call(
+        &t.state,
+        Method::DELETE,
+        "/api/v1/screens/kitchen",
+        &c,
+        None,
+    )
+    .await;
     assert_eq!(r.status, StatusCode::NO_CONTENT);
-    let r = call(&t.state, Method::GET, "/api/v1/wall", &h, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screen", &h, None).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED, "a forgotten key");
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &h,
         Some(json!({})),
     )
@@ -973,14 +987,14 @@ async fn a_wall_is_renamed_moved_identified_and_forgotten() {
 }
 
 #[tokio::test]
-async fn an_unknown_or_missing_wall_key_is_401() {
+async fn an_unknown_or_missing_screen_key_is_401() {
     let t = hub();
-    let r = call(&t.state, Method::GET, "/api/v1/wall", &[], None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screen", &[], None).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall",
+        "/api/v1/screen",
         &[("authorization", "Bearer never-seen-this-key")],
         None,
     )
@@ -997,7 +1011,7 @@ async fn layouts_list_create_get_rename_and_delete() {
     let c = [("cookie", cookie.as_str())];
     let r = call(&t.state, Method::GET, "/api/v1/layouts", &c, None).await;
     assert_eq!(r.json()["total"], 1);
-    assert_eq!(r.json()["items"][0]["walls"], json!(["Kitchen"]));
+    assert_eq!(r.json()["items"][0]["screens"], json!(["Kitchen"]));
     assert_eq!(r.json()["items"][0]["updatedAt"], "2027-01-15T08:00:00Z");
 
     let r = call(
@@ -1005,13 +1019,13 @@ async fn layouts_list_create_get_rename_and_delete() {
         Method::POST,
         "/api/v1/layouts",
         &c,
-        Some(json!({ "name": "Mum's wall", "from": { "layout": "living-room" } })),
+        Some(json!({ "name": "Mum's screen", "from": { "layout": "living-room" } })),
     )
     .await;
     assert_eq!(r.status, StatusCode::CREATED);
     assert_eq!(
         (r.json()["slug"].clone(), r.json()["rev"].clone()),
-        (json!("mum-s-wall"), json!(1))
+        (json!("mum-s-screen"), json!(1))
     );
     let r = call(
         &t.state,
@@ -1041,7 +1055,7 @@ async fn layouts_list_create_get_rename_and_delete() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/layouts/mum-s-wall",
+        "/api/v1/layouts/mum-s-screen",
         &c,
         None,
     )
@@ -1050,18 +1064,18 @@ async fn layouts_list_create_get_rename_and_delete() {
         r.json()["layout"],
         serde_json::to_value(Layout::default()).unwrap()
     );
-    assert_eq!(r.json()["walls"], json!([]));
+    assert_eq!(r.json()["screens"], json!([]));
     let r = call(
         &t.state,
         Method::PATCH,
-        "/api/v1/layouts/mum-s-wall",
+        "/api/v1/layouts/mum-s-screen",
         &c,
         Some(json!({ "name": "Mum" })),
     )
     .await;
     assert_eq!(
         (r.json()["slug"].clone(), r.json()["name"].clone()),
-        (json!("mum-s-wall"), json!("Mum"))
+        (json!("mum-s-screen"), json!("Mum"))
     );
 
     let r = call(
@@ -1077,7 +1091,7 @@ async fn layouts_list_create_get_rename_and_delete() {
     let r = call(
         &t.state,
         Method::DELETE,
-        "/api/v1/layouts/mum-s-wall",
+        "/api/v1/layouts/mum-s-screen",
         &c,
         None,
     )
@@ -1086,7 +1100,7 @@ async fn layouts_list_create_get_rename_and_delete() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/layouts/mum-s-wall",
+        "/api/v1/layouts/mum-s-screen",
         &c,
         None,
     )
@@ -1095,7 +1109,7 @@ async fn layouts_list_create_get_rename_and_delete() {
 }
 
 #[tokio::test]
-async fn put_applies_live_and_the_wall_sees_it_on_its_next_poll() {
+async fn put_applies_live_and_the_screen_sees_it_on_its_next_poll() {
     let t = hub();
     let cookie = claimed(&t.state, KEY_A).await;
     let c = [("cookie", cookie.as_str())];
@@ -1120,7 +1134,7 @@ async fn put_applies_live_and_the_wall_sees_it_on_its_next_poll() {
     let st = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall",
+        "/api/v1/screen",
         &[("authorization", &auth)],
         None,
     )
@@ -1170,10 +1184,10 @@ async fn put_with_a_stale_base_rev_is_409() {
     assert!(r.json()["error"].as_str().unwrap().contains("revision 2"));
 }
 
-/// `layout` with `region` of `screen` holding `widget`.
-fn with_widget(screen: &str, region: &str, widget: Value) -> Value {
+/// `layout` with `region` of `page` holding `widget`.
+fn with_widget(page: &str, region: &str, widget: Value) -> Value {
     let mut l = serde_json::to_value(Layout::default()).unwrap();
-    l["screens"][screen] = json!({ "regions": { region: widget } });
+    l["pages"][page] = json!({ "regions": { region: widget } });
     l
 }
 
@@ -1185,7 +1199,7 @@ async fn widget_choices_are_checked_by_the_registry_on_save_preview_and_import()
     let cases = [
         (
             with_widget("weather", "tiles", json!({ "kind": "nope" })),
-            "screens.weather.regions.tiles.kind",
+            "pages.weather.regions.tiles.kind",
         ),
         (
             with_widget(
@@ -1193,7 +1207,7 @@ async fn widget_choices_are_checked_by_the_registry_on_save_preview_and_import()
                 "tiles",
                 json!({ "kind": "weather-tiles", "options": { "show": ["wind", "snow"] } }),
             ),
-            "screens.weather.regions.tiles.options.show[1]",
+            "pages.weather.regions.tiles.options.show[1]",
         ),
         (
             with_widget(
@@ -1201,16 +1215,16 @@ async fn widget_choices_are_checked_by_the_registry_on_save_preview_and_import()
                 "tiles",
                 json!({ "kind": "weather-tiles", "options": { "nope": true } }),
             ),
-            "screens.weather.regions.tiles.options.nope",
+            "pages.weather.regions.tiles.options.nope",
         ),
         (
             // A board of eight tiles does not fit a region of size L.
             with_widget("weather", "tiles", json!({ "kind": "ticker-board" })),
-            "screens.weather.regions.tiles.kind",
+            "pages.weather.regions.tiles.kind",
         ),
         (
             with_widget("weather", "nowhere", json!({ "kind": "weather-tiles" })),
-            "screens.weather.regions.nowhere",
+            "pages.weather.regions.nowhere",
         ),
     ];
     for (l, key) in cases {
@@ -1243,7 +1257,7 @@ async fn widget_choices_are_checked_by_the_registry_on_save_preview_and_import()
             (StatusCode::UNPROCESSABLE_ENTITY, json!(key))
         );
     }
-    // A custom screen names a template the registry has.
+    // A custom page names a template the registry has.
     let mut l = serde_json::to_value(Layout::default()).unwrap();
     l["custom"] = json!([{ "id": "custom-1", "name": "Mine", "template": "nope" }]);
     let r = call(
@@ -1289,7 +1303,7 @@ async fn widget_choices_are_checked_by_the_registry_on_save_preview_and_import()
         serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(
         body["key"],
-        "layouts[0].layout.screens.weather.regions.tiles.kind"
+        "layouts[0].layout.pages.weather.regions.tiles.kind"
     );
 }
 
@@ -1592,7 +1606,7 @@ async fn the_catalog_lists_the_choices() {
     assert_eq!(r.status, StatusCode::OK);
     let v = r.json();
     for k in [
-        "screens",
+        "pages",
         "posters",
         "dateFormats",
         "clockFormats",
@@ -1602,8 +1616,8 @@ async fn the_catalog_lists_the_choices() {
     ] {
         assert!(v[k].as_array().is_some_and(|a| !a.is_empty()), "{k}");
     }
-    // The panel's Add a wall says how to set the wall address when the hub has none.
-    assert_eq!(v["hub"]["wallUrl"], Value::Null);
+    // The panel's Add a screen says how to set the screen address when the hub has none.
+    assert_eq!(v["hub"]["hubUrl"], Value::Null);
     let t = T {
         state: t.state.clone().with_install(crate::install::Install::new(
             Some("http://192.168.1.20:7900/".into()),
@@ -1619,7 +1633,7 @@ async fn the_catalog_lists_the_choices() {
         None,
     )
     .await;
-    assert_eq!(r.json()["hub"]["wallUrl"], "http://192.168.1.20:7900");
+    assert_eq!(r.json()["hub"]["hubUrl"], "http://192.168.1.20:7900");
 }
 
 #[tokio::test]
@@ -1721,10 +1735,10 @@ async fn an_export_of_many_snapshots_can_be_imported() {
     assert_eq!(huge.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }
 
-/// The panel counts down the screens a wall really shows, so the hub says which those are: one
+/// The panel counts down the pages a screen really shows, so the hub says which those are: one
 /// with nothing to show yet is not among them.
 #[tokio::test]
-async fn a_layouts_turns_are_the_screens_that_come_round_now() {
+async fn a_layouts_turns_are_the_pages_that_come_round_now() {
     let t = hub();
     let cookie = login(&t.state).await;
     let c = [("cookie", cookie.as_str())];
@@ -1732,7 +1746,7 @@ async fn a_layouts_turns_are_the_screens_that_come_round_now() {
         .rotation
         .iter()
         .filter(|s| s.enabled)
-        .map(|s| s.screen.clone())
+        .map(|s| s.page.clone())
         .collect();
     assert!(on.contains(&"homelab".to_owned()), "{on:?}");
     let get = |slug: &str| {
@@ -1756,14 +1770,14 @@ fn png_info(bytes: &[u8]) -> (u32, u32, png::ColorType, png::BitDepth) {
 }
 
 #[tokio::test]
-async fn the_mirror_is_the_walls_picture_at_its_screens_shape() {
+async fn the_mirror_is_the_screens_picture_at_its_pages_shape() {
     let t = hub();
     let cookie = claimed(&t.state, KEY_A).await;
     let c = [("cookie", cookie.as_str())];
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen/mirror.png",
+        "/api/v1/screens/kitchen/mirror.png",
         &c,
         None,
     )
@@ -1771,20 +1785,20 @@ async fn the_mirror_is_the_walls_picture_at_its_screens_shape() {
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.headers[header::CONTENT_TYPE], "image/png");
     assert_eq!(png_info(&r.bytes).0, 1280, "the profile's size");
-    // After a heartbeat from a 1920x1080 screen: that shape, fitted to 1280 wide.
+    // After a heartbeat from a 1920x1080 page: that shape, fitted to 1280 wide.
     let auth = bearer(KEY_A);
     call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &[("authorization", &auth)],
-        Some(json!({ "screen": "now", "rev": 1, "width": 1920, "height": 1080 })),
+        Some(json!({ "page": "now", "rev": 1, "width": 1920, "height": 1080 })),
     )
     .await;
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen/mirror.png?screen=markets",
+        "/api/v1/screens/kitchen/mirror.png?page=markets",
         &c,
         None,
     )
@@ -1794,19 +1808,19 @@ async fn the_mirror_is_the_walls_picture_at_its_screens_shape() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen/mirror.png?screen=nope",
+        "/api/v1/screens/kitchen/mirror.png?page=nope",
         &c,
         None,
     )
     .await;
     assert_eq!(
         (r.status, r.json()["key"].clone()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("screen"))
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("page"))
     );
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/nope/mirror.png",
+        "/api/v1/screens/nope/mirror.png",
         &c,
         None,
     )
@@ -1824,7 +1838,7 @@ async fn a_draft_previews_without_being_saved() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/layouts/living-room/preview.png?screen=now&at=2026-11-11T20:00:00Z",
+        "/api/v1/layouts/living-room/preview.png?page=now&at=2026-11-11T20:00:00Z",
         &c,
         Some(l.clone()),
     )
@@ -1889,7 +1903,7 @@ async fn versions_and_templates_have_pictures() {
     for uri in [
         "/api/v1/versions/1/preview.png",
         "/api/v1/templates/1/preview.png",
-        "/api/v1/templates/vesper-default/preview.png?screen=sky",
+        "/api/v1/templates/vesper-default/preview.png?page=sky",
     ] {
         let r = call(&t.state, Method::GET, uri, &c, None).await;
         assert_eq!(r.status, StatusCode::OK, "{uri}");
@@ -1907,7 +1921,7 @@ async fn versions_and_templates_have_pictures() {
 }
 
 #[tokio::test]
-async fn a_frame_wall_gets_its_depth_and_a_304_when_nothing_moved() {
+async fn a_frame_screen_gets_its_depth_and_a_304_when_nothing_moved() {
     let t = hub();
     // An e-paper panel: black and white, still.
     let code = {
@@ -1923,7 +1937,7 @@ async fn a_frame_wall_gets_its_depth_and_a_304_when_nothing_moved() {
     };
     let auth = bearer(KEY_B);
     let h = [("authorization", auth.as_str())];
-    let r = call(&t.state, Method::GET, "/api/v1/wall/frame", &h, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screen/frame", &h, None).await;
     assert_eq!(r.status, StatusCode::OK, "not claimed yet: its claim card");
     assert_eq!(
         png_info(&r.bytes),
@@ -1933,12 +1947,12 @@ async fn a_frame_wall_gets_its_depth_and_a_304_when_nothing_moved() {
     call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
     .await;
-    let r = call(&t.state, Method::GET, "/api/v1/wall/frame", &h, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screen/frame", &h, None).await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(
         png_info(&r.bytes),
@@ -1952,7 +1966,7 @@ async fn a_frame_wall_gets_its_depth_and_a_304_when_nothing_moved() {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall/frame",
+            "/api/v1/screen/frame",
             &[("authorization", &auth), ("if-none-match", &etag)],
             None,
         )
@@ -1968,17 +1982,17 @@ async fn a_frame_wall_gets_its_depth_and_a_304_when_nothing_moved() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall/frame",
+        "/api/v1/screen/frame",
         &[("authorization", &auth), ("if-none-match", "\"other\"")],
         None,
     )
     .await;
     assert_eq!(r.status, StatusCode::OK);
-    // An owner session is not a wall.
+    // An owner session is not a screen.
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall/frame",
+        "/api/v1/screen/frame",
         &[("cookie", &cookie)],
         None,
     )
@@ -1986,11 +2000,11 @@ async fn a_frame_wall_gets_its_depth_and_a_304_when_nothing_moved() {
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 }
 
-/// What a still frame wall on Living room (the default layout) should get right now, drawn
-/// directly with the wall's renderer.
+/// What a still picture frame on Living room (the default layout) should get right now, drawn
+/// directly with the screen's renderer.
 fn still(t: &T, size: (u32, u32), card: Option<vesper_core::scene::Card>) -> Vec<u8> {
     let mut widgets = render::widget_set(&t.state.registry);
-    // A claimed wall's layout shows holidays: draw with the same list the hub sends it.
+    // A claimed screen's layout shows holidays: draw with the same list the hub sends it.
     if let Some(h) = t.state.data.holidays_for(&Layout::default()) {
         widgets.merge_json(&serde_json::to_value(&h).unwrap());
     }
@@ -2006,7 +2020,7 @@ fn still(t: &T, size: (u32, u32), card: Option<vesper_core::scene::Card>) -> Vec
             version: &t.state.version,
             card,
             fit: vesper_core::panel::Fit::default(),
-            wall: None,
+            screen: None,
             photos: &[],
         })
         .unwrap()
@@ -2021,7 +2035,7 @@ async fn frame_is(t: &T, key: &str, want: impl Fn() -> Vec<u8>) -> bool {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall/frame",
+            "/api/v1/screen/frame",
             &[("authorization", &auth)],
             None,
         )
@@ -2034,7 +2048,7 @@ async fn frame_is(t: &T, key: &str, want: impl Fn() -> Vec<u8>) -> bool {
     false
 }
 
-/// A browser wall asks for its picture every second with the last one's tag. An unchanged
+/// A browser screen asks for its picture every second with the last one's tag. An unchanged
 /// picture is a 304 worked out before drawing: it costs no render. A change (here the layout's
 /// theme) is drawn and gets a new tag.
 #[tokio::test]
@@ -2053,7 +2067,7 @@ async fn an_unchanged_frame_is_a_304_that_costs_no_render() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
@@ -2068,11 +2082,11 @@ async fn an_unchanged_frame_is_a_304_that_costs_no_render() {
             if let Some(e) = etag.as_deref() {
                 h.push(("if-none-match", e));
             }
-            call(&state, Method::GET, "/api/v1/wall/frame", &h, None).await
+            call(&state, Method::GET, "/api/v1/screen/frame", &h, None).await
         }
     };
     // Asked at the same instant as far as the picture goes: the hub's clock is the test's, but
-    // the frame route reads the real time, so retry once if a minute or a screen turned between.
+    // the frame route reads the real time, so retry once if a minute or a page turned between.
     let mut ok = false;
     for _ in 0..3 {
         let first = get(None).await;
@@ -2116,7 +2130,7 @@ async fn an_unchanged_frame_is_a_304_that_costs_no_render() {
 }
 
 #[tokio::test]
-async fn a_frame_wall_is_drawn_its_claim_card_and_its_name_on_identify() {
+async fn a_frame_screen_is_drawn_its_claim_card_and_its_name_on_identify() {
     use vesper_core::scene::Card;
     let t = hub();
     let size = (800, 480);
@@ -2156,19 +2170,19 @@ async fn a_frame_wall_is_drawn_its_claim_card_and_its_name_on_identify() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
     .await;
     assert_eq!(r.status, StatusCode::CREATED);
-    // Claimed: the wall itself.
+    // Claimed: the screen itself.
     assert!(frame_is(&t, KEY_B, || still(&t, size, None)).await);
     // Identify: its name, for ten seconds from its next frame.
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/hall/identify",
+        "/api/v1/screens/hall/identify",
         &[("cookie", &cookie)],
         None,
     )
@@ -2197,7 +2211,7 @@ async fn a_frame_wall_is_drawn_its_claim_card_and_its_name_on_identify() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall/frame",
+        "/api/v1/screen/frame",
         &[("authorization", &bearer("never-enrolled-key-xxxxxx"))],
         None,
     )
@@ -2228,11 +2242,11 @@ fn scan_png(bytes: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// A frame wall that is not claimed yet (an ESP32, a browser) is sent the claim card at its own
+/// A picture frame that is not claimed yet (an ESP32, a browser) is sent the claim card at its own
 /// size: the code and the QR that opens the panel's claim sheet with that code, readable from
 /// the frame's pixels whether the panel is colour or one-bit.
 #[tokio::test]
-async fn a_pending_frame_wall_gets_the_claim_card_with_a_qr_at_its_size() {
+async fn a_pending_frame_screen_gets_the_claim_card_with_a_qr_at_its_size() {
     use vesper_core::scene::{claim_url, Card};
     for (key, (w, h), depth, colour) in [
         (KEY_A, (1280, 800), "rgb", png::ColorType::Rgb),
@@ -2251,7 +2265,7 @@ async fn a_pending_frame_wall_gets_the_claim_card_with_a_qr_at_its_size() {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall/frame",
+            "/api/v1/screen/frame",
             &[("authorization", &bearer(key))],
             None,
         )
@@ -2261,7 +2275,7 @@ async fn a_pending_frame_wall_gets_the_claim_card_with_a_qr_at_its_size() {
         assert_eq!((fw, fh, ct), (w, h, colour), "{depth}");
         assert_eq!(scan_png(&r.bytes), vec![claim_url(PANEL, &code)], "{depth}");
         if depth == "rgb" {
-            // The picture is exactly the claim card the wall's renderer draws.
+            // The picture is exactly the claim card the screen's renderer draws.
             let want = || {
                 let widgets = render::widget_set(&t.state.registry);
                 render::Frames::default()
@@ -2279,7 +2293,7 @@ async fn a_pending_frame_wall_gets_the_claim_card_with_a_qr_at_its_size() {
                             panel: Some(PANEL),
                         }),
                         fit: vesper_core::panel::Fit::default(),
-                        wall: None,
+                        screen: None,
                         photos: &[],
                     })
                     .unwrap()
@@ -2300,11 +2314,11 @@ fn hub_at_panel(panel: Option<&str>) -> T {
     t
 }
 
-/// The panel's address reaches a waiting wall in its enrolment answer and in every pending
+/// The panel's address reaches a waiting screen in its enrolment answer and in every pending
 /// answer, so its claim card can name it; a hub that was not told it sends none, and the card
 /// shows the code alone, with no QR.
 #[tokio::test]
-async fn a_waiting_wall_is_told_the_panel_address_only_when_the_hub_knows_it() {
+async fn a_waiting_screen_is_told_the_panel_address_only_when_the_hub_knows_it() {
     for panel in [Some(PANEL), None] {
         let t = hub_at_panel(panel);
         let r = call(
@@ -2320,7 +2334,7 @@ async fn a_waiting_wall_is_told_the_panel_address_only_when_the_hub_knows_it() {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall",
+            "/api/v1/screen",
             &[("authorization", &bearer(KEY_A))],
             None,
         )
@@ -2330,7 +2344,7 @@ async fn a_waiting_wall_is_told_the_panel_address_only_when_the_hub_knows_it() {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall/frame",
+            "/api/v1/screen/frame",
             &[("authorization", &bearer(KEY_A))],
             None,
         )
@@ -2341,10 +2355,10 @@ async fn a_waiting_wall_is_told_the_panel_address_only_when_the_hub_knows_it() {
     }
 }
 
-/// A waiting wall has no layout yet, so its card's clock must be told the hub's zone: it read
+/// A waiting screen has no layout yet, so its card's clock must be told the hub's zone: it read
 /// the built-in one, two or seven hours off for everyone else.
 #[tokio::test]
-async fn a_waiting_wall_is_told_the_hubs_zone_and_its_picture_is_drawn_in_it() {
+async fn a_waiting_screen_is_told_the_hubs_zone_and_its_picture_is_drawn_in_it() {
     let mut pictures = Vec::new();
     for zone in ["America/New_York", "Africa/Cairo"] {
         let mut t = hub();
@@ -2361,10 +2375,10 @@ async fn a_waiting_wall_is_told_the_hubs_zone_and_its_picture_is_drawn_in_it() {
         .await;
         assert_eq!(r.json()["zone"], zone, "enrol");
         let auth = [("authorization", &*bearer(KEY_A))];
-        let r = call(&t.state, Method::GET, "/api/v1/wall", &auth, None).await;
+        let r = call(&t.state, Method::GET, "/api/v1/screen", &auth, None).await;
         assert_eq!(r.status, StatusCode::FORBIDDEN);
         assert_eq!(r.json()["zone"], zone, "pending");
-        let r = call(&t.state, Method::GET, "/api/v1/wall/frame", &auth, None).await;
+        let r = call(&t.state, Method::GET, "/api/v1/screen/frame", &auth, None).await;
         assert_eq!(r.status, StatusCode::OK);
         pictures.push(clock_box(&r.bytes));
     }
@@ -2385,25 +2399,25 @@ fn clock_box(bytes: &[u8]) -> Vec<u8> {
         .collect()
 }
 
-/// The panel is at the address the walls use, so the claim card needs no second setting; behind
+/// The panel is at the address the screens use, so the claim card needs no second setting; behind
 /// TLS that address cannot hold a sign-in, so there the owner must say.
 #[test]
-fn without_a_panel_address_the_walls_own_is_the_panel() {
+fn without_a_panel_address_the_screens_own_is_the_panel() {
     use crate::hub_routes::panel_url_from;
-    const WALL: &str = "http://192.168.1.10:7900/";
+    const SCREEN: &str = "http://192.168.1.10:7900/";
     let some = |s: &str| Ok(Some(s.to_owned()));
     assert_eq!(
-        panel_url_from("", WALL, false),
+        panel_url_from("", SCREEN, false),
         some("http://192.168.1.10:7900")
     );
-    assert_eq!(panel_url_from(PANEL, WALL, false), some(PANEL));
-    assert_eq!(panel_url_from(PANEL, WALL, true), some(PANEL));
+    assert_eq!(panel_url_from(PANEL, SCREEN, false), some(PANEL));
+    assert_eq!(panel_url_from(PANEL, SCREEN, true), some(PANEL));
     assert_eq!(
-        panel_url_from("", WALL, true),
+        panel_url_from("", SCREEN, true),
         Ok(None),
         "a Secure cookie over plain HTTP"
     );
-    // No wall can use an https address, and a browser can.
+    // No screen can use an https address, and a browser can.
     assert_eq!(
         panel_url_from("", "https://vesper.example.com", true),
         some("https://vesper.example.com")
@@ -2411,7 +2425,7 @@ fn without_a_panel_address_the_walls_own_is_the_panel() {
     assert_eq!(panel_url_from("", "", false), Ok(None));
     assert_eq!(panel_url_from("", "192.168.1.10:7900", false), Ok(None));
     assert!(
-        panel_url_from("vesper", WALL, false).is_err(),
+        panel_url_from("vesper", SCREEN, false).is_err(),
         "its own mistake is still said"
     );
 }
@@ -2442,7 +2456,7 @@ fn the_panel_address_must_be_a_web_address() {
     assert!(parse_panel_url(&long).is_err());
 }
 
-// ── data per wall (plan C5) ─────────────────────────────────────────────────
+// ── data per screen (plan C5) ─────────────────────────────────────────────────
 
 const CAIRO_WEATHER: &str = include_str!("../../fixtures/open-meteo-v2.json");
 const CAIRO_PRAYER: &str = include_str!("../../fixtures/aladhan-cairo.json");
@@ -2511,8 +2525,8 @@ fn london() -> Value {
             "lat": 51.50853, "lon": -0.12574, "zone": "Europe/London" })
 }
 
-/// Make layout `name` from today's wall with `edit` applied, and claim the wall `key` on it.
-async fn wall_on(t: &T, cookie: &str, key: &str, name: &str, edit: impl Fn(&mut Value)) {
+/// Make layout `name` from today's screen with `edit` applied, and claim the screen `key` on it.
+async fn screen_on(t: &T, cookie: &str, key: &str, name: &str, edit: impl Fn(&mut Value)) {
     let c = [("cookie", cookie)];
     let r = call(
         &t.state,
@@ -2539,7 +2553,7 @@ async fn wall_on(t: &T, cookie: &str, key: &str, name: &str, edit: impl Fn(&mut 
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &c,
         Some(json!({ "code": code, "name": name, "layout": slug })),
     )
@@ -2547,7 +2561,7 @@ async fn wall_on(t: &T, cookie: &str, key: &str, name: &str, edit: impl Fn(&mut 
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.json());
 }
 
-/// `/api/v1/widgets` as the wall with `key` reads it (no key: the legacy path).
+/// `/api/v1/widgets` as the screen with `key` reads it (no key: the legacy path).
 async fn widgets_as(t: &T, key: Option<&str>) -> Vec<Value> {
     let auth = key.map(bearer);
     let h: Vec<(&str, &str)> = auth
@@ -2564,12 +2578,12 @@ fn by_id<'a>(list: &'a [Value], id: &str) -> &'a Value {
 }
 
 #[tokio::test]
-async fn a_wall_at_home_in_london_reads_londons_weather_and_prayers_and_cairo_walls_are_untouched()
-{
+async fn a_screen_at_home_in_london_reads_londons_weather_and_prayers_and_cairo_screens_are_untouched(
+) {
     let http = upstream();
     let t = hub_reading(http.clone()).await;
     let cookie = claimed(&t.state, KEY_A).await; // Kitchen, on Living room: Cairo, as always.
-    wall_on(&t, &cookie, KEY_B, "London", |l| {
+    screen_on(&t, &cookie, KEY_B, "London", |l| {
         l["home"] = london();
         l["units"] = json!({ "wind": "mph", "rain": "in" });
     })
@@ -2602,8 +2616,8 @@ async fn a_wall_at_home_in_london_reads_londons_weather_and_prayers_and_cairo_wa
     assert_eq!(w["units"]["wind"], "km/h");
     assert_eq!(p["timezone"], "Africa/Cairo");
     assert_eq!(p["prayers"]["Fajr"], "05:32");
-    // The owner (a session, no wall key) reads the default set, as the legacy path did; a
-    // claimed wall adds the holidays its layout shows (your calendar) and its messages (W25).
+    // The owner (a session, no screen key) reads the default set, as the legacy path did; a
+    // claimed screen adds the holidays its layout shows (your calendar) and its messages (W25).
     let cai_set: Vec<Value> = cai
         .iter()
         .filter(|w| w["id"] != "holidays" && w["id"] != "messages")
@@ -2620,7 +2634,7 @@ async fn a_wall_at_home_in_london_reads_londons_weather_and_prayers_and_cairo_wa
     )
     .await;
     assert_eq!(r.json().as_array().unwrap(), &cai_set);
-    // One widget by id is the wall's own too.
+    // One widget by id is the screen's own too.
     let r = call(
         &t.state,
         Method::GET,
@@ -2631,7 +2645,7 @@ async fn a_wall_at_home_in_london_reads_londons_weather_and_prayers_and_cairo_wa
     .await;
     assert_eq!(r.json()["payload"]["timezone"], "Europe/London");
 
-    // Each place read once, however often the walls asked.
+    // Each place read once, however often the screens asked.
     widgets_as(&t, Some(KEY_B)).await;
     let urls = http.requested();
     let n = |a: &str, b: &str| {
@@ -2648,16 +2662,16 @@ async fn a_wall_at_home_in_london_reads_londons_weather_and_prayers_and_cairo_wa
 }
 
 #[tokio::test]
-async fn a_saved_ticker_off_the_boards_is_read_now_and_joins_only_its_walls_board() {
+async fn a_saved_ticker_off_the_boards_is_read_now_and_joins_only_its_screens_board() {
     let http = upstream();
     let t = hub_reading(http.clone()).await;
     let cookie = claimed(&t.state, KEY_A).await;
-    wall_on(&t, &cookie, KEY_B, "Desk", |l| {
+    screen_on(&t, &cookie, KEY_B, "Desk", |l| {
         l["markets"] = json!(["AAPL", "^GSPC"]);
         l["money"] = json!(["BTC-USD"]);
     })
     .await;
-    // Read on the claim, before the wall asks.
+    // Read on the claim, before the screen asks.
     let mut read = false;
     for _ in 0..100 {
         if http.requested().iter().any(|u| u.contains("BTC-USD")) {
@@ -2706,7 +2720,7 @@ async fn previews_and_frames_draw_with_their_layouts_own_data() {
     let r = call(
         &t.state,
         Method::POST,
-        &format!("/api/v1/layouts/living-room/preview.png?screen=weather&at={at}"),
+        &format!("/api/v1/layouts/living-room/preview.png?page=weather&at={at}"),
         &[("cookie", &cookie)],
         Some(serde_json::to_value(&ldn).unwrap()),
     )
@@ -2719,13 +2733,13 @@ async fn previews_and_frames_draw_with_their_layouts_own_data() {
                 widgets,
                 size: render::MIRROR_MAX,
                 now,
-                pin: Some(Screen::Weather),
+                pin: Some(Page::Weather),
                 animated: true,
                 depth: Depth::Rgb,
                 version: &t.state.version,
                 card: None,
                 fit: vesper_core::panel::Fit::default(),
-                wall: None,
+                screen: None,
                 photos: &[],
             })
             .unwrap()
@@ -2747,7 +2761,7 @@ async fn previews_and_frames_draw_with_their_layouts_own_data() {
         "never Cairo's"
     );
 
-    // A frame wall on a London layout is drawn with London's data too.
+    // A picture frame on a London layout is drawn with London's data too.
     let r = call(
         &t.state,
         Method::POST,
@@ -2778,7 +2792,7 @@ async fn previews_and_frames_draw_with_their_layouts_own_data() {
     call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &c,
         Some(json!({ "code": code, "name": "Hall", "layout": "london" })),
     )
@@ -2796,7 +2810,7 @@ async fn previews_and_frames_draw_with_their_layouts_own_data() {
                 version: &t.state.version,
                 card: None,
                 fit: vesper_core::panel::Fit::default(),
-                wall: None,
+                screen: None,
                 photos: &[],
             })
             .unwrap()
@@ -3022,14 +3036,14 @@ async fn a_preview_names_what_changed_against_a_revision() {
     let t = hub();
     let cookie = login(&t.state).await;
     // The same layout as rev 1: nothing changed, and the header says so.
-    let r = preview_before(&t, &cookie, &Layout::default(), "screen=now&before=1").await;
+    let r = preview_before(&t, &cookie, &Layout::default(), "page=now&before=1").await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.headers[header::CONTENT_TYPE], "image/png");
     assert_eq!(changed(&r), vec![]);
     // A new colour for NOW: its field changes, so the change is big and on the content.
     let mut yellow = Layout::default();
     yellow.rotation[0].colour = Some(vesper_types::Poster::Sky);
-    let r = preview_before(&t, &cookie, &yellow, "screen=now&before=1").await;
+    let r = preview_before(&t, &cookie, &yellow, "page=now&before=1").await;
     let rects = changed(&r);
     assert!(
         !rects.is_empty() && rects.len() <= render::MAX_RECTS,
@@ -3039,11 +3053,11 @@ async fn a_preview_names_what_changed_against_a_revision() {
     assert!(area > 1280 * 800 / 3, "{rects:?}");
     assert!(rects.iter().all(|r| r.x + r.w <= 1280 && r.y + r.h <= 800));
     // The picture is the draft's, the same as a plain preview of it.
-    let plain = preview_before(&t, &cookie, &yellow, "screen=now").await;
+    let plain = preview_before(&t, &cookie, &yellow, "page=now").await;
     assert!(plain.headers.get(CHANGED_HEADER).is_none());
     assert_eq!(plain.bytes, r.bytes);
     // A revision the layout never had, and one that is not a number.
-    let r = preview_before(&t, &cookie, &yellow, "screen=now&before=9").await;
+    let r = preview_before(&t, &cookie, &yellow, "page=now&before=9").await;
     assert_eq!(
         (r.status, r.json()["key"].clone()),
         (StatusCode::NOT_FOUND, json!("before"))
@@ -3059,10 +3073,10 @@ async fn a_preview_names_what_changed_against_a_revision() {
 async fn a_small_edit_is_a_small_area_where_it_is() {
     let t = hub();
     let cookie = login(&t.state).await;
-    // 24h to 12h: only the clocks change on NOW, never the whole screen.
+    // 24h to 12h: only the clocks change on NOW, never the whole page.
     let mut h12 = Layout::default();
     h12.formats.clock = vesper_types::ClockFormat::H12;
-    let r = preview_before(&t, &cookie, &h12, "screen=now&before=1").await;
+    let r = preview_before(&t, &cookie, &h12, "page=now&before=1").await;
     let rects = changed(&r);
     assert!(!rects.is_empty(), "the clock changed");
     let area: u32 = rects.iter().map(|r| r.w * r.h).sum();
@@ -3096,18 +3110,18 @@ async fn a_versions_changes_are_against_the_version_before_it() {
         }
     };
     let v = get(format!("/api/v1/versions/{v2}/changed?at={AT}")).await;
-    assert_eq!(v["screen"], "sky", "the first screen whose picture changed");
+    assert_eq!(v["page"], "sky", "the first page whose picture changed");
     assert_eq!(v["before"], v2 - 1);
     assert!(!v["rects"].as_array().unwrap().is_empty());
-    // Asked for a screen that did not change: no rects, that screen.
-    let v = get(format!("/api/v1/versions/{v2}/changed?screen=now&at={AT}")).await;
+    // Asked for a page that did not change: no rects, that page.
+    let v = get(format!("/api/v1/versions/{v2}/changed?page=now&at={AT}")).await;
     assert_eq!(
-        (v["screen"].clone(), v["rects"].clone()),
+        (v["page"].clone(), v["rects"].clone()),
         (json!("now"), json!([]))
     );
     // The first version has nothing before it.
     let v = get(format!("/api/v1/versions/{}/changed", v2 - 1)).await;
-    assert_eq!(v, json!({ "rects": [], "screen": "now", "before": null }));
+    assert_eq!(v, json!({ "rects": [], "page": "now", "before": null }));
     let r = call(
         &t.state,
         Method::GET,
@@ -3154,7 +3168,7 @@ pub(crate) async fn claimed_with(state: &AppState, key: &str, display: Value) ->
     let r = call(
         state,
         Method::GET,
-        "/api/v1/walls",
+        "/api/v1/screens",
         &[("cookie", &cookie)],
         None,
     )
@@ -3162,12 +3176,12 @@ pub(crate) async fn claimed_with(state: &AppState, key: &str, display: Value) ->
     assert_eq!(
         r.json()["pending"][0]["display"],
         display,
-        "a waiting wall says too"
+        "a waiting screen says too"
     );
     let r = call(
         state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Kitchen", "layout": "living-room" })),
     )
@@ -3177,40 +3191,40 @@ pub(crate) async fn claimed_with(state: &AppState, key: &str, display: Value) ->
 }
 
 #[tokio::test]
-async fn a_wall_says_what_its_screen_is_and_the_panel_reads_it() {
+async fn a_screen_says_what_its_page_is_and_the_panel_reads_it() {
     let t = hub();
     let c = claimed_with(&t.state, KEY_A, tv_display((1920, 1080, 60))).await;
     let h = [("cookie", c.as_str())];
-    let get = || call(&t.state, Method::GET, "/api/v1/walls/kitchen", &h, None);
+    let get = || call(&t.state, Method::GET, "/api/v1/screens/kitchen", &h, None);
     let w = get().await.json();
     assert_eq!(w["display"], tv_display((1920, 1080, 60)));
     // Each heartbeat that says replaces it (the mode changed from the panel).
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &[("authorization", &bearer(KEY_A))],
-        Some(json!({ "screen": "now", "rev": 1, "width": 3840, "height": 2160, "display": tv_display((3840, 2160, 30)) })),
+        Some(json!({ "page": "now", "rev": 1, "width": 3840, "height": 2160, "display": tv_display((3840, 2160, 30)) })),
     )
     .await;
     assert_eq!(r.status, StatusCode::NO_CONTENT);
     assert_eq!(get().await.json()["display"]["mode"]["width"], 3840);
-    // An older wall's heartbeat without it keeps the last report.
+    // An older screen's heartbeat without it keeps the last report.
     call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &[("authorization", &bearer(KEY_A))],
-        Some(json!({ "screen": "now", "rev": 1 })),
+        Some(json!({ "page": "now", "rev": 1 })),
     )
     .await;
     assert_eq!(get().await.json()["display"]["mode"]["width"], 3840);
-    // A wall that never said: null.
+    // A screen that never said: null.
     let c2 = claimed(&t.state, KEY_B).await;
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen-2",
+        "/api/v1/screens/kitchen-2",
         &[("cookie", &c2)],
         None,
     )
@@ -3219,7 +3233,7 @@ async fn a_wall_says_what_its_screen_is_and_the_panel_reads_it() {
 }
 
 #[tokio::test]
-async fn the_owner_sets_how_a_wall_drives_its_screen_and_the_wall_reads_it() {
+async fn the_owner_sets_how_a_screen_drives_its_page_and_the_screen_reads_it() {
     let t = hub();
     let c = claimed_with(&t.state, KEY_A, tv_display((1920, 1080, 60))).await;
     let h = [("cookie", c.as_str())];
@@ -3227,13 +3241,13 @@ async fn the_owner_sets_how_a_wall_drives_its_screen_and_the_wall_reads_it() {
         call(
             &t.state,
             Method::PATCH,
-            "/api/v1/walls/kitchen",
+            "/api/v1/screens/kitchen",
             &h,
             Some(body),
         )
     };
-    // The defaults: the screen's own mode, upright, edge to edge, 100%.
-    let w = call(&t.state, Method::GET, "/api/v1/walls/kitchen", &h, None)
+    // The defaults: the display's own mode, upright, edge to edge, 100%.
+    let w = call(&t.state, Method::GET, "/api/v1/screens/kitchen", &h, None)
         .await
         .json();
     assert_eq!(
@@ -3251,17 +3265,17 @@ async fn the_owner_sets_how_a_wall_drives_its_screen_and_the_wall_reads_it() {
         d,
         json!({"mode": {"width": 1280, "height": 720, "refreshHz": 60}, "rotate": 180, "edges": {"top": 1.5, "right": 2.0, "bottom": 0.0, "left": 2.5}, "textScale": 130})
     );
-    // The wall gets them with its layout.
+    // The screen gets them with its layout.
     let st = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall",
+        "/api/v1/screen",
         &[("authorization", &bearer(KEY_A))],
         None,
     )
     .await;
     assert_eq!(st.json()["displaySettings"], d);
-    // Back to the screen's best mode.
+    // Back to the display's best mode.
     let r = patch(json!({ "display": { "mode": null } })).await;
     assert!(r.json()["displaySettings"]["mode"].is_null());
 
@@ -3289,18 +3303,18 @@ async fn the_owner_sets_how_a_wall_drives_its_screen_and_the_wall_reads_it() {
         assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{key}");
         assert_eq!(r.json()["key"], key, "{:?}", r.json());
     }
-    let w = call(&t.state, Method::GET, "/api/v1/walls/kitchen", &h, None)
+    let w = call(&t.state, Method::GET, "/api/v1/screens/kitchen", &h, None)
         .await
         .json();
     assert_eq!(w["name"], "Kitchen");
     assert_eq!(w["displaySettings"]["edges"]["left"], 2.5);
 
-    // A wall that offered no modes (it never said, a browser) cannot be given one.
+    // A screen that offered no modes (it never said, a browser) cannot be given one.
     claimed(&t.state, KEY_B).await;
     let r = call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/kitchen-2",
+        "/api/v1/screens/kitchen-2",
         &h,
         Some(json!({ "display": { "mode": { "width": 1920, "height": 1080, "refreshHz": 60 } } })),
     )
@@ -3309,7 +3323,7 @@ async fn the_owner_sets_how_a_wall_drives_its_screen_and_the_wall_reads_it() {
     let r = call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/kitchen-2",
+        "/api/v1/screens/kitchen-2",
         &h,
         Some(json!({ "display": { "edges": { "top": 3 }, "textScale": 115 } })),
     )
@@ -3339,24 +3353,24 @@ fn at(img: &(Vec<u8>, u32, u32), x: u32, y: u32) -> [u8; 3] {
 }
 
 #[tokio::test]
-async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
+async fn calibration_shows_the_card_on_the_screen_and_the_mirror_until_it_ends() {
     let t = hub();
     let c = claimed_with(&t.state, KEY_A, tv_display((1920, 1080, 60))).await;
     let h = [("cookie", c.as_str())];
-    let wall = [("authorization", bearer(KEY_A))];
-    let wall = [("authorization", wall[0].1.as_str())];
-    let state = || call(&t.state, Method::GET, "/api/v1/wall", &wall, None);
+    let screen = [("authorization", bearer(KEY_A))];
+    let screen = [("authorization", screen[0].1.as_str())];
+    let state = || call(&t.state, Method::GET, "/api/v1/screen", &screen, None);
     assert!(state().await.json().get("calibrateUntil").is_none());
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/kitchen/calibrate",
+        "/api/v1/screens/kitchen/calibrate",
         &h,
         None,
     )
     .await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.json());
-    // Five minutes from now, on the panel's summary and the wall's state.
+    // Five minutes from now, on the panel's summary and the screen's state.
     let until = "2027-01-15T08:05:00Z";
     assert_eq!(r.json()["calibrateUntil"], until);
     assert_eq!(state().await.json()["calibrateUntil"], until);
@@ -3364,7 +3378,7 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
     let mirror = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/kitchen/mirror.png",
+        "/api/v1/screens/kitchen/mirror.png",
         &h,
         None,
     )
@@ -3378,7 +3392,7 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
     call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/kitchen",
+        "/api/v1/screens/kitchen",
         &h,
         Some(json!({ "display": { "edges": { "left": 10, "top": 10 } } })),
     )
@@ -3387,7 +3401,7 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
         &call(
             &t.state,
             Method::GET,
-            "/api/v1/walls/kitchen/mirror.png",
+            "/api/v1/screens/kitchen/mirror.png",
             &h,
             None,
         )
@@ -3400,11 +3414,11 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
         bracket,
         "the bracket at the safe area"
     );
-    // Done: back to the rotation, on the wall and in the mirror.
+    // Done: back to the rotation, on the screen and in the mirror.
     let r = call(
         &t.state,
         Method::DELETE,
-        "/api/v1/walls/kitchen/calibrate",
+        "/api/v1/screens/kitchen/calibrate",
         &h,
         None,
     )
@@ -3416,7 +3430,7 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
     call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/kitchen/calibrate",
+        "/api/v1/screens/kitchen/calibrate",
         &h,
         None,
     )
@@ -3426,7 +3440,7 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/nope/calibrate",
+        "/api/v1/screens/nope/calibrate",
         &h,
         None,
     )
@@ -3435,7 +3449,7 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/kitchen/calibrate",
+        "/api/v1/screens/kitchen/calibrate",
         &[],
         None,
     )
@@ -3444,14 +3458,14 @@ async fn calibration_shows_the_card_on_the_wall_and_the_mirror_until_it_ends() {
 }
 
 #[tokio::test]
-async fn the_mirror_and_previews_draw_at_the_walls_shape_edges_and_size() {
+async fn the_mirror_and_previews_draw_at_the_screens_shape_edges_and_size() {
     let t = hub();
     let c = claimed_with(&t.state, KEY_A, tv_display((1920, 1080, 60))).await;
     let h = [("cookie", c.as_str())];
     // The mirror takes the TV's mode for its shape before any heartbeat.
     let get = |uri: &'static str| call(&t.state, Method::GET, uri, &h, None);
     let img = rgb_of(
-        &get("/api/v1/walls/kitchen/mirror.png?screen=now")
+        &get("/api/v1/screens/kitchen/mirror.png?page=now")
             .await
             .bytes,
     );
@@ -3464,13 +3478,13 @@ async fn the_mirror_and_previews_draw_at_the_walls_shape_edges_and_size() {
     call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/kitchen",
+        "/api/v1/screens/kitchen",
         &h,
         Some(json!({ "display": { "edges": { "right": 5 }, "rotate": 180, "textScale": 130 } })),
     )
     .await;
     let img = rgb_of(
-        &get("/api/v1/walls/kitchen/mirror.png?screen=now")
+        &get("/api/v1/screens/kitchen/mirror.png?page=now")
             .await
             .bytes,
     );
@@ -3480,7 +3494,7 @@ async fn the_mirror_and_previews_draw_at_the_walls_shape_edges_and_size() {
         [0, 0, 0],
         "upright: the panel shows what the room sees"
     );
-    // A version's preview for that wall: its shape and its settings; without: the design canvas.
+    // A version's preview for that screen: its shape and its settings; without: the design canvas.
     let v = call(&t.state, Method::GET, "/api/v1/versions", &h, None)
         .await
         .json()["items"][0]["id"]
@@ -3489,7 +3503,7 @@ async fn the_mirror_and_previews_draw_at_the_walls_shape_edges_and_size() {
     let r = call(
         &t.state,
         Method::GET,
-        &format!("/api/v1/versions/{v}/preview.png?screen=now&wall=kitchen"),
+        &format!("/api/v1/versions/{v}/preview.png?page=now&screen=kitchen"),
         &h,
         None,
     )
@@ -3500,7 +3514,7 @@ async fn the_mirror_and_previews_draw_at_the_walls_shape_edges_and_size() {
     let r = call(
         &t.state,
         Method::GET,
-        &format!("/api/v1/versions/{v}/preview.png?screen=now"),
+        &format!("/api/v1/versions/{v}/preview.png?page=now"),
         &h,
         None,
     )
@@ -3510,21 +3524,21 @@ async fn the_mirror_and_previews_draw_at_the_walls_shape_edges_and_size() {
     let r = call(
         &t.state,
         Method::GET,
-        &format!("/api/v1/versions/{v}/preview.png?wall=nope"),
+        &format!("/api/v1/versions/{v}/preview.png?screen=nope"),
         &h,
         None,
     )
     .await;
     assert_eq!(
         (r.status, r.json()["key"].clone()),
-        (StatusCode::NOT_FOUND, json!("wall"))
+        (StatusCode::NOT_FOUND, json!("screen"))
     );
 }
 
 #[tokio::test]
-async fn a_frame_wall_hung_upside_down_gets_its_frame_turned() {
+async fn a_frame_screen_hung_upside_down_gets_its_frame_turned() {
     let t = hub();
-    let key = "browser-wall-key-turned-0000000";
+    let key = "browser-screen-key-turned-0000000";
     let still =
         json!({ "width": 640, "height": 400, "depth": "rgb", "refreshSecs": 1, "animated": false });
     let r = call(
@@ -3542,7 +3556,7 @@ async fn a_frame_wall_hung_upside_down_gets_its_frame_turned() {
     call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &h,
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
@@ -3551,7 +3565,7 @@ async fn a_frame_wall_hung_upside_down_gets_its_frame_turned() {
         let r = call(
             &t.state,
             Method::GET,
-            "/api/v1/wall/frame",
+            "/api/v1/screen/frame",
             &[("authorization", &bearer(key))],
             None,
         )
@@ -3563,7 +3577,7 @@ async fn a_frame_wall_hung_upside_down_gets_its_frame_turned() {
     let r = call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/hall",
+        "/api/v1/screens/hall",
         &h,
         Some(json!({ "display": { "rotate": 180 } })),
     )
@@ -3579,7 +3593,7 @@ async fn a_frame_wall_hung_upside_down_gets_its_frame_turned() {
     }
 }
 
-// ── browser walls (spec "browser walls", 2026-11-13) ─────────────────────────
+// ── browser screens (spec "browser screens", 2026-11-13) ─────────────────────────
 
 /// A browser at `/display` as the page enrols it: its window in device pixels, still frames.
 fn browser_enrol(key: &str, w: u32, h: u32) -> Value {
@@ -3591,18 +3605,18 @@ fn browser_enrol(key: &str, w: u32, h: u32) -> Value {
     })
 }
 
-/// A browser wall's heartbeat after its window became `w` by `h`.
+/// A browser screen's heartbeat after its window became `w` by `h`.
 fn browser_beat(w: u32, h: u32, browser: Value) -> Value {
     json!({
-        "version": "v0.1.0", "screen": "", "rev": 1, "width": w, "height": h, "uptimeSecs": 30,
+        "version": "v0.1.0", "page": "", "rev": 1, "width": w, "height": h, "uptimeSecs": 30,
         "display": { "kind": "browser", "mode": { "width": w, "height": h, "refreshHz": 60 },
             "pixelRatio": 1.0, "browser": browser }
     })
 }
 
-const BROWSER_KEY: &str = "browser-wall-key-0000000000000000";
+const BROWSER_KEY: &str = "browser-screen-key-0000000000000000";
 
-/// Enrol a browser wall at `w` by `h` and claim it as Hall; the owner cookie.
+/// Enrol a browser screen at `w` by `h` and claim it as Hall; the owner cookie.
 async fn claimed_browser(t: &T, w: u32, h: u32) -> String {
     let r = call(
         &t.state,
@@ -3617,7 +3631,7 @@ async fn claimed_browser(t: &T, w: u32, h: u32) -> String {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/walls/claim",
+        "/api/v1/screens/claim",
         &[("cookie", &cookie)],
         Some(json!({ "code": code, "name": "Hall", "layout": "living-room" })),
     )
@@ -3630,7 +3644,7 @@ async fn frame_size(t: &T, key: &str) -> (u32, u32) {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/wall/frame",
+        "/api/v1/screen/frame",
         &[("authorization", &bearer(key))],
         None,
     )
@@ -3644,7 +3658,7 @@ async fn beat(t: &T, body: Value) {
     let r = call(
         &t.state,
         Method::POST,
-        "/api/v1/wall/heartbeat",
+        "/api/v1/screen/heartbeat",
         &[("authorization", &bearer(BROWSER_KEY))],
         Some(body),
     )
@@ -3653,7 +3667,7 @@ async fn beat(t: &T, body: Value) {
 }
 
 #[tokio::test]
-async fn a_browser_wall_is_drawn_at_the_size_it_last_reported() {
+async fn a_browser_screen_is_drawn_at_the_size_it_last_reported() {
     let t = hub();
     claimed_browser(&t, 1280, 800).await;
     assert_eq!(frame_size(&t, BROWSER_KEY).await, (1280, 800));
@@ -3676,7 +3690,7 @@ async fn a_browser_wall_is_drawn_at_the_size_it_last_reported() {
 }
 
 #[tokio::test]
-async fn the_owner_picks_a_browser_walls_picture_size() {
+async fn the_owner_picks_a_browser_screens_picture_size() {
     let t = hub();
     let cookie = claimed_browser(&t, 1920, 1080).await;
     let h = [("cookie", cookie.as_str())];
@@ -3684,7 +3698,7 @@ async fn the_owner_picks_a_browser_walls_picture_size() {
         call(
             &t.state,
             Method::PATCH,
-            "/api/v1/walls/hall",
+            "/api/v1/screens/hall",
             &h,
             Some(json!({ "display": { "renderSize": size } })),
         )
@@ -3700,7 +3714,7 @@ async fn the_owner_picks_a_browser_walls_picture_size() {
     assert_eq!(frame_size(&t, BROWSER_KEY).await, (720, 1280));
     assert_eq!(set("match").await.status, StatusCode::OK);
     assert_eq!(frame_size(&t, BROWSER_KEY).await, (1080, 1920));
-    let r = call(&t.state, Method::GET, "/api/v1/walls/hall", &h, None).await;
+    let r = call(&t.state, Method::GET, "/api/v1/screens/hall", &h, None).await;
     assert!(
         r.json()["displaySettings"].get("renderSize").is_none(),
         "back at the default, off the wire: {}",
@@ -3714,12 +3728,12 @@ async fn the_owner_picks_a_browser_walls_picture_size() {
             json!("display.renderSize")
         )
     );
-    // A drawing wall draws its own pictures: it has no picture size to pick.
+    // A installed screen draws its own pictures: it has no picture size to pick.
     let c = claimed_with(&t.state, KEY_A, tv_display((1920, 1080, 60))).await;
     let r = call(
         &t.state,
         Method::PATCH,
-        "/api/v1/walls/kitchen",
+        "/api/v1/screens/kitchen",
         &[("cookie", c.as_str())],
         Some(json!({ "display": { "renderSize": "half" } })),
     )
@@ -3734,7 +3748,7 @@ async fn the_owner_picks_a_browser_walls_picture_size() {
 }
 
 #[tokio::test]
-async fn a_waiting_browser_wall_gets_its_claim_card_at_its_new_shape() {
+async fn a_waiting_browser_screen_gets_its_claim_card_at_its_new_shape() {
     let t = hub();
     let enrol = |w, h| {
         call(
@@ -3753,7 +3767,7 @@ async fn a_waiting_browser_wall_gets_its_claim_card_at_its_new_shape() {
 }
 
 #[tokio::test]
-async fn what_a_browser_wall_measures_reaches_the_panel_kept_short() {
+async fn what_a_browser_screen_measures_reaches_the_panel_kept_short() {
     let t = hub();
     let cookie = claimed_browser(&t, 1920, 1080).await;
     beat(
@@ -3764,7 +3778,7 @@ async fn what_a_browser_wall_measures_reaches_the_panel_kept_short() {
             json!({
                 "name": "Chrome", "version": "38.0.2125.102", "os": "webOS TV",
                 "userAgent": format!("Mozilla/5.0 (Web0S; Linux/SmartTV) {}", "x".repeat(900)),
-                "screen": {"width": 1920, "height": 1080}, "window": {"width": 1920, "height": 1080},
+                "page": {"width": 1920, "height": 1080}, "window": {"width": 1920, "height": 1080},
                 "orientation": "landscape", "refreshHz": 60, "fps": 0.98, "frameMs": 140,
                 "frame": {"width": 1920, "height": 1080},
                 "fullscreen": true, "canFullscreen": true, "wake": "video", "installed": false
@@ -3775,7 +3789,7 @@ async fn what_a_browser_wall_measures_reaches_the_panel_kept_short() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls/hall",
+        "/api/v1/screens/hall",
         &[("cookie", cookie.as_str())],
         None,
     )
@@ -3792,7 +3806,7 @@ async fn what_a_browser_wall_measures_reaches_the_panel_kept_short() {
     let r = call(
         &t.state,
         Method::GET,
-        "/api/v1/walls",
+        "/api/v1/screens",
         &[("cookie", cookie.as_str())],
         None,
     )
@@ -3801,7 +3815,7 @@ async fn what_a_browser_wall_measures_reaches_the_panel_kept_short() {
 }
 
 #[tokio::test]
-async fn the_browser_walls_page_is_the_hubs_own_and_needs_no_panel() {
+async fn the_browser_screens_page_is_the_hubs_own_and_needs_no_panel() {
     let t = hub();
     for p in ["/display", "/display/"] {
         let r = call(&t.state, Method::GET, p, &[], None).await;
@@ -3810,7 +3824,7 @@ async fn the_browser_walls_page_is_the_hubs_own_and_needs_no_panel() {
         assert_eq!(r.headers[header::CACHE_CONTROL], "no-cache");
         let html = String::from_utf8(r.bytes.to_vec()).unwrap();
         for want in [
-            "/display/wall.js",
+            "/display/display.js",
             "/display/manifest.webmanifest",
             "apple-mobile-web-app-capable",
             "mobile-web-app-capable",
@@ -3826,7 +3840,7 @@ async fn the_browser_walls_page_is_the_hubs_own_and_needs_no_panel() {
         );
     }
     for (p, ct) in [
-        ("/display/wall.js", "text/javascript; charset=utf-8"),
+        ("/display/display.js", "text/javascript; charset=utf-8"),
         ("/display/manifest.webmanifest", "application/manifest+json"),
         ("/display/keep-awake.mp4", "video/mp4"),
         ("/display/keep-awake.webm", "video/webm"),

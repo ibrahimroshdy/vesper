@@ -1,6 +1,6 @@
 //! Sun and moon. Low-precision almanac formulae (Astronomical Almanac / Meeus):
 //! the sun to ~0.01°, the moon's phase to well under an hour — far inside what
-//! a wall almanac needs, and fully offline.
+//! a screen almanac needs, and fully offline.
 
 const RAD: f64 = std::f64::consts::PI / 180.0;
 
@@ -73,7 +73,7 @@ impl SunDay {
         self.sunset.unwrap_or(self.noon + HALF_DAY) - self.sunrise.unwrap_or(self.noon - HALF_DAY)
     }
 
-    /// What the wall says of a day the sun neither rises nor sets in.
+    /// What the screen says of a day the sun neither rises nor sets in.
     pub fn polar(&self) -> Option<&'static str> {
         match (self.sunrise, self.sunset) {
             (None, None) if self.noon_elevation >= HORIZON => Some("Sun up all day"),

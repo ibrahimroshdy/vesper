@@ -50,21 +50,21 @@ describe("the hub client speaks the contract", () => {
     );
   });
 
-  it("lists walls with only the query it was given", async () => {
+  it("lists screens with only the query it was given", async () => {
     const r = recorder(() => json(200, { items: [], total: 0, pending: [] }));
     const c = createClient(r.fetchImpl);
-    await c.walls({});
-    await c.walls({ q: "kitchen wall", status: "online", page: 2 });
+    await c.screens({});
+    await c.screens({ q: "kitchen screen", status: "online", page: 2 });
     expect(r.seen.map((s) => s.url)).toEqual([
-      "/api/v1/walls",
-      "/api/v1/walls?q=kitchen+wall&status=online&page=2",
+      "/api/v1/screens",
+      "/api/v1/screens?q=kitchen+screen&status=online&page=2",
     ]);
   });
 
   it("escapes slugs in paths", async () => {
     const r = recorder(() => json(200, {}));
-    await createClient(r.fetchImpl).wall("mum's wall");
-    expect(r.seen[0]!.url).toBe("/api/v1/walls/mum's%20wall");
+    await createClient(r.fetchImpl).screen("mum's screen");
+    expect(r.seen[0]!.url).toBe("/api/v1/screens/mum's%20screen");
   });
 
   it("puts a layout with its base rev", async () => {
@@ -94,7 +94,7 @@ describe("the hub client speaks the contract", () => {
     const r = recorder(() => json(401, { error: "Sign in first" }));
     const onSignedOut = vi.fn();
     const c = createClient(r.fetchImpl, { onSignedOut });
-    await c.walls({}).catch(() => undefined);
+    await c.screens({}).catch(() => undefined);
     expect(onSignedOut).toHaveBeenCalledTimes(1);
     await c.login("wrong").catch(() => undefined);
     expect(onSignedOut).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ describe("the hub client speaks the contract", () => {
       return ((await createClient(r.fetchImpl).catalog().catch((x) => x)) as HubError).message;
     };
     expect(await said("place search is not answering")).toBe("Place search is not answering");
-    expect(await said("the wall's font cannot draw X")).toBe("The wall's font cannot draw X");
+    expect(await said("the screen's font cannot draw X")).toBe("The screen's font cannot draw X");
     expect(await said("caldav.example.com did not answer")).toBe("caldav.example.com did not answer");
     expect(await said("iCloud refused that")).toBe("iCloud refused that");
     expect(await said("layouts[0]: no such widget")).toBe("layouts[0]: no such widget");
@@ -125,16 +125,16 @@ describe("the hub client speaks the contract", () => {
       () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } }),
     );
     const blob = await createClient(r.fetchImpl).preview("living-room", defaultLayout(), {
-      screen: "markets",
+      page: "markets",
     });
     expect(blob.size).toBe(3);
     expect(r.seen[0]).toMatchObject({
       method: "POST",
-      url: "/api/v1/layouts/living-room/preview.png?screen=markets",
+      url: "/api/v1/layouts/living-room/preview.png?page=markets",
     });
   });
 
-  it("the wall side carries its key as a bearer token", async () => {
+  it("the screen side carries its key as a bearer token", async () => {
     const r = recorder((s) =>
       s.url.endsWith("/enrol") ? json(200, { code: "KQ7DXM" }) : json(403, { state: "pending", code: "KQ7DXM" }),
     );
@@ -145,7 +145,7 @@ describe("the hub client speaks the contract", () => {
       profile: { width: 1280, height: 800, depth: "rgb" as const, refreshSecs: 1, animated: false },
     };
     expect(await c.enrol("k", body)).toEqual({ code: "KQ7DXM" });
-    expect(await c.wallState("k")).toEqual({ kind: "pending", code: "KQ7DXM" });
+    expect(await c.screenState("k")).toEqual({ kind: "pending", code: "KQ7DXM" });
     expect(r.seen.every((s) => s.headers.authorization === "Bearer k")).toBe(true);
   });
 
@@ -162,10 +162,10 @@ describe("the hub client speaks the contract", () => {
     expect(second).toEqual({ changed: false });
   });
 
-  it("a forgotten wall key reads as forgotten", async () => {
-    const r = recorder(() => json(401, { error: "Unknown wall" }));
+  it("a forgotten screen key reads as forgotten", async () => {
+    const r = recorder(() => json(401, { error: "Unknown screen" }));
     const onSignedOut = vi.fn();
-    expect(await createClient(r.fetchImpl, { onSignedOut }).wallState("k")).toEqual({
+    expect(await createClient(r.fetchImpl, { onSignedOut }).screenState("k")).toEqual({
       kind: "forgotten",
     });
     expect(onSignedOut).not.toHaveBeenCalled();
@@ -196,8 +196,8 @@ describe("v2 calls (plan C6)", () => {
           headers: { "content-type": "image/png", "X-Vesper-Changed": "672,88,588,440;20,540,1240,184" },
         }),
     );
-    const out = await createClient(r.fetchImpl).previewChanged("living-room", defaultLayout(), { screen: "weather", before: 4 });
-    expect(r.seen[0]).toMatchObject({ method: "POST", url: "/api/v1/layouts/living-room/preview.png?screen=weather&before=4" });
+    const out = await createClient(r.fetchImpl).previewChanged("living-room", defaultLayout(), { page: "weather", before: 4 });
+    expect(r.seen[0]).toMatchObject({ method: "POST", url: "/api/v1/layouts/living-room/preview.png?page=weather&before=4" });
     expect(JSON.parse(r.seen[0]!.body!)).toEqual(defaultLayout());
     expect(out.changed).toEqual([
       { x: 672, y: 88, w: 588, h: 440 },
@@ -211,16 +211,16 @@ describe("v2 calls (plan C6)", () => {
     expect(out.changed).toEqual([]);
   });
 
-  it("a version's changes and its picture of one screen", async () => {
+  it("a version's changes and its picture of one page", async () => {
     const r = recorder(() => json(200, { rects: [] }));
     const c = createClient(r.fetchImpl);
     await c.versionChanged(7, "weather");
     await c.versionChanged(7);
-    await c.versionPreview(7, { screen: "sky" }).catch(() => null);
+    await c.versionPreview(7, { page: "sky" }).catch(() => null);
     expect(r.seen.map((s) => s.url)).toEqual([
-      "/api/v1/versions/7/changed?screen=weather",
+      "/api/v1/versions/7/changed?page=weather",
       "/api/v1/versions/7/changed",
-      "/api/v1/versions/7/preview.png?screen=sky",
+      "/api/v1/versions/7/preview.png?page=sky",
     ]);
   });
 });

@@ -1,11 +1,11 @@
 /**
  * Where sign-in sends the owner back to. The gate sends `/login?next=<page and query>` so a
- * scanned claim link (`/walls?claim=CODE`) still opens the claim sheet with its code after
+ * scanned claim link (`/screens?claim=CODE`) still opens the claim sheet with its code after
  * signing in. Only a path on this panel is accepted: anything that could name another site
  * (a scheme, `//host`, a backslash a browser reads as a slash, control characters) is refused
- * and the owner lands on Walls. That is the whole defence against an open redirect.
+ * and the owner lands on Screens. That is the whole defence against an open redirect.
  */
-export const HOME = "/walls";
+export const HOME = "/screens";
 
 export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//")) return HOME;

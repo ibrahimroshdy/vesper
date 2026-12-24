@@ -3,7 +3,7 @@
 # indefinitely on a local build here. Nothing below needs a newer frontend.
 #
 # One image, one binary, three jobs: the hub (`vesper serve`, the panel and the
-# docs embedded in it), and the wall binary it hands out to new walls for both
+# docs embedded in it), and the screen binary it hands out to new screens for both
 # architectures.
 # The runtime image is `scratch`: no shell, no libc, no CA bundle (rustls ships
 # webpki roots), no tz database (chrono-tz compiles it in), no fonts (embedded).
@@ -38,7 +38,7 @@ RUN npm run build
 
 # ---- build -------------------------------------------------------------------
 FROM rust:1.84-alpine AS build
-# musl-dev: the native build, as before. zig + cargo-zigbuild: the wall binary
+# musl-dev: the native build, as before. zig + cargo-zigbuild: the screen binary
 # for the other architecture, with bundled SQLite and ring compiled by zig's
 # cross C compiler (zig carries musl headers for every target). Alpine 3.21
 # packages zig 0.13.0; cargo-zigbuild 0.20.1 is the newest release that
@@ -52,7 +52,7 @@ COPY crates ./crates
 COPY fixtures ./fixtures
 # The brand mark: served as /favicon.svg via include_str!.
 COPY assets/brand ./assets/brand
-# The wall installer: served at /install via include_str!.
+# The screen installer: served at /install via include_str!.
 COPY pi/install.sh ./pi/install.sh
 # The licence and the notices: built into every binary (include_str! in crates/vesper), served
 # at /licence.txt and /notices.txt, printed by `vesper notices`.
@@ -61,21 +61,21 @@ COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt ./
 COPY --from=panel /web/dist ./web/dist
 COPY --from=docs /src/docs-site/dist ./docs-site/dist
 # The release label, baked into every binary built below (option_env! in
-# crates/vesper/src/main.rs): the wall binaries the hub hands out have no
-# runtime environment of the image, so `vesper version` and the wall's top bar
+# crates/vesper/src/main.rs): the screen binaries the hub hands out have no
+# runtime environment of the image, so `vesper version` and the screen's top bar
 # read it from here. CI passes the same build-arg the runtime stage gets.
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
 # The hub: the musl target links statically by default. --locked: the lockfile
 # is the resolved MSRV-1.84 set; never re-resolve in CI. The same binary is the
-# wall binary for this architecture, so that one is a link to /vesper rather
+# screen binary for this architecture, so that one is a link to /vesper rather
 # than a second copy; the other architecture's is cross-built with zig.
 RUN set -eu; \
     native="$(uname -m)"; \
     case "$native" in \
       x86_64) other=aarch64 ;; \
       aarch64) other=x86_64 ;; \
-      *) echo "no wall binary plan for $native" >&2; exit 1 ;; \
+      *) echo "no screen binary plan for $native" >&2; exit 1 ;; \
     esac; \
     cargo build --release --locked -p vesper; \
     cargo zigbuild --release --locked -p vesper --target "$other-unknown-linux-musl"; \
@@ -91,8 +91,8 @@ ARG APP_VERSION=dev
 # Vesper is AGPL-3.0-only; the source address is the repository the README links.
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/ibrahimroshdy/vesper"
-# DATA_DIR turns the hub on (walls, layouts, the panel at /); set it to an empty
-# string to run the plain widget API with the live wall at /, as before.
+# DATA_DIR turns the hub on (screens, layouts, the panel at /); set it to an empty
+# string to run the plain widget API with the live screen at /, as before.
 ENV GIT_SHA=$GIT_SHA \
     APP_VERSION=$APP_VERSION \
     PORT=8080 \

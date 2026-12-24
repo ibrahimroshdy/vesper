@@ -1,4 +1,4 @@
-//! Local time in a zone, from a unix instant. The wall owns its clock: it never
+//! Local time in a zone, from a unix instant. The screen owns its clock: it never
 //! trusts a server-rendered time for the digits it draws.
 
 use chrono::{DateTime, Datelike, LocalResult, NaiveDate, Offset, TimeZone, Timelike, Utc};
@@ -71,8 +71,8 @@ pub fn at_hhmm(unix: f64, tz: Tz, hhmm: &str) -> Option<f64> {
 fn on_date(date: NaiveDate, tz: Tz, hhmm: &str) -> Option<f64> {
     let (h, m) = hhmm.split_once(':')?;
     let (h, m) = (h.trim().parse::<u32>().ok()?, m.trim().parse::<u32>().ok()?);
-    let wall = date.and_hms_opt(h, m, 0)?;
-    match tz.from_local_datetime(&wall) {
+    let screen = date.and_hms_opt(h, m, 0)?;
+    match tz.from_local_datetime(&screen) {
         LocalResult::Single(t) | LocalResult::Ambiguous(t, _) => Some(t.timestamp() as f64),
         LocalResult::None => {
             let midnight = date.and_hms_opt(0, 0, 0)?;
@@ -189,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    fn a_wall_clock_time_is_right_on_the_day_the_clocks_change() {
+    fn a_screen_clock_time_is_right_on_the_day_the_clocks_change() {
         // London springs forward at 01:00 GMT on 29 March 2026: noon that day is 11:00 UTC.
         let tz = zone("Europe/London");
         let morning = utc("2026-03-29T07:00:00Z");

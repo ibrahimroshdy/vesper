@@ -3,10 +3,10 @@
 //! is `weather::WeatherNow`). SKY reuses the sun's times, the next prayer and the moon.
 //!
 //! Every position is an offset from the region, so in the regions of the `now` and `sky`
-//! templates each widget draws exactly what the screens drew before they were widgets.
+//! templates each widget draws exactly what the pages drew before they were widgets.
 
 use super::icons;
-use super::{ascii_fold, stack, Ctx, Row, Screen, NO_PLACE};
+use super::{ascii_fold, stack, Ctx, Page, Row, NO_PLACE};
 use crate::astro;
 use crate::calendar;
 use crate::font::{Anchor, Face, Fonts};
@@ -47,7 +47,7 @@ impl Widget for Date {
             OptionSpec::toggle("hijri", "Hijri", true).inherit("calendar.hijri"),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         // The Hijri date comes with the prayer times.
         if hijri_on(o, l) {
             calendar::prayer_key(l, None).into_iter().collect()
@@ -173,7 +173,7 @@ impl Widget for Clock {
             OptionSpec::toggle("meridiem", "AM/PM", true),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         Vec::new()
     }
     fn has_data(&self, _o: &Opts, _s: Scope) -> bool {
@@ -363,7 +363,7 @@ impl Widget for SunBar {
             OptionSpec::toggle("noon", "Noon", true),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, s: Page) -> Vec<DataKey> {
         // The strip's place line says what holiday today is.
         if self.shows_holidays(o, l, s) {
             calendar::holiday_keys(l)
@@ -371,7 +371,7 @@ impl Widget for SunBar {
             Vec::new()
         }
     }
-    fn shows_holidays(&self, _o: &Opts, l: &Layout, _s: Screen) -> bool {
+    fn shows_holidays(&self, _o: &Opts, l: &Layout, _s: Page) -> bool {
         let h = &l.calendar.holidays;
         h.public || h.islamic || h.christian
     }
@@ -393,7 +393,7 @@ fn hours_minutes(secs: f64) -> String {
     format!("{}h {:02}m", m / 60, m % 60)
 }
 
-/// The sun's day the wall tells: today's, or yesterday's until its last moment has passed.
+/// The sun's day the screen tells: today's, or yesterday's until its last moment has passed.
 /// `None` without a place.
 fn sun_today(cx: &Ctx) -> Option<astro::SunDay> {
     let (lat, lon) = cx.spot?;
@@ -795,7 +795,7 @@ impl Widget for NextPrayer {
             OptionSpec::toggle("countdown", "Countdown", true),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         if l.calendar.rhythm != Rhythm::Prayer {
             return Vec::new();
         }
@@ -1087,7 +1087,7 @@ impl Widget for Moon {
     fn options(&self) -> Vec<OptionSpec> {
         vec![OptionSpec::toggle("next", "Next phase", true)]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         Vec::new()
     }
     fn has_data(&self, _o: &Opts, _s: Scope) -> bool {

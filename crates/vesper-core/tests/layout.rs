@@ -1,9 +1,9 @@
-//! A wall draws from a `Layout`: its rotation order, on/off and dwell per screen, the colour each
-//! screen wears and the formats it prints in. `Layout::default()` is today's wall.
+//! A screen draws from a `Layout`: its rotation order, on/off and dwell per page, the colour each
+//! page wears and the formats it prints in. `Layout::default()` is today's screen.
 use std::path::PathBuf;
 use vesper_core::palette::{Palette, Theme};
 use vesper_core::scene::{
-    poster_fits, rotation, schedule, Model, Renderer, Screen, DEFAULT_DWELL, SLIDE_SECS,
+    poster_fits, rotation, schedule, Model, Page, Renderer, DEFAULT_DWELL, SLIDE_SECS,
 };
 use vesper_types::{ClockFormat, DateFormat, Layout, Poster, Slot, TempUnit, WidgetSet};
 
@@ -40,7 +40,7 @@ fn bad(mut w: WidgetSet) -> WidgetSet {
     w
 }
 
-fn names(list: &[Screen]) -> Vec<&'static str> {
+fn names(list: &[Page]) -> Vec<&'static str> {
     list.iter().map(|s| s.name()).collect()
 }
 
@@ -97,7 +97,7 @@ fn custom(order: &[(&str, bool, u32)]) -> Layout {
         rotation: order
             .iter()
             .map(|(s, on, d)| Slot {
-                screen: (*s).into(),
+                page: (*s).into(),
                 enabled: *on,
                 dwell: *d,
                 colour: None,
@@ -121,16 +121,16 @@ fn the_rotation_follows_the_layouts_order_and_switches() {
         names(&rotation(&live(), &l)),
         ["MONEY", "MARKETS", "AHEAD", "NOW", "WEATHER"]
     );
-    // Screens with nothing to show are still skipped.
+    // Pages with nothing to show are still skipped.
     assert_eq!(names(&rotation(&WidgetSet::default(), &l)), ["NOW"]);
 }
 
 #[test]
-fn a_bad_homelab_still_comes_round_after_every_screen() {
+fn a_bad_homelab_still_comes_round_after_every_page() {
     let l = custom(&[("homelab", true, 20), ("sky", true, 14), ("now", true, 14)]);
     let r = rotation(&bad(live()), &l);
     assert_eq!(names(&r), ["HOMELAB", "SKY", "HOMELAB", "NOW"]);
-    // Never the same screen twice in a row, across the wrap too.
+    // Never the same page twice in a row, across the wrap too.
     let n = r.len();
     assert!((0..n).all(|i| r[i] != r[(i + 1) % n]), "{r:?}");
     // Switched off, it is not forced back in.
@@ -139,7 +139,7 @@ fn a_bad_homelab_still_comes_round_after_every_screen() {
 }
 
 #[test]
-fn a_rotation_with_nothing_to_show_keeps_its_first_screen() {
+fn a_rotation_with_nothing_to_show_keeps_its_first_page() {
     let l = custom(&[("weather", true, 14), ("markets", true, 14)]);
     assert_eq!(names(&rotation(&WidgetSet::default(), &l)), ["WEATHER"]);
 }
@@ -151,7 +151,7 @@ fn model<'a>(now: f64, l: &'a Layout, w: &'a WidgetSet) -> Model<'a> {
 }
 
 #[test]
-fn each_screen_stays_for_its_own_dwell() {
+fn each_page_stays_for_its_own_dwell() {
     let l = custom(&[("now", true, 10), ("world", true, 20), ("sky", true, 30)]);
     let w = WidgetSet::default();
     let cycle = 60.0;
@@ -160,24 +160,24 @@ fn each_screen_stays_for_its_own_dwell() {
     let at = |dt: f64| schedule(&model(base + dt, &l, &w));
     let s = at(5.0);
     assert_eq!(
-        (s.screen, s.prev, s.phase, s.dwell),
-        (Screen::Now, Screen::Sky, 5.0, 10.0)
+        (s.page, s.prev, s.phase, s.dwell),
+        (Page::Now, Page::Sky, 5.0, 10.0)
     );
     let s = at(15.0);
     assert_eq!(
-        (s.screen, s.prev, s.phase, s.dwell),
-        (Screen::World, Screen::Now, 5.0, 20.0)
+        (s.page, s.prev, s.phase, s.dwell),
+        (Page::World, Page::Now, 5.0, 20.0)
     );
     let s = at(35.0);
     assert_eq!(
-        (s.screen, s.prev, s.phase, s.dwell),
-        (Screen::Sky, Screen::World, 5.0, 30.0)
+        (s.page, s.prev, s.phase, s.dwell),
+        (Page::Sky, Page::World, 5.0, 30.0)
     );
-    assert_eq!(at(59.5).screen, Screen::Sky);
+    assert_eq!(at(59.5).page, Page::Sky);
     let s = at(60.2);
-    assert_eq!((s.screen, s.prev), (Screen::Now, Screen::Sky));
+    assert_eq!((s.page, s.prev), (Page::Now, Page::Sky));
     assert!(s.slide.is_some_and(|p| p > 0.0 && p < 1.0));
-    // The index counts turns: one more for every screen shown.
+    // The index counts turns: one more for every page shown.
     assert_eq!(at(35.0).index, at(15.0).index + 1);
     assert_eq!(at(65.0).index, at(35.0).index + 1);
     assert!(at(30.0 + SLIDE_SECS + 0.1).slide.is_none());
@@ -193,21 +193,21 @@ fn the_default_schedule_is_the_old_fixed_dwell() {
         let slot = (now / DEFAULT_DWELL).floor() as i64;
         assert_eq!(s.index, slot);
         assert_eq!(s.phase, now - slot as f64 * DEFAULT_DWELL);
-        assert_eq!(s.screen, rotation(&w, &l)[slot.rem_euclid(n) as usize]);
+        assert_eq!(s.page, rotation(&w, &l)[slot.rem_euclid(n) as usize]);
         assert_eq!(s.dwell, DEFAULT_DWELL);
     }
 }
 
 #[test]
-fn a_slot_colour_repaints_the_screens_field() {
+fn a_slot_colour_repaints_the_pages_field() {
     let w = live();
     let noon = t("2026-10-22T09:30:30Z");
     let field = |l: &Layout| {
         let mut m = model(noon, l, &w);
-        m.pin = Some(Screen::Sky);
+        m.pin = Some(Page::Sky);
         let mut r = Renderer::new(1280, 800);
         r.render(&m);
-        // Design (25, 95): the sky screen's field, above the sun's arc.
+        // Design (25, 95): the sky page's field, above the sun's arc.
         let i = (95 * 1280 + 25) * 4;
         let px = &r.rgba()[i..i + 3];
         (px[0], px[1], px[2])
@@ -223,12 +223,12 @@ fn a_slot_colour_repaints_the_screens_field() {
     assert_eq!(field(&l), (pal.pink.0, pal.pink.1, pal.pink.2));
 }
 
-/// The decision behind `Poster::fits`, recomputed from the palette: what each screen draws
+/// The decision behind `Poster::fits`, recomputed from the palette: what each page draws
 /// straight onto its field must clear its floor on that poster at every hour.
 #[test]
 fn the_poster_table_is_what_the_palette_says() {
     let mut wrong = Vec::new();
-    for s in Screen::ALL {
+    for s in Page::ALL {
         for p in Poster::ALL {
             if poster_fits(s, p) != p.fits(&s.id()) {
                 wrong.push(format!(
@@ -242,16 +242,14 @@ fn the_poster_table_is_what_the_palette_says() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
     // The homelab wears its status, and the sky's ink arc cannot sit on blue or red.
-    assert!(Poster::ALL
-        .iter()
-        .all(|p| !poster_fits(Screen::Homelab, *p)));
-    assert!(!poster_fits(Screen::Sky, Poster::Blue));
-    assert!(!poster_fits(Screen::Sky, Poster::Red));
+    assert!(Poster::ALL.iter().all(|p| !poster_fits(Page::Homelab, *p)));
+    assert!(!poster_fits(Page::Sky, Poster::Blue));
+    assert!(!poster_fits(Page::Sky, Poster::Red));
 }
 
 #[test]
 fn validate_takes_every_poster_that_fits_and_no_other() {
-    for (i, s) in Screen::ALL.into_iter().enumerate() {
+    for (i, s) in Page::ALL.into_iter().enumerate() {
         for p in Poster::ALL {
             let mut l = Layout::default();
             l.rotation[i].colour = Some(p);
@@ -266,12 +264,12 @@ fn validate_takes_every_poster_that_fits_and_no_other() {
     }
 }
 
-/// Every screen, every poster it accepts, day and night: renders, no text under 22.
+/// Every page, every poster it accepts, day and night: renders, no text under 22.
 #[test]
-fn every_accepted_poster_renders_on_every_screen() {
+fn every_accepted_poster_renders_on_every_page() {
     let w = live();
     let mut r = Renderer::new(640, 400);
-    for (i, s) in Screen::ALL.into_iter().enumerate() {
+    for (i, s) in Page::ALL.into_iter().enumerate() {
         for p in Poster::ALL.into_iter().filter(|p| poster_fits(s, *p)) {
             for iso in ["2026-10-22T09:30:30Z", "2026-10-22T21:30:30Z"] {
                 let mut l = Layout::default();
@@ -286,9 +284,9 @@ fn every_accepted_poster_renders_on_every_screen() {
     }
 }
 
-fn texts(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str) -> Vec<String> {
+fn texts(l: &Layout, w: &WidgetSet, page: Page, iso: &str) -> Vec<String> {
     let mut m = model(t(iso), l, w);
-    m.pin = Some(screen);
+    m.pin = Some(page);
     let mut r = Renderer::new(1280, 800);
     r.record_text(true);
     r.render(&m);
@@ -317,7 +315,7 @@ fn the_default_formats_print_todays_strings() {
     let d = Layout::default();
     // 2026-10-22 14:05:09 in Cairo.
     let at = "2026-10-22T11:05:09Z";
-    let now = texts(&d, &w, Screen::Now, at);
+    let now = texts(&d, &w, Page::Now, at);
     for s in ["Thursday", "22 October 2026", "14:05", "°C", "H 28°  L 17°"] {
         assert!(now.iter().any(|x| x == s), "NOW lacks {s:?}: {now:?}");
     }
@@ -325,21 +323,21 @@ fn the_default_formats_print_todays_strings() {
         now.iter().any(|x| x == "14:05:09"),
         "top bar clock: {now:?}"
     );
-    let wx = texts(&d, &w, Screen::Weather, at);
+    let wx = texts(&d, &w, Page::Weather, at);
     for s in ["°C", "28° / 17°", "20°", "17:00"] {
         assert!(wx.iter().any(|x| x == s), "WEATHER lacks {s:?}: {wx:?}");
     }
 }
 
 #[test]
-fn the_layouts_formats_reach_the_screens() {
+fn the_layouts_formats_reach_the_pages() {
     let w = with_weather_forecast(live());
     let mut l = Layout::default();
     l.formats.clock = ClockFormat::H12;
     l.formats.temperature = TempUnit::F;
     l.formats.date = DateFormat::MonthDayYear;
     let at = "2026-10-22T11:05:09Z";
-    let now = texts(&l, &w, Screen::Now, at);
+    let now = texts(&l, &w, Page::Now, at);
     for s in [
         "Thursday",
         "October 22, 2026",
@@ -352,17 +350,17 @@ fn the_layouts_formats_reach_the_screens() {
         assert!(now.iter().any(|x| x == s), "NOW lacks {s:?}: {now:?}");
     }
     assert!(!now.iter().any(|x| x.contains("°C")), "{now:?}");
-    let wx = texts(&l, &w, Screen::Weather, at);
+    let wx = texts(&l, &w, Page::Weather, at);
     for s in ["°F", "82° / 63°", "68°", "5 PM"] {
         assert!(wx.iter().any(|x| x == s), "WEATHER lacks {s:?}: {wx:?}");
     }
-    let sky = texts(&l, &w, Screen::Sky, at);
+    let sky = texts(&l, &w, Page::Sky, at);
     assert!(sky.iter().any(|x| x == "12 PM"), "SKY axis: {sky:?}");
     assert!(
         sky.iter().any(|x| x.ends_with(" AM")),
         "SKY prayers: {sky:?}"
     );
-    let world = texts(&l, &w, Screen::World, at);
+    let world = texts(&l, &w, Page::World, at);
     assert!(
         world.iter().any(|x| x.ends_with(" PM")),
         "WORLD clocks: {world:?}"
@@ -370,25 +368,25 @@ fn the_layouts_formats_reach_the_screens() {
 }
 
 #[test]
-fn a_twelve_hour_wall_keeps_partial_updates_equal_to_full_redraws() {
+fn a_twelve_hour_screen_keeps_partial_updates_equal_to_full_redraws() {
     let w = live();
     let mut l = Layout::default();
     l.formats.clock = ClockFormat::H12;
     let start = t("2026-10-22T07:59:20Z"); // 10:59:20 in Cairo: "10:59" is the widest hour.
-    for (screen, base) in [(Screen::Now, start), (Screen::Now, start - 3.0 * 3600.0)] {
+    for (page, base) in [(Page::Now, start), (Page::Now, start - 3.0 * 3600.0)] {
         let mut inc = Renderer::new(1280, 800);
         for s in 0..4 {
             let mut m = model(base + s as f64, &l, &w);
-            m.pin = Some(screen);
+            m.pin = Some(page);
             inc.render(&m);
             let mut fresh = Renderer::new(1280, 800);
             fresh.render(&m);
-            assert!(inc.rgba() == fresh.rgba(), "{screen:?} differs at +{s}s");
+            assert!(inc.rgba() == fresh.rgba(), "{page:?} differs at +{s}s");
         }
     }
 }
 
-/// Low-vision rule, with the widest formats: nothing under 22 on any screen, day or night.
+/// Low-vision rule, with the widest formats: nothing under 22 on any page, day or night.
 #[test]
 fn no_format_draws_text_under_22() {
     let w = with_weather_forecast(live());
@@ -397,7 +395,7 @@ fn no_format_draws_text_under_22() {
     l.formats.temperature = TempUnit::F;
     l.formats.date = DateFormat::MonthDayYear;
     let mut r = Renderer::new(1280, 800);
-    for s in Screen::ALL {
+    for s in Page::ALL {
         for iso in [
             "2026-10-22T07:59:30Z",
             "2026-10-22T14:30:30Z",
@@ -432,7 +430,7 @@ fn markets_and_money_draw_the_layouts_tickers_in_its_order() {
         ..Layout::default()
     };
     let at = "2026-10-28T15:30:00Z";
-    let m = texts(&l, &w, Screen::Markets, at);
+    let m = texts(&l, &w, Page::Markets, at);
     let pos = |s: &str| {
         m.iter()
             .position(|x| x == s)
@@ -449,10 +447,10 @@ fn markets_and_money_draw_the_layouts_tickers_in_its_order() {
     assert!(m.iter().any(|x| x == "231.50"), "AAPL's price");
     assert!(
         m.iter().any(|x| x == "price in USD"),
-        "a ticker the wall has no words for: {m:?}"
+        "a ticker the screen has no words for: {m:?}"
     );
     assert!(m.iter().any(|x| x == "no reading"), "NOPE has no quote");
-    let money = texts(&l, &w, Screen::Money, at);
+    let money = texts(&l, &w, Page::Money, at);
     let p = |s: &str| money.iter().position(|x| x == s).unwrap();
     assert!(p("GOLD") < p("S&P 500"), "{money:?}");
     assert!(!money.iter().any(|x| x == "EGX30"));
@@ -466,7 +464,7 @@ fn a_board_with_no_tickers_leaves_the_rotation() {
     };
     let r = rotation(&live(), &l);
     assert!(
-        !r.contains(&Screen::Money) && r.contains(&Screen::Markets),
+        !r.contains(&Page::Money) && r.contains(&Page::Markets),
         "{:?}",
         names(&r)
     );
@@ -484,7 +482,7 @@ fn hub_alone(temp: Option<f64>) -> WidgetSet {
 #[test]
 fn homelab_stays_out_of_the_rotation_until_something_is_connected() {
     let l = Layout::default();
-    let shows = |w: &WidgetSet| rotation(w, &l).contains(&Screen::Homelab);
+    let shows = |w: &WidgetSet| rotation(w, &l).contains(&Page::Homelab);
     let mut w = hub_alone(Some(50.0));
     assert!(!shows(&w), "a new hub, nothing connected");
     assert!(!shows(&hub_alone(None)), "a machine with no sensor");
@@ -499,18 +497,18 @@ fn homelab_stays_out_of_the_rotation_until_something_is_connected() {
 #[test]
 fn a_hub_too_hot_brings_homelab_in_with_nothing_connected() {
     let r = rotation(&hub_alone(Some(85.0)), &Layout::default());
-    assert!(r.contains(&Screen::Homelab), "{:?}", names(&r));
+    assert!(r.contains(&Page::Homelab), "{:?}", names(&r));
 }
 
 #[test]
 fn homelab_with_nothing_connected_still_shows_what_it_was_asked_to() {
-    // The only screen switched on: it stays, with the hub's own machine.
+    // The only page switched on: it stays, with the hub's own machine.
     let only = custom(&[("homelab", true, 14), ("now", false, 14)]);
     assert_eq!(names(&rotation(&hub_alone(None), &only)), ["HOMELAB"]);
     let drawn = texts(
         &only,
         &hub_alone(None),
-        Screen::Homelab,
+        Page::Homelab,
         "2026-10-22T11:05:09Z",
     );
     assert!(drawn.iter().any(|x| x == "Hub"), "{drawn:?}");
@@ -528,7 +526,7 @@ fn a_full_board_of_eight_has_no_note_tile() {
             .to_vec(),
         ..Layout::default()
     };
-    let m = texts(&l, &w, Screen::Markets, "2026-10-28T15:30:00Z");
+    let m = texts(&l, &w, Page::Markets, "2026-10-28T15:30:00Z");
     assert!(m.iter().any(|x| x == "A8"));
     assert!(!m.iter().any(|x| x.contains("Yahoo Finance")), "{m:?}");
 }
@@ -536,20 +534,20 @@ fn a_full_board_of_eight_has_no_note_tile() {
 #[test]
 fn weather_names_its_source_as_markets_does() {
     // MARKETS says "Source: Yahoo Finance."; WEATHER says where its reading came from, from the
-    // reading itself (WidgetData's source), never a name the wall made up.
+    // reading itself (WidgetData's source), never a name the screen made up.
     let w = with_weather_forecast(live());
     let at = "2026-10-22T11:05:09Z";
-    let wx = texts(&Layout::default(), &w, Screen::Weather, at);
+    let wx = texts(&Layout::default(), &w, Page::Weather, at);
     assert!(wx.iter().any(|x| x == "Source: Open-Meteo"), "{wx:?}");
-    let markets = texts(&Layout::default(), &w, Screen::Markets, at);
+    let markets = texts(&Layout::default(), &w, Page::Markets, at);
     assert!(
         markets.iter().any(|x| x.contains("Yahoo Finance")),
         "{markets:?}"
     );
-    // No reading, no source line: the screen says it has no weather instead.
+    // No reading, no source line: the page says it has no weather instead.
     let mut none = w.clone();
     none.weather = None;
-    let wx = texts(&Layout::default(), &none, Screen::Weather, at);
+    let wx = texts(&Layout::default(), &none, Page::Weather, at);
     assert!(!wx.iter().any(|x| x.starts_with("Source:")), "{wx:?}");
 }
 
@@ -589,7 +587,7 @@ fn a_fresh_layout_is_neutral_and_valid() {
         .rotation
         .iter()
         .filter(|s| s.enabled)
-        .map(|s| s.screen.as_str())
+        .map(|s| s.page.as_str())
         .collect();
     assert_eq!(on, ["now", "homelab", "world", "sky", "weather", "ahead"]);
     for sym in ["^CASE30", "EGP=X"] {

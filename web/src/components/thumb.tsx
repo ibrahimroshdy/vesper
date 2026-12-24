@@ -1,12 +1,12 @@
 /**
- * A screen's thumbnail: always the hub's real render of the layout, never a placeholder (spec
- * B4). Cached by the layout it shows, so a filmstrip is one request per screen per change. One
+ * A page's thumbnail: always the hub's real render of the layout, never a placeholder (spec
+ * B4). Cached by the layout it shows, so a filmstrip is one request per page per change. One
  * the hub could not draw says so, with Retry, instead of pulsing as a skeleton.
  */
 import { api } from "../api";
-import type { Layout, WallSummary } from "../api/types";
+import type { Layout, ScreenSummary } from "../api/types";
 import { pictureView } from "../lib/picture-view";
-import { screenSize } from "../lib/screen-fit";
+import { displaySize } from "../lib/display-fit";
 import { cn } from "../lib/utils";
 import { PictureFailed } from "./picture-failed";
 import { usePicture } from "./use-picture";
@@ -14,26 +14,26 @@ import { usePicture } from "./use-picture";
 export function Thumb({
   slug,
   layout,
-  screen,
+  page,
   alt,
   className,
   off,
-  wall,
+  screen,
 }: {
   slug: string;
   layout: Layout;
-  screen: string;
+  page: string;
   alt: string;
   className?: string;
-  /** A screen that is switched off: drawn faded. */
+  /** A page that is switched off: drawn faded. */
   off?: boolean;
-  /** Drawn as this wall shows it: its screen's shape, its edges and text size. */
-  wall?: WallSummary;
+  /** Drawn as this screen shows it: its screen's shape, its edges and text size. */
+  screen?: ScreenSummary;
 }) {
-  const size = wall ? screenSize(wall) : { width: 1280, height: 800 };
-  const fit = wall ? JSON.stringify([size, wall.displaySettings]) : "";
-  const pic = usePicture(["preview", slug, screen, JSON.stringify(layout), wall?.slug ?? "", fit], () =>
-    api.preview(slug, layout, { screen, ...(wall ? { wall: wall.slug } : {}) }),
+  const size = screen ? displaySize(screen) : { width: 1280, height: 800 };
+  const fit = screen ? JSON.stringify([size, screen.displaySettings]) : "";
+  const pic = usePicture(["preview", slug, page, JSON.stringify(layout), screen?.slug ?? "", fit], () =>
+    api.preview(slug, layout, { page, ...(screen ? { screen: screen.slug } : {}) }),
   );
   const view = pictureView(pic);
   return (

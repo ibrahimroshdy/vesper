@@ -268,7 +268,7 @@ impl Immich {
                 passed += skipped;
                 returned += count as u64;
                 // More than the album holds: the server did not read the album filter. Stop
-                // before a photo from outside the album could reach a wall.
+                // before a photo from outside the album could reach a screen.
                 if returned > a.asset_count {
                     return Err(format!(
                         "Immich returned more photos than {what} holds; it may be older than {}.{}",

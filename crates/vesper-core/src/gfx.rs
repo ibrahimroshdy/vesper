@@ -1,4 +1,4 @@
-//! A canvas over tiny-skia with the vocabulary the wall needs: flat rectangles, circles, smooth
+//! A canvas over tiny-skia with the vocabulary the screen needs: flat rectangles, circles, smooth
 //! lines, polygons and text. All coordinates are design units; `u` scales them to the real pixel
 //! size.
 //!
@@ -72,7 +72,7 @@ pub struct Canvas {
     scale: f32,
     /// Smallest text drawn, design units (the accessibility test reads this).
     pub min_text: f32,
-    /// Every string drawn, while `Some` (tests read what the wall printed).
+    /// Every string drawn, while `Some` (tests read what the screen printed).
     pub texts: Option<Vec<String>>,
     /// Every string drawn with where it went, while `Some` (tests read layouts).
     pub boxes: Option<Vec<TextBox>>,

@@ -11,14 +11,14 @@ describe("layout changes in words", () => {
     expect(summary(base, clone())).toBe("No change");
   });
 
-  it("names a screen moved before another", () => {
+  it("names a page moved before another", () => {
     const b = clone();
     const money = b.rotation.splice(6, 1)[0]!;
     b.rotation.splice(5, 0, money);
     expect(changes(base, b)).toEqual(["MONEY moved before MARKETS"]);
   });
 
-  it("names a screen moved to the end", () => {
+  it("names a page moved to the end", () => {
     const b = clone();
     b.rotation.push(b.rotation.shift()!);
     expect(changes(base, b)).toEqual(["NOW moved to the end"]);
@@ -73,9 +73,9 @@ describe("layout changes in words", () => {
 });
 
 import { catalog as mockCatalog } from "../mock/catalog";
-import { addCustomScreen, withHome, withOption, withWidget } from "./widgets";
+import { addCustomPage, withHome, withOption, withWidget } from "./widgets";
 
-describe("v2: widgets, options and custom screens in words", () => {
+describe("v2: widgets, options and custom pages in words", () => {
   const cat = mockCatalog(Date.parse("2026-11-12T10:00:00Z"));
   it("a multi choice switched off, a toggle, a count, a choice, a place", () => {
     let b = withOption(base, cat, "weather", "tiles", "show", ["humidity", "wind", "hilo"]);
@@ -100,9 +100,9 @@ describe("v2: widgets, options and custom screens in words", () => {
     ]);
     expect(changes(base, b, cat)).toEqual(["WORLD: Cities added Tokyo, removed Edmonton, Toronto, Los Angeles, New York"]);
   });
-  it("a new screen by its own name, and its rotation lines too", () => {
-    const { layout } = addCustomScreen(base, cat, "hero-3", "Kitchen");
-    expect(changes(base, layout, cat)).toEqual(["New screen Kitchen"]);
+  it("a new page by its own name, and its rotation lines too", () => {
+    const { layout } = addCustomPage(base, cat, "hero-3", "Kitchen");
+    expect(changes(base, layout, cat)).toEqual(["New page Kitchen"]);
     const off = structuredClone(layout);
     off.rotation.at(-1)!.enabled = false;
     expect(changes(layout, off, cat)).toEqual(["Kitchen off"]);
@@ -112,7 +112,7 @@ describe("v2: widgets, options and custom screens in words", () => {
     expect(changes(base, inches, cat)).toEqual(["Rain in inches"]);
     expect(changes(inches, base, cat)).toEqual(["Rain in mm"]);
   });
-  it("without the catalog it still says which screen", () => {
+  it("without the catalog it still says which page", () => {
     const b = withOption(base, cat, "weather", "tiles", "show", ["wind"]);
     expect(changes(base, b)).toEqual(["WEATHER: tiles changed"]);
   });

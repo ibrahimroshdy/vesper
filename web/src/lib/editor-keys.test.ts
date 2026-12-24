@@ -10,7 +10,7 @@ const ev = (key: string, o: Partial<{ metaKey: boolean; ctrlKey: boolean; shiftK
   ...o,
 });
 
-describe("the screen editor's keys", () => {
+describe("the page editor's keys", () => {
   it("arrows move between parts", () => {
     expect(editorKey(ev("ArrowLeft"))).toEqual({ kind: "move", dir: "left" });
     expect(editorKey(ev("ArrowDown"))).toEqual({ kind: "move", dir: "down" });

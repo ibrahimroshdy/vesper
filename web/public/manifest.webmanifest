@@ -1,8 +1,8 @@
 {
   "name": "Vesper",
   "short_name": "Vesper",
-  "description": "The walls' control panel",
-  "start_url": "/walls",
+  "description": "The screens' control panel",
+  "start_url": "/screens",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F3F0E8",

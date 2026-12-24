@@ -22,31 +22,31 @@ test("every page, 390 and 1440, day", async ({ page }, info) => {
   };
   await reset(page, "demo");
   // A change or two, so History has pairs and the picture something to flash.
-  await signIn(page, "/layouts/living-room/screens/weather");
+  await signIn(page, "/layouts/living-room/pages/weather");
   await openRegion(page, "tiles");
   await editor(page, /^Tiles/).getByRole("button", { name: "Rain", exact: true }).click();
   await editor(page).getByRole("button", { name: /^Apply/ }).click();
-  await expect(page.getByText("WEATHER: Rain off, applied to 1 wall")).toBeVisible();
+  await expect(page.getByText("WEATHER: Rain off, applied to 1 screen")).toBeVisible();
 
   const pages: [string, string][] = [
-    ["walls", "/walls"],
-    ["wall", "/walls/living-room"],
-    ["wall-sun", "/walls/living-room?theme=1"],
+    ["screens", "/screens"],
+    ["screen", "/screens/living-room"],
+    ["screen-sun", "/screens/living-room?theme=1"],
     ["layouts", "/layouts"],
     ["rotation", "/layouts/living-room"],
     ["rotation-play", "/layouts/living-room?play=1"],
-    ["rotation-new-screen", "/layouts/living-room?new=screen"],
-    ["screen-weather", "/layouts/living-room/screens/weather"],
-    ["widget-tiles", "/layouts/living-room/screens/weather?region=tiles"],
-    ["widget-now", "/layouts/living-room/screens/weather?region=now"],
-    ["screen-now", "/layouts/living-room/screens/now"],
-    ["widget-clock", "/layouts/living-room/screens/now?region=slab"],
-    ["screen-homelab", "/layouts/living-room/screens/homelab"],
-    ["widget-checks", "/layouts/living-room/screens/homelab?region=checks"],
-    ["screen-world", "/layouts/living-room/screens/world?region=clocks"],
-    ["screen-sky", "/layouts/living-room/screens/sky?region=prayers"],
-    ["screen-markets", "/layouts/living-room/screens/markets?region=board"],
-    ["screen-ahead", "/layouts/living-room/screens/ahead?region=list"],
+    ["rotation-new-page", "/layouts/living-room?new=page"],
+    ["page-weather", "/layouts/living-room/pages/weather"],
+    ["widget-tiles", "/layouts/living-room/pages/weather?region=tiles"],
+    ["widget-now", "/layouts/living-room/pages/weather?region=now"],
+    ["page-now", "/layouts/living-room/pages/now"],
+    ["widget-clock", "/layouts/living-room/pages/now?region=slab"],
+    ["page-homelab", "/layouts/living-room/pages/homelab"],
+    ["widget-checks", "/layouts/living-room/pages/homelab?region=checks"],
+    ["page-world", "/layouts/living-room/pages/world?region=clocks"],
+    ["page-sky", "/layouts/living-room/pages/sky?region=prayers"],
+    ["page-markets", "/layouts/living-room/pages/markets?region=board"],
+    ["page-ahead", "/layouts/living-room/pages/ahead?region=list"],
     ["history", "/history"],
     ["templates", "/templates"],
     ["settings", "/settings"],
@@ -62,7 +62,7 @@ test("every page, 390 and 1440, day", async ({ page }, info) => {
   await page.getByRole("dialog", { name: "The layout's place" }).getByRole("searchbox").fill("Lon");
   await expect(page.getByRole("dialog", { name: "The layout's place" }).getByRole("button", { name: /^London.*United Kingdom/ }).first()).toBeVisible();
   await snap("picker-place");
-  await page.goto("/layouts/living-room/screens/markets?region=board");
+  await page.goto("/layouts/living-room/pages/markets?region=board");
   await editor(page).getByRole("button", { name: "Add a market" }).click();
   await expect(page.getByRole("dialog", { name: "MARKETS board" }).getByRole("button", { name: "Add Gold" })).toBeVisible();
   await snap("picker-symbol");
@@ -70,6 +70,6 @@ test("every page, 390 and 1440, day", async ({ page }, info) => {
   await page.getByRole("button", { name: "Living room: WEATHER: Rain off. Compare" }).click();
   await expect(page.getByRole("slider")).toBeVisible();
   await snap("history-compare");
-  await page.goto("/walls/living-room/mirror");
+  await page.goto("/screens/living-room/mirror");
   await snap("mirror");
 });

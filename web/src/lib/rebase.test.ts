@@ -4,11 +4,11 @@ import { catalog as mockCatalog } from "../mock/catalog";
 import { defaultLayout } from "../mock/seed";
 import { patchSlot } from "./layout-edit";
 import { rebase, same } from "./rebase";
-import { addCustomScreen, removeCustomScreen, withOption, withWidget } from "./widgets";
+import { addCustomPage, removeCustomPage, withOption, withWidget } from "./widgets";
 
 const cat = mockCatalog(Date.parse("2026-11-12T10:00:00Z"));
 const base = (): Layout => defaultLayout();
-const tiles = (l: Layout) => l.screens?.weather?.regions.tiles;
+const tiles = (l: Layout) => l.pages?.weather?.regions.tiles;
 
 describe("an open edit, put on the newest layout", () => {
   it("an untouched draft is the newest layout, whatever changed meanwhile", () => {
@@ -23,7 +23,7 @@ describe("an open edit, put on the newest layout", () => {
     const theirs = withOption(patchSlot({ ...b, theme: "night" }, "sky", { dwell: 30 }), cat, "weather", "now", "feels", false);
     const out = rebase(cat, b, mine, theirs);
     expect(out.theme).toBe("night");
-    expect(out.rotation.find((s) => s.screen === "sky")!.dwell).toBe(30);
+    expect(out.rotation.find((s) => s.page === "sky")!.dwell).toBe(30);
     expect(tiles(out)).toEqual({ kind: "weather-tiles", options: { show: ["wind"] } });
   });
 
@@ -51,13 +51,13 @@ describe("an open edit, put on the newest layout", () => {
     expect(tiles(rebase(cat, b, put, withOption(b, cat, "weather", "tiles", "show", ["rain"])))).toEqual({ kind: "date", options: {} });
   });
 
-  it("a screen deleted meanwhile stays deleted", () => {
-    const { layout: b, id } = addCustomScreen(base(), cat, "hero-3", "Kitchen");
-    const region = Object.keys(b.screens[id]!.regions)[0]!;
-    const kind = b.screens[id]!.regions[region]!.kind;
-    const mine = { ...b, screens: { ...b.screens, [id]: { regions: { ...b.screens[id]!.regions, [region]: { kind, options: { x: 1 } } } } } };
-    const theirs = removeCustomScreen(b, id);
-    expect(rebase(cat, b, mine, theirs).screens[id]).toBeUndefined();
+  it("a page deleted meanwhile stays deleted", () => {
+    const { layout: b, id } = addCustomPage(base(), cat, "hero-3", "Kitchen");
+    const region = Object.keys(b.pages[id]!.regions)[0]!;
+    const kind = b.pages[id]!.regions[region]!.kind;
+    const mine = { ...b, pages: { ...b.pages, [id]: { regions: { ...b.pages[id]!.regions, [region]: { kind, options: { x: 1 } } } } } };
+    const theirs = removeCustomPage(b, id);
+    expect(rebase(cat, b, mine, theirs).pages[id]).toBeUndefined();
   });
 
   it("the top bar's options merge one by one, and a board's list is one choice", () => {

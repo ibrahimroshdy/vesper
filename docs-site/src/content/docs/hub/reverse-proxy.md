@@ -1,11 +1,11 @@
 ---
 title: Behind a reverse proxy
-description: The panel over TLS behind a proxy - the Secure cookie, the client's address for the sign-in throttle, and why walls keep a plain HTTP door of their own.
+description: The panel over TLS behind a proxy - the Secure cookie, the client's address for the sign-in throttle, and why screens keep a plain HTTP door of their own.
 ---
 
 Put the panel behind TLS when it is reached from anywhere but your own desk. The hub itself speaks
 plain HTTP on one port; a reverse proxy (Caddy, nginx, Traefik, an ingress controller) adds TLS in
-front of it. Three settings tell the hub about the proxy, and walls keep a door that does not go
+front of it. Three settings tell the hub about the proxy, and screens keep a door that does not go
 through it.
 
 | Set | To | Why |
@@ -13,7 +13,7 @@ through it.
 | `VESPER_COOKIE_SECURE` | `1` | The session cookie gets `Secure`: the browser sends it only over HTTPS |
 | `VESPER_TRUSTED_PROXIES` | The proxy's address or range | The sign-in throttle counts each client by its own address, not the proxy's |
 | `VESPER_PANEL_URL` | The panel's address, `https://vesper.example.com` | The claim card's QR opens the panel there; without it a hub with a `Secure` cookie shows the code alone |
-| `VESPER_WALL_URL` | The hub's own port, plain HTTP | What `/install` gives new walls: the door that skips the proxy |
+| `VESPER_HUB_URL` | The hub's own port, plain HTTP | What `/install` gives new screens: the door that skips the proxy |
 
 ## The host and the path
 
@@ -53,7 +53,7 @@ It goes by the address the browser says it is on (`Origin`), else by the proxy's
 ## The client's address
 
 The hub counts sign-in attempts per address (5 a minute each, 30 for the whole hub) and shows each
-wall's address in the panel. By default that address is the TCP peer's. Behind a proxy every peer
+screen's address in the panel. By default that address is the TCP peer's. Behind a proxy every peer
 is the proxy, so every client shares one count.
 
 `VESPER_TRUSTED_PROXIES` lists the proxies, as addresses or ranges separated by commas:
@@ -69,16 +69,16 @@ hop that is not a proxy itself. Anyone else's `X-Forwarded-For` is ignored, so a
 the hub directly cannot choose the address it is counted as. A bad entry stops the hub at start,
 naming the variable ([sign-in](/docs/hub/sign-in/#sessions)).
 
-## Why walls skip the proxy
+## Why screens skip the proxy
 
-A drawing wall speaks only plain HTTP: it refuses an `https://` hub address rather than quietly
-fall back. That is on purpose. A wall on the LAN has nothing secret to fetch (its key can read its
+A installed screen speaks only plain HTTP: it refuses an `https://` hub address rather than quietly
+fall back. That is on purpose. A screen on the LAN has nothing secret to fetch (its key can read its
 own layout and data and nothing else), and it should keep drawing whether or not your DNS, proxy
 or certificate renewal is up today.
 
-So walls use the hub's own port: with Docker or Compose, the published port
-(`http://192.168.1.10:7900`); on Kubernetes, the `vesper-walls` NodePort. That address is
-`VESPER_WALL_URL`. A browser wall at `/display` works through either door; on the plain one it
+So screens use the hub's own port: with Docker or Compose, the published port
+(`http://192.168.1.10:7900`); on Kubernetes, the `vesper-screens` NodePort. That address is
+`VESPER_HUB_URL`. A browser screen at `/display` works through either door; on the plain one it
 keeps working when the proxy does not.
 
 The panel can use the plain door too, from your own network, unless `VESPER_COOKIE_SECURE=1` is set:

@@ -1,11 +1,11 @@
 //! Widget options (spec 2026-11-12, A3): every option a widget declares changes what it draws,
-//! its defaults draw what the wall always drew, values are checked against their types, and
+//! its defaults draw what the screen always drew, values are checked against their types, and
 //! every widget says which fetches it needs.
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 use vesper_core::photo::Photo;
-use vesper_core::scene::{Model, Renderer, Screen};
+use vesper_core::scene::{Model, Page, Renderer};
 use vesper_core::widgets::{self, needs, placements, validate, Opts};
 use vesper_types::{
     DataKey, HourlyPoint, Layout, Place, RainUnit, Spot, Units, WidgetSet, WidgetSpec, WindUnit,
@@ -79,9 +79,9 @@ fn tokyo() -> Value {
     json!({"name": "Tokyo", "country": "Japan", "lat": 35.6762, "lon": 139.6503, "zone": "Asia/Tokyo"})
 }
 
-fn with(l: &Layout, screen: &str, region: &str, kind: &str, opts: Value) -> Layout {
+fn with(l: &Layout, page: &str, region: &str, kind: &str, opts: Value) -> Layout {
     let mut l = l.clone();
-    l.screens.entry(screen.into()).or_default().regions.insert(
+    l.pages.entry(page.into()).or_default().regions.insert(
         region.into(),
         WidgetSpec {
             kind: kind.into(),
@@ -91,7 +91,7 @@ fn with(l: &Layout, screen: &str, region: &str, kind: &str, opts: Value) -> Layo
     l
 }
 
-fn frame(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str) -> (Vec<u8>, Vec<String>) {
+fn frame(l: &Layout, w: &WidgetSet, page: Page, iso: &str) -> (Vec<u8>, Vec<String>) {
     // A photo for any visit, taken on a known day (a gradient, so every pixel is known).
     let photos = vec![Photo {
         taken: Some("2024-05-12".into()),
@@ -104,19 +104,19 @@ fn frame(l: &Layout, w: &WidgetSet, screen: Screen, iso: &str) -> (Vec<u8>, Vec<
     let mut m = Model::new(t(iso), l, w);
     m.photos = &photos;
     m.rev = 1;
-    m.pin = Some(screen);
+    m.pin = Some(page);
     let mut r = Renderer::new(1280, 800);
     r.record_text(true);
     r.reset_min_text();
     r.render(&m);
-    assert!(r.min_text_size() >= 22.0, "{screen:?}: text under 22");
+    assert!(r.min_text_size() >= 22.0, "{page:?}: text under 22");
     (r.rgba().to_vec(), r.drawn_text().to_vec())
 }
 
-/// One option set to a value that is not its default, on a built-in screen's region (or a custom
-/// screen's), at an instant where it shows.
+/// One option set to a value that is not its default, on a built-in page's region (or a custom
+/// page's), at an instant where it shows.
 struct Case {
-    screen: &'static str,
+    page: &'static str,
     region: &'static str,
     kind: &'static str,
     /// Compared with the widget under these options (the defaults unless said).
@@ -127,9 +127,9 @@ struct Case {
     calendar: bool,
 }
 
-fn case(screen: &'static str, region: &'static str, kind: &'static str, opts: Value) -> Case {
+fn case(page: &'static str, region: &'static str, kind: &'static str, opts: Value) -> Case {
     Case {
-        screen,
+        page,
         region,
         kind,
         before: json!({}),
@@ -266,7 +266,7 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-/// A layout with two custom screens to try the widgets no built-in screen holds.
+/// A layout with two custom pages to try the widgets no built-in page holds.
 fn base() -> Layout {
     let l: Layout = serde_json::from_value(json!({
         "custom": [
@@ -278,16 +278,13 @@ fn base() -> Layout {
     .unwrap();
     let mut l = with(&l, "custom-2", "card1", "countdown", json!({}));
     l.rotation.push(
-        serde_json::from_value(json!({"screen": "custom-1", "enabled": true, "dwell": 14}))
-            .unwrap(),
+        serde_json::from_value(json!({"page": "custom-1", "enabled": true, "dwell": 14})).unwrap(),
     );
     l.rotation.push(
-        serde_json::from_value(json!({"screen": "custom-2", "enabled": true, "dwell": 14}))
-            .unwrap(),
+        serde_json::from_value(json!({"page": "custom-2", "enabled": true, "dwell": 14})).unwrap(),
     );
     l.rotation.push(
-        serde_json::from_value(json!({"screen": "custom-3", "enabled": true, "dwell": 14}))
-            .unwrap(),
+        serde_json::from_value(json!({"page": "custom-3", "enabled": true, "dwell": 14})).unwrap(),
     );
     l
 }
@@ -300,16 +297,16 @@ fn every_option_changes_what_its_widget_draws() {
     let mut covered: HashSet<(String, String)> = HashSet::new();
     for c in cases() {
         let w = if c.calendar { &cal } else { &plain };
-        let screen = Screen::from_id(c.screen).unwrap();
-        let l = with(&base, c.screen, c.region, c.kind, c.opts.clone());
+        let page = Page::from_id(c.page).unwrap();
+        let l = with(&base, c.page, c.region, c.kind, c.opts.clone());
         assert_eq!(validate(&l), Ok(()), "{} {}", c.kind, c.opts);
         let (before, _) = frame(
-            &with(&base, c.screen, c.region, c.kind, c.before.clone()),
+            &with(&base, c.page, c.region, c.kind, c.before.clone()),
             w,
-            screen,
+            page,
             c.iso,
         );
-        let (after, texts) = frame(&l, w, screen, c.iso);
+        let (after, texts) = frame(&l, w, page, c.iso);
         assert!(
             before != after,
             "{} {} draws nothing different: {texts:?}",
@@ -355,7 +352,7 @@ fn every_widgets_defaults_are_todays_drawing() {
         }
     }
     let l = Layout::default();
-    for s in Screen::ALL {
+    for s in Page::ALL {
         let mut written = l.clone();
         for p in placements(&l, s) {
             written = with(
@@ -385,7 +382,7 @@ fn option_values_are_checked_with_their_dotted_key() {
     );
     assert_eq!(
         validate(&l).unwrap_err().key,
-        "screens.weather.regions.tiles.options.show[1]"
+        "pages.weather.regions.tiles.options.show[1]"
     );
     let l = with(
         &Layout::default(),
@@ -396,7 +393,7 @@ fn option_values_are_checked_with_their_dotted_key() {
     );
     assert_eq!(
         validate(&l).unwrap_err().key,
-        "screens.now.regions.clock.options.seconds"
+        "pages.now.regions.clock.options.seconds"
     );
     let l = with(
         &Layout::default(),
@@ -407,7 +404,7 @@ fn option_values_are_checked_with_their_dotted_key() {
     );
     assert_eq!(
         validate(&l).unwrap_err().key,
-        "screens.now.regions.clock.options.colour"
+        "pages.now.regions.clock.options.colour"
     );
     let l = with(
         &Layout::default(),
@@ -418,7 +415,7 @@ fn option_values_are_checked_with_their_dotted_key() {
     );
     assert_eq!(
         validate(&l).unwrap_err().key,
-        "screens.world.regions.cities.options.cities[5]"
+        "pages.world.regions.cities.options.cities[5]"
     );
     let l = with(
         &Layout::default(),
@@ -429,7 +426,7 @@ fn option_values_are_checked_with_their_dotted_key() {
     );
     assert_eq!(
         validate(&l).unwrap_err().key,
-        "screens.ahead.regions.hero.options.rows"
+        "pages.ahead.regions.hero.options.rows"
     );
 }
 
@@ -439,7 +436,7 @@ fn cairo_spot() -> Spot {
 }
 
 #[test]
-fn the_default_wall_needs_what_it_always_fetched() {
+fn the_default_screen_needs_what_it_always_fetched() {
     let got = needs(&Layout::default());
     let mut want: BTreeSet<DataKey> = [
         DataKey::Weather {
@@ -478,7 +475,7 @@ fn the_default_wall_needs_what_it_always_fetched() {
 
 #[test]
 fn needs_follow_the_options_the_layout_and_the_rotation() {
-    // The layout's place moves every weather and prayer widget there (one set per wall).
+    // The layout's place moves every weather and prayer widget there (one set per screen).
     let mut l = Layout {
         home: Some(london()),
         units: Units {
@@ -503,7 +500,7 @@ fn needs_follow_the_options_the_layout_and_the_rotation() {
     assert!(!n
         .iter()
         .any(|k| matches!(k, DataKey::Weather { at, .. } if *at == cairo_spot())));
-    // A board's own symbols replace the layout's; a screen switched off needs nothing.
+    // A board's own symbols replace the layout's; a page switched off needs nothing.
     l = with(
         &l,
         "markets",
@@ -511,7 +508,7 @@ fn needs_follow_the_options_the_layout_and_the_rotation() {
         "ticker-board",
         json!({"symbols": ["AAPL"]}),
     );
-    l.rotation.retain(|s| s.screen != "money");
+    l.rotation.retain(|s| s.page != "money");
     let quotes: Vec<String> = needs(&l)
         .into_iter()
         .filter_map(|k| match k {
@@ -536,23 +533,23 @@ fn needs_follow_the_options_the_layout_and_the_rotation() {
     let mut off = Layout::default();
     off.rotation
         .iter_mut()
-        .for_each(|s| s.enabled = s.screen == "world");
+        .for_each(|s| s.enabled = s.page == "world");
     assert!(
         needs(&off).is_empty(),
         "WORLD is drawn from the clock alone"
     );
 }
 
-/// The spec's location mismatch: a wall set to London never shows Cairo's weather or prayers
+/// The spec's location mismatch: a screen set to London never shows Cairo's weather or prayers
 /// as London's.
 #[test]
-fn a_wall_set_elsewhere_never_shows_the_wrong_citys_data() {
+fn a_screen_set_elsewhere_never_shows_the_wrong_citys_data() {
     let w = live();
     let l = Layout {
         home: Some(london()),
         ..Layout::default()
     };
-    let (_, now) = frame(&l, &w, Screen::Now, NOON);
+    let (_, now) = frame(&l, &w, Page::Now, NOON);
     assert!(now.iter().any(|s| s == "No weather for London"), "{now:?}");
     assert!(
         now.iter().any(|s| s == "No prayer times for London"),
@@ -560,7 +557,7 @@ fn a_wall_set_elsewhere_never_shows_the_wrong_citys_data() {
     );
     // And the clock keeps London's time: 10:30 in London at 09:30 UTC.
     assert!(now.iter().any(|s| s.starts_with("10:30:")), "{now:?}");
-    let (_, wx) = frame(&l, &w, Screen::Weather, NOON);
+    let (_, wx) = frame(&l, &w, Page::Weather, NOON);
     assert!(wx.iter().any(|s| s.contains("No weather")), "{wx:?}");
 }
 
@@ -574,7 +571,7 @@ fn the_layouts_units_reach_the_tiles() {
         },
         ..Layout::default()
     };
-    let (_, wx) = frame(&l, &w, Screen::Weather, NOON);
+    let (_, wx) = frame(&l, &w, Page::Weather, NOON);
     assert!(wx.iter().any(|s| s.ends_with(" mph")), "{wx:?}");
     assert!(wx.iter().any(|s| s.ends_with(" in")), "{wx:?}");
     assert!(!wx.iter().any(|s| s.ends_with("km/h")), "{wx:?}");
@@ -601,7 +598,7 @@ fn tiles_convert_only_from_the_units_the_payload_was_fetched_in() {
             units: Units { wind, rain },
             ..Layout::default()
         };
-        frame(&l, w, Screen::Weather, NOON).1
+        frame(&l, w, Page::Weather, NOON).1
     };
     for (fw, fr) in [
         ("km/h", "mm"),
@@ -619,7 +616,7 @@ fn tiles_convert_only_from_the_units_the_payload_was_fetched_in() {
     }
 }
 
-/// Place is the layout's (one weather and one set of prayer times per wall): no weather or
+/// Place is the layout's (one weather and one set of prayer times per screen): no weather or
 /// prayer widget offers a place of its own. The map and the city clocks fetch nothing and keep
 /// their own cities.
 #[test]
@@ -649,7 +646,7 @@ fn only_the_layout_has_a_place_for_weather_and_prayers() {
 #[test]
 fn machines_are_picked_by_the_names_the_widgets_route_reports() {
     // The panel lists machines from `GET /api/v1/widgets`: the cluster's node names and the
-    // Proxmox host's name. Those pick the same machines as the words the wall draws.
+    // Proxmox host's name. Those pick the same machines as the words the screen draws.
     let w = live();
     let l = Layout::default();
     let pick = |names: Value| {
@@ -660,13 +657,13 @@ fn machines_are_picked_by_the_names_the_widgets_route_reports() {
             "machines",
             json!({ "machines": names }),
         );
-        frame(&l, &w, Screen::Homelab, NOON)
+        frame(&l, &w, Page::Homelab, NOON)
     };
     let by_route = pick(json!(["pve", "k3s-node-01"]));
     assert_eq!(by_route.0, pick(json!(["Proxmox host", "node-01"])).0);
     assert_ne!(
         by_route.0,
-        frame(&l, &w, Screen::Homelab, NOON).0,
+        frame(&l, &w, Page::Homelab, NOON).0,
         "two machines of three"
     );
     assert!(!by_route.1.iter().any(|t| t == "node-02"));

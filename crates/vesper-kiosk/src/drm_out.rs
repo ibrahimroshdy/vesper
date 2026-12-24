@@ -238,7 +238,7 @@ impl Display for DrmDisplay {
                     list[i].mode.label()
                 );
                 self.fallback = Some(format!(
-                    "{} could not be set; showing the screen's best mode",
+                    "{} could not be set; showing the display's best mode",
                     list[i].mode.label()
                 ));
                 if let Some(best) = modes::preferred(&list).map(|j| self.modes[j]) {

@@ -2,7 +2,7 @@
  * Settings: the panel's palette, the hub's calendars (the config file's read only, the panel's
  * added and changed here), its photo sources (read only), signed-in sessions (revoke), Export and
  * Import of every layout, snapshot and template as YAML, the password, About (the version, the
- * licence, where the wall's readings come from), sign out.
+ * licence, where the screen's readings come from), sign out.
  */
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -156,7 +156,7 @@ export default function SettingsPage() {
             { value: "night", label: "Night" },
           ]}
         />
-        <p className="text-small text-mute">The wall's own palettes. This changes the panel only, never a wall.</p>
+        <p className="text-small text-mute">The screen's own palettes. This changes the panel only, never a screen.</p>
       </Section>
 
       <Section title="Calendars" id="calendars">

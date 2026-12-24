@@ -1,7 +1,7 @@
 //! Who is asking: the owner (a session cookie made by signing in with the password whose
-//! argon2id hash is in `VESPER_PASSWORD_HASH`) or a wall (its key as a bearer token).
+//! argon2id hash is in `VESPER_PASSWORD_HASH`) or a screen (its key as a bearer token).
 //!
-//! The two never mix: a wall key opens only the wall routes, a session only the owner routes.
+//! The two never mix: a screen key opens only the screen routes, a session only the owner routes.
 //! Tokens and keys are stored as sha256 hashes; the password is checked by argon2's own verify,
 //! which compares in constant time.
 
@@ -15,7 +15,7 @@ use axum::http::request::Parts;
 use axum::http::{header, HeaderMap, StatusCode};
 use ipnet::IpNet;
 use std::net::{IpAddr, SocketAddr};
-use vesper_types::WallRef;
+use vesper_types::ScreenRef;
 
 /// The session cookie's name.
 pub const COOKIE: &str = "vesper_session";
@@ -158,7 +158,7 @@ fn is_proxy(ip: IpAddr, proxies: &[IpNet]) -> bool {
 /// Who is on the other end: the TCP peer, unless the peer is one of `proxies`; then the nearest
 /// `X-Forwarded-For` hop that is not a proxy itself. Anyone else's `X-Forwarded-For` is ignored,
 /// so a client talking to the hub directly cannot choose its own address. Used for the login
-/// throttle and to show a wall's address.
+/// throttle and to show a screen's address.
 pub fn client_ip(parts: &Parts, proxies: &[IpNet]) -> Option<String> {
     let peer = parts
         .extensions
@@ -219,12 +219,12 @@ impl FromRequestParts<AppState> for Owner {
     }
 }
 
-/// A claimed wall, by its key. 403 with `{ state: "pending", code }` while it waits to be
+/// A claimed screen, by its key. 403 with `{ state: "pending", code }` while it waits to be
 /// claimed; 401 for a key the hub does not know (never enrolled, or forgotten).
 #[derive(Debug, Clone)]
-pub struct Wall(pub WallRef);
+pub struct Screen(pub ScreenRef);
 
-impl FromRequestParts<AppState> for Wall {
+impl FromRequestParts<AppState> for Screen {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
@@ -232,20 +232,20 @@ impl FromRequestParts<AppState> for Wall {
         let key = bearer(&parts.headers).ok_or_else(|| {
             ApiError::new(
                 StatusCode::UNAUTHORIZED,
-                "send the wall key as a bearer token",
+                "send the screen key as a bearer token",
             )
         })?;
         let h = keys::hash(&key);
-        match blocking(&hub.store, move |s| s.wall_auth(&h)).await? {
-            crate::store::WallAuth::Wall(w) => Ok(Wall(w)),
-            crate::store::WallAuth::Pending { code } => Err(ApiError::pending(
+        match blocking(&hub.store, move |s| s.screen_auth(&h)).await? {
+            crate::store::ScreenAuth::Screen(w) => Ok(Screen(w)),
+            crate::store::ScreenAuth::Pending { code } => Err(ApiError::pending(
                 &code,
                 hub.panel_url.as_deref(),
                 state.config.zones.home.0.name(),
             )),
-            crate::store::WallAuth::Unknown => Err(ApiError::new(
+            crate::store::ScreenAuth::Unknown => Err(ApiError::new(
                 StatusCode::UNAUTHORIZED,
-                "this wall key is not known here; enrol again",
+                "this screen key is not known here; enrol again",
             )),
         }
     }

@@ -46,7 +46,7 @@ export default function LoginPage() {
             <Mark size={44} />
           </span>
           <h1 className="text-display font-black">Vesper</h1>
-          <p className="text-body text-mute">Sign in to change your walls.</p>
+          <p className="text-body text-mute">Sign in to change your screens.</p>
         </div>
         <TextField
           label="Password"

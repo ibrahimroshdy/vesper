@@ -24,7 +24,7 @@ const meta = (head, key) => head.find((t) => t.tag === 'meta' && (t.attrs.proper
 
 test('every page title names the page, then what Vesper is', () => {
   const head = pageHead(starlight('Raspberry Pi'), { title: 'Raspberry Pi', home: false });
-  assert.equal(title(head), 'Raspberry Pi | Vesper wall dashboard');
+  assert.equal(title(head), 'Raspberry Pi | Vesper screen dashboard');
   assert.equal(meta(head, 'og:title'), 'Raspberry Pi');
   assert.equal(meta(head, 'og:type'), 'article');
   assert.equal(meta(head, 'description'), 'D');
@@ -60,7 +60,7 @@ test('the picture is there, at the size the pages give', () => {
 test('the built pages carry them', { skip: !existsSync(dist) }, () => {
   const home = readFileSync(join(dist, 'index.html'), 'utf8');
   assert.ok(home.includes(`<title>${HOME_TITLE}</title>`));
-  assert.ok(readFileSync(join(dist, 'walls/raspberry-pi/index.html'), 'utf8').includes('<title>Raspberry Pi | Vesper wall dashboard</title>'));
+  assert.ok(readFileSync(join(dist, 'screens/raspberry-pi/index.html'), 'utf8').includes('<title>Raspberry Pi | Vesper screen dashboard</title>'));
   const at = docsSite();
   assert.equal(home.includes('og:image'), Boolean(at));
   if (!at) return;

@@ -5,7 +5,7 @@
 //   src/content/docs/widgets/      one page per widget in fixtures/hub/catalog.json, and an index
 //   src/content/docs/templates/    one page per template (its regions and a picture), and an index
 //   src/content/docs/design/decisions.md   docs/design/decisions.md, as a page
-//   src/content/docs/screens.md    the eight built-in screens, day and night, with their widgets
+//   src/content/docs/pages.md    the eight built-in pages, day and night, with their widgets
 //   src/content/docs/design/palette.md     the palette page, from web/src/tokens.css, with the
 //                                  contrast of each text pair worked out from the hex values
 //   public/favicon.svg             assets/brand/vesper-icon.svg
@@ -22,7 +22,7 @@ const docs = join(site, 'src/content/docs');
 
 export const catalog = JSON.parse(readFileSync(join(repo, 'fixtures/hub/catalog.json'), 'utf8'));
 
-/** Built-in screens whose wall renders are in src/assets/wall/ (tools/docs-shots.sh). */
+/** Built-in pages whose screen renders are in src/assets/screen/ (tools/docs-shots.sh). */
 const RENDERED = new Set(['now', 'homelab', 'world', 'sky', 'weather', 'markets', 'money', 'ahead']);
 
 const SIZE_WORDS = {
@@ -40,21 +40,21 @@ const SIZE_WORDS = {
  */
 const WIDGET_NOTES = {
   photo: `A photo from the hub's photo sources, Immich or a folder ([Photos](/docs/feeds/photos/)),
-a different one each time the screen comes round, none twice until all have been shown. Walls
+a different one each time the page comes round, none twice until all have been shown. Screens
 on the same layout show the same photo at the same turn.
 
 The photo fills the region when its shape is close to the region's, cropped at the edges;
 otherwise it is shown whole, centred on black. The top bar and the tab bar stay. **Date taken**
 puts the day the photo was taken in a black band at the bottom, when the photo says it. At night
-the photo is dimmed with the rest of the wall, never switched off.
+the photo is dimmed with the rest of the screen, never switched off.
 
-With no photo to show (no sources, or none listed yet) the screen leaves the rotation and comes
+With no photo to show (no sources, or none listed yet) the page leaves the rotation and comes
 back when there is one; the panel's picture of it says **No photos to show**.`,
 };
 
 const TEMPLATE_NOTES = {
-  photos: `One region, \`full\`, for the [Photo](/docs/widgets/photo/) widget. No built-in screen
-uses it: add a screen from it with **New screen** once the hub has a photo source
+  photos: `One region, \`full\`, for the [Photo](/docs/widgets/photo/) widget. No built-in page
+uses it: add a page from it with **New page** once the hub has a photo source
 ([Photos](/docs/feeds/photos/)).`,
 };
 
@@ -118,12 +118,12 @@ function defaultCell(o) {
   return show(o.default);
 }
 
-/** Which built-in screens use a widget, and in which region. */
+/** Which built-in pages use a widget, and in which region. */
 function usedBy(kind) {
   const out = [];
-  for (const s of catalog.screens) {
+  for (const s of catalog.pages) {
     for (const [region, w] of Object.entries(s.regions)) {
-      if (w.kind === kind) out.push({ screen: s, region });
+      if (w.kind === kind) out.push({ page: s, region });
     }
   }
   return out;
@@ -178,18 +178,18 @@ function templates() {
   rmSync(join(docs, 'templates'), { recursive: true, force: true });
   const rows = [];
   catalog.templates.forEach((t, i) => {
-    const screens = catalog.screens.filter((s) => s.template === t.id);
+    const pages = catalog.pages.filter((s) => s.template === t.id);
     const table = [
       '| Region | Size | x | y | Width | Height |',
       '|---|---|---|---|---|---|',
       ...t.regions.map((r) => `| \`${r.id}\` | ${r.size} | ${r.x} | ${r.y} | ${r.w} | ${r.h} |`),
     ].join('\n');
-    const used = screens.length
-      ? screens.map((s) => s.name).join(', ')
-      : 'none; a screen made on the phone can use it';
-    const renders = screens
+    const used = pages.length
+      ? pages.map((s) => s.name).join(', ')
+      : 'none; a page made on the phone can use it';
+    const renders = pages
       .filter((s) => RENDERED.has(s.id))
-      .map((s) => `![${s.name} on the wall, by day](../../../assets/wall/day-${s.id}.webp)`)
+      .map((s) => `![${s.name} on the screen, by day](../../../assets/screen/day-${s.id}.webp)`)
       .join('\n\n');
     write(
       `templates/${t.id}.md`,
@@ -199,27 +199,27 @@ function templates() {
 |---|---|
 | Id | \`${t.id}\` |
 | Regions | ${t.regions.length} |
-| Built-in screens | ${used} |
+| Built-in pages | ${used} |
 ${TEMPLATE_NOTES[t.id] ? `\n${TEMPLATE_NOTES[t.id]}\n` : ''}
 ${templateSvg(t)}
 
-Design units, on the 1280 by 800 canvas the wall scales to its screen. Each region takes one
+Design units, on the 1280 by 800 canvas the screen scales to its screen. Each region takes one
 widget that fits its size ([sizes](/docs/widgets/)).
 
 ${table}
-${renders ? `\n## On the wall\n\n${renders}\n` : ''}`,
+${renders ? `\n## On the screen\n\n${renders}\n` : ''}`,
     );
-    rows.push(`| [${t.name}](/docs/templates/${t.id}/) | \`${t.id}\` | ${t.regions.length} | ${cell(screens.map((s) => s.name).join(', ') || 'none')} |`);
+    rows.push(`| [${t.name}](/docs/templates/${t.id}/) | \`${t.id}\` | ${t.regions.length} | ${cell(pages.map((s) => s.name).join(', ') || 'none')} |`);
   });
   write(
     'templates/index.md',
-    `${frontmatter({ title: 'Templates', description: 'Every screen template: its regions on the design canvas.', sidebar: { order: 0, label: 'All templates' } })}${GENERATED}
+    `${frontmatter({ title: 'Templates', description: 'Every page template: its regions on the design canvas.', sidebar: { order: 0, label: 'All templates' } })}${GENERATED}
 
-A template is the shape of a screen: named regions on the 1280 by 800 design canvas. A screen is
-a template with a widget in each region. The eight built-in screens use six of them; a screen made
-on the phone (**New screen** in the rotation) can start from any.
+A template is the shape of a page: named regions on the 1280 by 800 design canvas. A page is
+a template with a widget in each region. The eight built-in pages use six of them; a page made
+on the phone (**New page** in the rotation) can start from any.
 
-| Template | Id | Regions | Built-in screens |
+| Template | Id | Regions | Built-in pages |
 |---|---|---|---|
 ${rows.join('\n')}
 `,
@@ -246,8 +246,8 @@ function widgets() {
       .map(([size, posters]) => `| ${size} | ${posters.join(', ')} |`)
       .join('\n');
     const usedList = used.length
-      ? used.map(({ screen, region }) => `- **${screen.name}**, region \`${region}\` ([${templateName(screen.template)}](/docs/templates/${screen.template}/))`).join('\n')
-      : '- None. Add it to a screen made on the phone.';
+      ? used.map(({ page, region }) => `- **${page.name}**, region \`${region}\` ([${templateName(page.template)}](/docs/templates/${page.template}/))`).join('\n')
+      : '- None. Add it to a page made on the phone.';
     write(
       `widgets/${w.kind}.md`,
       `${frontmatter({ title: w.name, description: `The ${w.name} widget (${w.kind}): sizes, options and where it is used.`, sidebar: { order: i + 1 } })}${GENERATED}
@@ -255,7 +255,7 @@ function widgets() {
 | | |
 |---|---|
 | Kind | \`${w.kind}\` |
-| Sizes | ${w.sizes.length ? w.sizes.map((s) => SIZE_WORDS[s] ?? s).join('; ') : "None: it is on every screen, above the regions, and its options are the layout's (see [Date and time](/docs/panel/date-and-time/#the-top-bar))"} |
+| Sizes | ${w.sizes.length ? w.sizes.map((s) => SIZE_WORDS[s] ?? s).join('; ') : "None: it is on every page, above the regions, and its options are the layout's (see [Date and time](/docs/panel/date-and-time/#the-top-bar))"} |
 ${WIDGET_NOTES[w.kind] ? `\n${WIDGET_NOTES[w.kind]}\n` : ''}
 ## Options
 
@@ -273,19 +273,19 @@ only these.
 |---|---|
 ${fits}
 
-## Built-in screens
+## Built-in pages
 
 ${usedList}
 `,
     );
-    const where = w.sizes.length ? cell(used.map((u) => u.screen.name).join(', ') || 'none') : 'every screen';
+    const where = w.sizes.length ? cell(used.map((u) => u.page.name).join(', ') || 'none') : 'every page';
     rows.push(`| [${w.name}](/docs/widgets/${w.kind}/) | \`${w.kind}\` | ${w.sizes.join(', ') || 'the bar'} | ${w.options.length} | ${where} |`);
   });
   write(
     'widgets/index.md',
-    `${frontmatter({ title: 'Widgets', description: 'Every widget the wall can draw: sizes, options, built-in screens.', sidebar: { order: 0, label: 'All widgets' } })}${GENERATED}
+    `${frontmatter({ title: 'Widgets', description: 'Every widget the screen can draw: sizes, options, built-in pages.', sidebar: { order: 0, label: 'All widgets' } })}${GENERATED}
 
-A widget is one thing the wall draws in one region of a screen: the clock, the next prayer, a
+A widget is one thing the screen draws in one region of a page: the clock, the next prayer, a
 market board. Each fits some region sizes and has its own options, edited in the panel's widget
 sheet. These pages come from the hub's catalog (\`GET /api/v1/catalog\`).
 
@@ -295,7 +295,7 @@ ${Object.entries(SIZE_WORDS)
   .map(([k, v]) => `| ${k} | ${v.split(': ')[1]} |`)
   .join('\n')}
 
-| Widget | Kind | Sizes | Options | Built-in screens |
+| Widget | Kind | Sizes | Options | Built-in pages |
 |---|---|---|---|---|
 ${rows.join('\n')}
 `,
@@ -316,14 +316,14 @@ function decisions() {
     .trim();
   write(
     'design/decisions.md',
-    `${frontmatter({ title: 'Decisions log', description: "The panel's design decisions (D) and the wall and data rules (W), numbered.", sidebar: { order: 9 } })}<!-- Generated by scripts/generate.mjs from docs/design/decisions.md. Edit that file. -->
+    `${frontmatter({ title: 'Decisions log', description: "The panel's design decisions (D) and the screen and data rules (W), numbered.", sidebar: { order: 9 } })}<!-- Generated by scripts/generate.mjs from docs/design/decisions.md. Edit that file. -->
 
 ${body}
 `,
   );
 }
 
-// ---------------------------------------------------------------- screens
+// ---------------------------------------------------------------- pages
 
 const SCREEN_WORDS = {
   now: 'The date, the clock with seconds, the day as a bar from sunrise to sunset, the weather, the next prayer or the sun\'s next moment, the moon.',
@@ -336,17 +336,17 @@ const SCREEN_WORDS = {
   ahead: 'What is coming: your calendar, the holidays and, when you pick them, the economic releases.',
 };
 
-function screens() {
-  const parts = catalog.screens.map((s) => {
+function pages() {
+  const parts = catalog.pages.map((s) => {
     const regions = Object.entries(s.regions)
       .map(([region, w]) => `| \`${region}\` | [${widgetName(w.kind)}](/docs/widgets/${w.kind}/) |`)
       .join('\n');
     const pics = RENDERED.has(s.id)
       ? `<div class="vd-two">
 
-![${s.name} by day](../../assets/wall/day-${s.id}.webp)
+![${s.name} by day](../../assets/screen/day-${s.id}.webp)
 
-![${s.name} by night](../../assets/wall/night-${s.id}.webp)
+![${s.name} by night](../../assets/screen/night-${s.id}.webp)
 
 </div>
 `
@@ -364,14 +364,14 @@ ${regions}
 `;
   });
   write(
-    'screens.md',
-    `${frontmatter({ title: 'Screens', description: 'The eight built-in screens, by day and by night, and the widgets in each.' })}<!-- Generated by scripts/generate.mjs from fixtures/hub/catalog.json. Do not edit. -->
+    'pages.md',
+    `${frontmatter({ title: 'Pages', description: 'The eight built-in pages, by day and by night, and the widgets in each.' })}<!-- Generated by scripts/generate.mjs from fixtures/hub/catalog.json. Do not edit. -->
 
-The wall's eight screens as Vesper ships them, in their default order, each 14 seconds. Drawn by
+The screen's eight pages as Vesper ships them, in their default order, each 14 seconds. Drawn by
 \`vesper-core\` from payloads recorded off a running hub, with a demo homelab in place of a real one
 (\`fixtures/demo\`): by day (12:30 in Cairo, with prayer times on; MARKETS at 17:30, when New York is open) and by night (21:30, the night
-palette). Other shapes and text sizes: [shapes and sizes](/docs/see/shapes/). Every screen is a [template](/docs/templates/) with a
-[widget](/docs/widgets/) in each region; the panel changes any of them, and adds screens of its own.
+palette). Other shapes and text sizes: [shapes and sizes](/docs/see/shapes/). Every page is a [template](/docs/templates/) with a
+[widget](/docs/widgets/) in each region; the panel changes any of them, and adds pages of its own.
 
 ${parts.join('\n')}`,
   );
@@ -453,17 +453,17 @@ function palette() {
   }).join('\n');
   write(
     'design/palette.md',
-    `${frontmatter({ title: 'Palette', description: "The wall's colours, by day and by night, and the contrast of each text pair.", sidebar: { order: 2 } })}<!-- Generated by scripts/generate.mjs from web/src/tokens.css. Do not edit. -->
+    `${frontmatter({ title: 'Palette', description: "The screen's colours, by day and by night, and the contrast of each text pair.", sidebar: { order: 2 } })}<!-- Generated by scripts/generate.mjs from web/src/tokens.css. Do not edit. -->
 
-One palette, in \`crates/vesper-core/src/palette.rs\`. The wall, the panel and these docs use the
+One palette, in \`crates/vesper-core/src/palette.rs\`. The screen, the panel and these docs use the
 same values: the panel's \`web/src/tokens.css\` is generated from it
 (\`cargo run -q -p vesper-core --example css_tokens\`), a test fails when they drift, and this page
 is generated from that file.
 
-The wall follows the sun at the local time: **day** (saturated fields, black text) by daylight,
+The screen follows the sun at the local time: **day** (saturated fields, black text) by daylight,
 **night** (warm ember browns, cream text, no blue light) after dusk, easing into **deep** (nearly
 black, dim amber) once the sun is 8 to 14 degrees down. Dimmer at night, never a dark theme. A
-layout or a wall can pin one. The panel and these docs use day as light and night as dark.
+layout or a screen can pin one. The panel and these docs use day as light and night as dark.
 
 | Role | Day | Night | What it is for |
 |---|---|---|---|
@@ -471,7 +471,7 @@ ${roles}
 
 ## Contrast
 
-Worked out from the values above (WCAG relative luminance). The wall's own test checks every text
+Worked out from the values above (WCAG relative luminance). The screen's own test checks every text
 pair at every solar elevation from -90 to 90 degrees: 4.5:1 by day and by night, a relaxed 2:1
 only in the ten-minute dusk crossfade, where all text is 22 design units or more and bold.
 
@@ -494,7 +494,7 @@ if (isMain) {
   widgets();
   decisions();
   palette();
-  screens();
+  pages();
   console.log(
     `generated: tokens, ${catalog.widgets.length} widget pages, ${catalog.templates.length} template pages, the decisions log`,
   );

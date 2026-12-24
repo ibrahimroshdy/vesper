@@ -1,30 +1,30 @@
 ---
 title: Messages
-description: A few words over every wall's screen for a while, from the panel, curl, n8n or Home Assistant, with a token that can send messages and nothing else.
+description: A few words over every screen's display for a while, from the panel, curl, n8n or Home Assistant, with a token that can send messages and nothing else.
 ---
 
-A message is a few words over a wall's screen for as long as you choose: "Dinner's ready", "The
-car is charged". The wall keeps its black top bar with the clock and fills the rest with one amber
+A message is a few words over a screen's display for as long as you choose: "Dinner's ready", "The
+car is charged". The screen keeps its black top bar with the clock and fills the rest with one amber
 field and the words as big as they fit. When the message ends, the rotation goes on from exactly
 where it was.
 
-Send one from the panel (**Walls**, **Messages**), or from anything that can make an HTTP request
+Send one from the panel (**Screens**, **Messages**), or from anything that can make an HTTP request
 with the message token: a script, n8n, Home Assistant.
 
-![A message on a wall: KITCHEN, then Dinner is ready in huge letters on amber, the clock still in the top bar](../../../assets/wall/message.webp)
+![A message on a screen: KITCHEN, then Dinner is ready in huge letters on amber, the clock still in the top bar](../../../assets/screen/message.webp)
 
-## What a wall shows
+## What a screen shows
 
 | | |
 |---|---|
 | One message | The title in capitals, if there is one, then the text, left-aligned and as big as it fits. Long words wrap; nothing is cut short |
 | Several | The newest, with **+N MORE** under it. When it ends, the next newest |
-| A wall's own card | Identify and calibration cards come first; the message shows again after them |
+| A screen's own card | Identify and calibration cards come first; the message shows again after them |
 | The rotation | Stands still while a message is up, and goes on from where it stopped when the last one ends |
-| Frame walls and browser walls | The same card, in their next picture ([frame walls](/docs/walls/frame-walls/)) |
-| The panel | The wall's mirror and its card on **Walls** show the message too |
+| Picture frames and browser screens | The same card, in their next picture ([picture frames](/docs/screens/picture-frames/)) |
+| The panel | The screen's mirror and its card on **Screens** show the message too |
 
-A wall picks a new message up with its data, at most 10 seconds after it is sent, and ends it on
+A screen picks a new message up with its data, at most 10 seconds after it is sent, and ends it on
 its own clock at its end time, even with the hub out of reach.
 
 ## Limits
@@ -33,23 +33,23 @@ its own clock at its end time, even with the hub out of reach.
 |---|---|
 | `text` | Required. Plain text, at most 140 characters once trimmed; every run of spaces and line breaks becomes one space |
 | `title` | Optional, at most 32 characters, drawn in capitals |
-| `walls` | Optional: walls by name, slug or id (`["kitchen", "Office", 3]`). A name two walls share is both. Left out or empty: every wall, and a wall claimed while the message is up |
+| `screens` | Optional: screens by name, slug or id (`["kitchen", "Office", 3]`). A name two screens share is both. Left out or empty: every screen, and a screen claimed while the message is up |
 | `seconds` | How long: 5 to 43200 (12 hours). 60 when left out |
-| Characters | Only what the wall's font has: Western European letters with their accents, digits and punctuation. Any other letter (Polish ł, Greek, Arabic, Chinese) and emoji are refused, named in the error |
+| Characters | Only what the screen's font has: Western European letters with their accents, digits and punctuation. Any other letter (Polish ł, Greek, Arabic, Chinese) and emoji are refused, named in the error |
 | Up at once | 20. The 21st ends the oldest, and the answer lists it in `ended` |
 | Sent with the token | 30 a minute; the 31st is a 429 with `Retry-After` |
 
-The limits are set so that every message allowed fits on every wall, at every screen shape and
+The limits are set so that every message allowed fits on every screen, at every screen shape and
 text size, without a word cut short.
 
 ## From the panel
 
-**Walls**, **Messages**: the words, a title if you want one, every wall or some, and how long. What
+**Screens**, **Messages**: the words, a title if you want one, every screen or some, and how long. What
 is up now is listed below, each with its time left and **End**.
 
 <div class="vd-pair">
 
-![The Messages page on a desktop: Dinner is ready written with the title Kitchen, every wall, for one minute, and nothing up now](../../../assets/panel/messages-1440.webp)
+![The Messages page on a desktop: Dinner is ready written with the title Kitchen, every screen, for one minute, and nothing up now](../../../assets/panel/messages-1440.webp)
 
 ![The same page on a phone](../../../assets/panel/messages-390.webp)
 
@@ -59,13 +59,13 @@ is up now is listed below, each with its time left and **End**.
 
 | Method | Path | Body | Answers |
 |---|---|---|---|
-| POST | `/api/v1/messages` | `{ text, title?, walls?, seconds? }` | 201 and the message: `{ id, text, title?, everyWall, walls, sender, since, until, ended? }` |
+| POST | `/api/v1/messages` | `{ text, title?, screens?, seconds? }` | 201 and the message: `{ id, text, title?, everyScreen, screens, sender, since, until, ended? }` |
 | GET | `/api/v1/messages` | | The messages up now, newest first |
 | DELETE | `/api/v1/messages/{id}` | | 204: ended now. 404 when it is not up |
 | DELETE | `/api/v1/messages` | | `{ "ended": n }`: every message ended now |
 
 A refused message is a 422 with `{ "error": "...", "key": "text" }`; the key is `text`, `title`,
-`seconds` or `walls[0]` (the first wall it does not know). A body that is not JSON is a 415.
+`seconds` or `screens[0]` (the first screen it does not know). A body that is not JSON is a 415.
 
 ## Who may send
 
@@ -74,7 +74,7 @@ A refused message is a 422 with `{ "error": "...", "key": "text" }`; the key is 
 | The owner, in the panel | The session cookie and a JSON body, like every other panel write |
 | Anything else | `Authorization: Bearer <token>`, the token in `VESPER_MESSAGE_TOKEN` |
 
-The token creates, lists and ends messages, and nothing else: the panel's routes and the walls'
+The token creates, lists and ends messages, and nothing else: the panel's routes and the screens'
 routes answer 401 to it. The hub compares it in constant time and never writes it to its log.
 
 | `VESPER_MESSAGE_TOKEN` | Hub |
@@ -98,24 +98,24 @@ openssl rand -hex 32
 | Kubernetes | The key `VESPER_MESSAGE_TOKEN` in the Secret `vesper` ([Kubernetes](/docs/hub/kubernetes/#the-password)) |
 
 To change it, set a new one and restart the hub; the old one stops working at once. Treat it like
-a password: whoever has it can put words on your walls for twelve hours at a time.
+a password: whoever has it can put words on your screens for twelve hours at a time.
 
 ## curl
 
 Put the token in `VESPER_MESSAGE_TOKEN` first, from where you keep it.
 
 ```sh
-# Every wall, for a minute.
+# Every screen, for a minute.
 curl -sS https://vesper.example.com/api/v1/messages \
   -H "Authorization: Bearer $VESPER_MESSAGE_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"text": "Dinner is ready"}'
 
-# Two walls, with a title, for five minutes.
+# Two screens, with a title, for five minutes.
 curl -sS https://vesper.example.com/api/v1/messages \
   -H "Authorization: Bearer $VESPER_MESSAGE_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"title": "Garage", "text": "The car is charged", "walls": ["kitchen", "office"], "seconds": 300}'
+  -d '{"title": "Garage", "text": "The car is charged", "screens": ["kitchen", "office"], "seconds": 300}'
 
 # What is up, then end one, then end them all.
 curl -sS https://vesper.example.com/api/v1/messages -H "Authorization: Bearer $VESPER_MESSAGE_TOKEN"
@@ -123,7 +123,7 @@ curl -sS -X DELETE https://vesper.example.com/api/v1/messages/7 -H "Authorizatio
 curl -sS -X DELETE https://vesper.example.com/api/v1/messages -H "Authorization: Bearer $VESPER_MESSAGE_TOKEN"
 ```
 
-From the hub's own network, the walls' address works too: `http://192.168.1.10:7900/api/v1/messages`.
+From the hub's own network, the screens' address works too: `http://192.168.1.10:7900/api/v1/messages`.
 
 ## n8n
 
@@ -146,7 +146,7 @@ The JSON:
 {
   "title": "Office",
   "text": "Stand-up in five minutes",
-  "walls": ["office"],
+  "screens": ["office"],
   "seconds": 300
 }
 ```
@@ -166,7 +166,7 @@ rest_command:
     method: post
     headers:
       authorization: !secret vesper_message_authorization
-    payload: '{"text": "{{ text }}", "walls": ["kitchen", "hall"], "seconds": 300}'
+    payload: '{"text": "{{ text }}", "screens": ["kitchen", "hall"], "seconds": 300}'
     content_type: "application/json; charset=utf-8"
 ```
 

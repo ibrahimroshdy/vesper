@@ -1,6 +1,6 @@
 /**
  * The top bar's slots: a page puts its one action there with <BarActions>, portalled into the
- * bar, and may name itself with <BarTitle> (a wall's or a screen's own name) instead of the
+ * bar, and may name itself with <BarTitle> (a screen's or a page's own name) instead of the
  * route's title, so the bar stays one component and the page keeps its own controls.
  */
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";

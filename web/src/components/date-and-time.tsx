@@ -2,7 +2,7 @@
  * Date and time on the layout page (spec "Date and time and the top bar"; decision D34): every
  * format chosen by example, never by a pattern. The date's cards are the hub's presets written
  * for today; the weekday and the year change the current one; the time's cards are the clocks,
- * with the hours' leading zero as a switch. Every place the wall prints a date or a time follows
+ * with the hours' leading zero as a switch. Every place the screen prints a date or a time follows
  * these unless its widget sets its own. Each change applies at once with Undo (D9).
  */
 import type { Catalog, Layout, WeekdayStyle } from "../api/types";
@@ -78,7 +78,7 @@ export function DateAndTime({ layout: l, catalog, onChange }: { layout: Layout; 
           />
           <p className="text-small text-mute">
             The top bar, NOW, the city clocks, prayer and sun times, AHEAD and the boards follow these, unless a widget sets its own. The top
-            bar's date has its own weekday and year (by default the short weekday and no year): set them on the Bar of any screen.
+            bar's date has its own weekday and year (by default the short weekday and no year): set them on the Bar of any page.
           </p>
         </div>
       </div>

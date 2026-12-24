@@ -34,7 +34,7 @@ widgets:
   #   gatusUrl: http://gatus.example.lan:8080
   # cluster:
   #   prometheusUrl: http://prometheus.example.lan:9090
-  # Calendar feeds (ICS), each with the name and colour the wall shows. The panel can add
+  # Calendar feeds (ICS), each with the name and colour the screen shows. The panel can add
   # calendars too, without this block (Settings, Calendars). An address here can come
   # from an environment variable instead, so a private one stays out of this file.
   # calendars:

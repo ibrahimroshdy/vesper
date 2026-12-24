@@ -1,9 +1,9 @@
-//! The frame that stays while screens rotate: one quiet black bar on top (the mark, the name of the
-//! screen, the clock with a blinking colon: the colon is the seconds). The homelab's verdict only appears there when something is
+//! The frame that stays while pages rotate: one quiet black bar on top (the mark, the name of the
+//! page, the clock with a blinking colon: the colon is the seconds). The homelab's verdict only appears there when something is
 //! wrong. There is no bottom bar.
 
 use super::homelab::{self, Level};
-use super::{Ctx, Link, Screen};
+use super::{Ctx, Link, Page};
 use crate::font::{Anchor, Face};
 use crate::timez;
 use crate::widgets::{self, Opts, Region, Scope, Widget};
@@ -14,7 +14,7 @@ pub(crate) fn bar_opts(l: &vesper_types::Layout) -> Opts {
     Opts::new(&TopBar, &l.bar)
 }
 
-/// The top bar as a widget (spec "Date and time and the top bar"): on every screen, its options
+/// The top bar as a widget (spec "Date and time and the top bar"): on every page, its options
 /// the layout's (`Layout::bar`). It declares no size class, so no template region takes it; the
 /// frame draws it (`top`, `seconds`). By default (decision W13, the owner's) the date is beside
 /// the clock with the short weekday and no year, in the layout's date format ("Fri 13 November").
@@ -63,13 +63,13 @@ impl Widget for TopBar {
                 "logo",
                 vec![
                     Choice::new("logo", "Vesper"),
-                    Choice::new("wall", "Wall's name"),
-                    Choice::new("screen", "Screen's name"),
+                    Choice::new("screen-name", "Screen's name"),
+                    Choice::new("page-name", "Page's name"),
                 ],
             ),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         Vec::new()
     }
     fn has_data(&self, _o: &Opts, _s: Scope) -> bool {
@@ -87,7 +87,7 @@ pub const BAR_H: f32 = 72.0;
 /// What the bar would say, before it is fitted: the words of each part.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BarParts {
-    /// The wall's or the screen's name in place of the mark and "VESPER".
+    /// The screen's or the page's name in place of the mark and "VESPER".
     pub title: Option<String>,
     pub version: Option<String>,
     /// The verdict and offline chips' words, in order.
@@ -295,13 +295,13 @@ fn bar_parts(cx: &mut Ctx, o: &Opts) -> BarParts {
     let clocking =
         crate::format::Clocking::from(layout.formats).on(widgets::clock_of(o, "format", layout));
     let title = match o.str("left") {
-        Some("wall") => {
-            cx.m.wall
+        Some("screen-name") => {
+            cx.m.screen
                 .map(str::trim)
                 .filter(|w| !w.is_empty())
                 .map(|w| w.to_uppercase())
         }
-        Some("screen") => Some(cx.sch.screen.title(layout)),
+        Some("page-name") => Some(cx.sch.page.title(layout)),
         _ => None,
     };
     let version = if o.flag("version") {
@@ -571,7 +571,7 @@ pub fn minutes(cx: &mut Ctx) {
     );
 }
 
-/// The tabs: every screen in rotation, the one showing lit, so what comes next is always in view.
+/// The tabs: every page in rotation, the one showing lit, so what comes next is always in view.
 pub fn bottom(cx: &mut Ctx) {
     let p = cx.pal;
     if super::offline_empty(cx.m) {
@@ -579,7 +579,7 @@ pub fn bottom(cx: &mut Ctx) {
     }
     let (bar, dw, dh) = (bar_y(cx.cv.dh), cx.cv.dw, cx.cv.dh);
     cx.block(-1000.0, bar, dw + 2000.0, dh - bar, p.black);
-    let mut shown: Vec<super::Screen> = Vec::new();
+    let mut shown: Vec<super::Page> = Vec::new();
     for t in super::turns(cx.m) {
         if !shown.contains(&t) {
             shown.push(t);
@@ -597,7 +597,7 @@ pub fn bottom(cx: &mut Ctx) {
     }
     for (i, s) in shown.iter().enumerate() {
         let x = 20.0 + tw * i as f32;
-        let on = *s == cx.sch.screen;
+        let on = *s == cx.sch.page;
         if on {
             cx.block(x + 4.0, bar + 6.0, tw - 8.0, 44.0, p.yellow);
         }
@@ -620,9 +620,9 @@ pub fn bottom(cx: &mut Ctx) {
 
 /// Tabs on a bar too narrow for equal tabs at 22 (a bigger text size on a narrow screen): each
 /// as wide as its name, the spare room shared out, in the rotation's order. When even that does
-/// not fit, the screen on now comes first, lit, then the ones after it in turn, and "+N" for
+/// not fit, the page on now comes first, lit, then the ones after it in turn, and "+N" for
 /// those that did not fit: what comes next is still in view.
-fn tabs_from_here(cx: &mut Ctx, shown: &[super::Screen], names: &[String], bar: f32) {
+fn tabs_from_here(cx: &mut Ctx, shown: &[super::Page], names: &[String], bar: f32) {
     let p = cx.pal;
     let right = 20.0 + cx.content_w();
     let widths: Vec<f32> = names
@@ -635,7 +635,7 @@ fn tabs_from_here(cx: &mut Ctx, shown: &[super::Screen], names: &[String], bar: 
         let mut x = 20.0;
         for (i, s) in shown.iter().enumerate() {
             let w = widths[i] + spare;
-            let on = *s == cx.sch.screen;
+            let on = *s == cx.sch.page;
             if on {
                 cx.block(x + 4.0, bar + 6.0, w - 8.0, 44.0, p.yellow);
             }
@@ -655,7 +655,7 @@ fn tabs_from_here(cx: &mut Ctx, shown: &[super::Screen], names: &[String], bar: 
         }
         return;
     }
-    let start = shown.iter().position(|s| *s == cx.sch.screen).unwrap_or(0);
+    let start = shown.iter().position(|s| *s == cx.sch.page).unwrap_or(0);
     let more_w = |cx: &mut Ctx, n: usize| {
         cx.cv
             .measure(cx.fonts, Face::Black, 22.0, 1.0, &format!("+{n}"))
@@ -702,7 +702,7 @@ fn tabs_from_here(cx: &mut Ctx, shown: &[super::Screen], names: &[String], bar: 
     }
 }
 
-/// Top of the tab bar on a canvas `dh` units tall: its last 56 units (744 on 16:10). Screens
+/// Top of the tab bar on a canvas `dh` units tall: its last 56 units (744 on 16:10). Pages
 /// keep their content above this.
 pub fn bar_y(dh: f32) -> f32 {
     dh - 56.0

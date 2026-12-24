@@ -269,7 +269,7 @@ fn a_data_key_names_one_fetch() {
     ] {
         rt(k, json!({"source": s}));
     }
-    // A hub keeps a set of keys: the union of what its walls need, each once.
+    // A hub keeps a set of keys: the union of what its screens need, each once.
     let set: BTreeSet<DataKey> = [
         DataKey::Checks,
         DataKey::Quote { symbol: "A".into() },

@@ -43,11 +43,11 @@ async function signIn(page) {
   await page.goto('/login');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(/\/walls$/);
+  await page.waitForURL(/\/screens$/);
 }
 
 async function waitingCode(page) {
-  const r = await page.request.get('/api/v1/walls');
+  const r = await page.request.get('/api/v1/screens');
   const j = await r.json();
   return j.pending.find((p) => p.suggestedName === 'Kitchen')?.code;
 }
@@ -62,16 +62,16 @@ for (const [device, tag] of [
   });
   await signIn(page);
   const code = await waitingCode(page);
-  await step('walls', async () => {
-    await page.goto('/walls');
+  await step('screens', async () => {
+    await page.goto('/screens');
   });
   await step('claim', async () => {
-    await page.goto(`/walls?claim=${code}`);
-    const sheet = page.getByRole('dialog', { name: 'Claim a wall' });
+    await page.goto(`/screens?claim=${code}`);
+    const sheet = page.getByRole('dialog', { name: 'Claim a screen' });
     await sheet.getByLabel('Name').fill('Kitchen');
   });
-  await step('wall', async () => {
-    await page.goto('/walls/living-room');
+  await step('screen', async () => {
+    await page.goto('/screens/living-room');
   });
   await step('layouts', async () => {
     await page.goto('/layouts');
@@ -79,17 +79,17 @@ for (const [device, tag] of [
   await step('rotation', async () => {
     await page.goto('/layouts/living-room');
   });
-  await step('screen', async () => {
-    await page.goto('/layouts/living-room/screens/weather');
+  await step('page', async () => {
+    await page.goto('/layouts/living-room/pages/weather');
   });
   await step('widget', async () => {
-    await page.goto('/layouts/living-room/screens/weather?region=tiles');
+    await page.goto('/layouts/living-room/pages/weather?region=tiles');
   });
   await step('applied', async () => {
     const pane = tag === '1440' ? page.locator('[data-pane]') : page.getByRole('dialog').last();
     await pane.getByRole('button', { name: 'Rain', exact: true }).click();
     await pane.getByRole('button', { name: /^Apply/ }).click();
-    await page.getByText(/applied to 1 wall/).waitFor({ timeout: 10_000 });
+    await page.getByText(/applied to 1 screen/).waitFor({ timeout: 10_000 });
   });
   await step('picker-place', async () => {
     await page.goto('/layouts/living-room');
@@ -99,7 +99,7 @@ for (const [device, tag] of [
     await dialog.getByRole('button', { name: /^London/ }).first().waitFor({ timeout: 15_000 });
   });
   await step('picker-symbol', async () => {
-    await page.goto('/layouts/living-room/screens/markets?region=hero');
+    await page.goto('/layouts/living-room/pages/markets?region=hero');
     const pane = tag === '1440' ? page.locator('[data-pane]') : page.getByRole('dialog').last();
     await pane.getByRole('button', { name: 'Add a market' }).click();
     await page.getByRole('button', { name: /^Add / }).first().waitFor({ timeout: 15_000 });
@@ -137,19 +137,19 @@ for (const [device, tag] of [
 {
   const { ctx, page, step } = await context(DESK, 'dark', '1440-night');
   await signIn(page);
-  await step('wall', async () => {
-    await page.goto('/walls/living-room');
-  });
   await step('screen', async () => {
-    await page.goto('/layouts/living-room/screens/now');
+    await page.goto('/screens/living-room');
+  });
+  await step('page', async () => {
+    await page.goto('/layouts/living-room/pages/now');
   });
   await ctx.close();
 }
 {
   const { ctx, page, step } = await context(PHONE, 'dark', '390-night');
   await signIn(page);
-  await step('walls', async () => {
-    await page.goto('/walls');
+  await step('screens', async () => {
+    await page.goto('/screens');
   });
   await ctx.close();
 }

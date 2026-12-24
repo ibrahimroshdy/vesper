@@ -1,7 +1,7 @@
 //! The calendar's wire form with several feeds (decisions W17 to W20): each item names its feed and
 //! its marker colour, says when it ends, and the payload lists every feed with how its last read
 //! went. Everything new is optional, so a payload from a hub before several feeds still reads, and
-//! a new payload still reads on a wall that knows none of it.
+//! a new payload still reads on a screen that knows none of it.
 use serde_json::json;
 use vesper_types::*;
 
@@ -108,7 +108,7 @@ fn a_feeds_status_says_how_its_last_read_went() {
 }
 
 #[test]
-fn a_new_payload_reads_into_the_walls_widget_set() {
+fn a_new_payload_reads_into_the_screens_widget_set() {
     let mut set = WidgetSet::default();
     set.merge_json(&json!([{
         "id": "calendar", "ok": true, "stale": false, "source": "Family, Work",

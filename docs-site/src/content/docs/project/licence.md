@@ -20,12 +20,12 @@ The full text is the repository's `LICENSE` file.
 ## The font
 
 Inter, copyright 2016 The Inter Project Authors ([github.com/rsms/inter](https://github.com/rsms/inter)),
-under the SIL Open Font License 1.1. Three weights are embedded in the wall's renderer, and the
+under the SIL Open Font License 1.1. Three weights are embedded in the screen's renderer, and the
 variable font in the panel and these docs.
 
 ## Data
 
-The hub reads these, and every number on a wall names its source and when it was read
+The hub reads these, and every number on a screen names its source and when it was read
 ([feeds](/docs/feeds/sources/)).
 
 | Source | For | Terms, as each states them |

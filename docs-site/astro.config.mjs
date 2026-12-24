@@ -14,9 +14,9 @@
 //
 // The look is Vesper's: web/src/tokens.css (generated from palette.rs) is copied into
 // src/styles/tokens.gen.css with its night block keyed on Starlight's data-theme="dark", so the
-// docs' light theme is the wall's day palette and the dark theme its night palette; Inter from the
+// docs' light theme is the screen's day palette and the dark theme its night palette; Inter from the
 // repo's own font file; flat signage (no radius, shadows or gradients), a black header and a black
-// sidebar with the current page in yellow, as the wall's top bar and the panel's sidebar
+// sidebar with the current page in yellow, as the screen's top bar and the panel's sidebar
 // (src/styles/vesper.css, src/components/); the landing page's poster field is the Hero
 // (src/components/Hero.astro). Code blocks are a black field in the palette (lib/code-theme.mjs).
 // The theme picker says Day, Night and Like this device, as the panel does
@@ -57,7 +57,7 @@ export default defineConfig({
     baseLinks(base),
     starlight({
       title: 'Vesper',
-      description: 'Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone.',
+      description: 'Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone.',
       favicon: '/favicon.svg',
       // Every page's title and share picture (lib/head.mjs).
       routeMiddleware: './src/route-data.ts',
@@ -84,7 +84,7 @@ export default defineConfig({
         starlightLinksValidator({
           // The hub's own routes are not docs pages; the pages name them in code, but the
           // panel's address is linked from a few.
-          exclude: ['/', '/walls/', '/display/'],
+          exclude: ['/', '/screens/', '/display/'],
         }),
       ],
       sidebar: [
@@ -99,7 +99,7 @@ export default defineConfig({
         },
         {
           label: 'See it',
-          items: [{ label: 'Screens', slug: 'screens' }, 'see/shapes', 'see/panel', 'see/cards'],
+          items: [{ label: 'Pages', slug: 'pages' }, 'see/shapes', 'see/panel', 'see/cards'],
         },
         {
           label: 'Run the hub',
@@ -120,28 +120,28 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Add walls',
+          label: 'Add screens',
           items: [
-            'walls/choose',
-            'walls/install',
-            'walls/claim',
-            'walls/raspberry-pi',
-            'walls/vm-or-laptop',
-            'walls/browser',
-            'walls/frame-walls',
-            'walls/screens-and-tvs',
-            'walls/troubleshooting',
+            'screens/choose',
+            'screens/install',
+            'screens/claim',
+            'screens/raspberry-pi',
+            'screens/vm-or-laptop',
+            'screens/browser',
+            'screens/picture-frames',
+            'screens/displays-and-tvs',
+            'screens/troubleshooting',
           ],
         },
-        { label: 'Several walls', items: ['several/walls-and-layouts', 'several/apps'] },
+        { label: 'Several screens', items: ['several/screens-and-layouts', 'several/apps'] },
         {
           label: 'Make it yours',
           items: [
-            'panel/walls',
-            'panel/wall',
+            'panel/screens',
+            'panel/screen',
             'panel/layouts',
-            'panel/new-screen',
-            'panel/screen-editor',
+            'panel/new-page',
+            'panel/page-editor',
             'panel/widget-sheet',
             'panel/pickers',
             'panel/your-calendar',
@@ -165,7 +165,7 @@ export default defineConfig({
           ],
         },
         { label: 'Design', items: ['design/low-vision', 'design/palette', 'design/text-and-contrast'] },
-        { label: 'API', items: ['api/overview', 'api/owner', 'api/wall'] },
+        { label: 'API', items: ['api/overview', 'api/owner', 'api/screen'] },
         {
           label: 'Project',
           items: ['project/develop', 'project/releases', 'project/licence', 'design/decisions', 'project/not-built'],

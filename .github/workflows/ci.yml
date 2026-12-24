@@ -15,7 +15,7 @@ name: ci
 # Multi-arch: each leg builds natively on its own runner,
 # push-by-digest, and the image is named only once both digests exist. Both legs run
 # the same build: the panel and the docs (node stages), the hub for the leg's own
-# arch, and the wall binary for the other arch cross-built with zig, so every image
+# arch, and the screen binary for the other arch cross-built with zig, so every image
 # serves /kiosk/vesper?arch=aarch64 and ?arch=x86_64.
 #
 # Runners are pinned to `ubuntu-24.04` / `ubuntu-24.04-arm`: `ubuntu-latest` moving to
@@ -52,9 +52,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # Every date and market state on the wall resolves in this zone, and the
+      # Every date and market state on the screen resolves in this zone, and the
       # timezone tests assert Cairo behaviour explicitly. A runner defaulting to
-      # UTC would pass a test that is wrong on the wall.
+      # UTC would pass a test that is wrong on the screen.
       TZ: Africa/Cairo
       # `target` is cached and the runner has about 14 GB free: no debug info and no incremental
       # files keep it small enough to save (a full disk has failed a run whose tests passed).

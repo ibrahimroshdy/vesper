@@ -1,514 +1,438 @@
 /**
- * One screen of a layout (spec B2 "Screen"; the Screen and DeskScreen mockups). The picture is the
- * interface: the hub's render with every region tappable, numbered as the rows below. A region
- * opens its widget (`?region=`): a sheet on a phone and a tablet, the right pane of three from
- * 1024 px (the rotation on the left, the picture in the middle). The screen's own settings (on or
- * off, how long it stays, its colour) apply at once with Undo. Hold the picture, or Shift, to see
- * the version before; after an apply the changed area flashes for 2 s.
- *
- * Keyboard on a desktop: arrows move between parts, Enter goes into the part's options, Escape
- * closes it, Cmd Z or Ctrl Z undoes the last apply.
+ * One screen (spec B2 "Screen"; the Screen and DeskScreens mockups). Its live mirror (tap for full
+ * page) with the seconds left on the page it shows; under it the rotation as a filmstrip of
+ * real thumbnails, the one on now lit; three big buttons: Identify, Sun (the theme) and its
+ * layout. On a desktop the mirror takes two thirds and what comes next sits beside it as a grid,
+ * with how to add another screen. Rename, change layout, duplicate and forget sit in the bar's menu.
+ * Under them, the screen's display: what it read about it, its mode, its turn, its text size and
+ * fitting its edges (`DisplaySection`, D28 and D29). The mirror and the thumbnails are at the
+ * page's own shape (D30).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, useCatalog, useLayout, useVersions } from "../api";
-import type { Catalog, Layout, LayoutDetail, Poster, Rect } from "../api/types";
-import { ChevronRight, Plus } from "../components/icons";
-import { ScreenPicture } from "../components/screen-picture";
+import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useTurns, useScreen } from "../api";
+import type { Catalog, LayoutDetail, ThemeChoice, ScreenSummary } from "../api/types";
+import { LivePicture } from "../components/mirror";
+import { Ring } from "../components/ring";
 import { BarActions, BarTitle } from "../components/shell-bar";
 import { Thumb } from "../components/thumb";
-import { type Change, useApply, useUndo } from "../components/use-apply";
-import { usePicture } from "../components/use-picture";
-import { useSymbolNames } from "../components/use-symbol-names";
-import { type Applied, useWidgetDraft, WidgetEditor } from "../components/widget-editor";
-import { BAR, BarEditor, barChips, barDef } from "../components/bar-editor";
-import { WidgetIcon } from "../components/widget-icons";
-import { ButtonLink, PlainButton } from "../components/ui/button";
+import { useApply } from "../components/use-apply";
+import { Button, ButtonLink, PlainButton } from "../components/ui/button";
 import { useConfirm } from "../components/ui/confirm";
-import { Menu } from "../components/ui/menu";
-import { Section } from "../components/ui/page";
-import { Sheet } from "../components/ui/sheet";
-import { ListSkeleton } from "../components/ui/skeleton";
-import { EmptyState, ErrorState } from "../components/ui/states";
-import { Stepper } from "../components/ui/stepper";
-import { POSTER_WORDS, Swatches } from "../components/ui/swatches";
-import { useToast } from "../components/ui/toast";
-import { ToggleTrack } from "../components/ui/toggle";
 import { TextField } from "../components/ui/field";
-import { Button } from "../components/ui/button";
-import { standsFor } from "../lib/calendar";
-import { editorKey, isTyping, nextRegion } from "../lib/editor-keys";
-import { patchSlot } from "../lib/layout-edit";
-import { usePosterColour } from "../lib/poster-colour";
+import { Menu } from "../components/ui/menu";
+import { Page, Section } from "../components/ui/page";
+import { Segmented } from "../components/ui/segmented";
+import { Select } from "../components/ui/select";
+import { Sheet } from "../components/ui/sheet";
+import { DisplaySection } from "../components/display-section";
+import { ListSkeleton } from "../components/ui/skeleton";
+import { ErrorState } from "../components/ui/states";
+import { useToast } from "../components/ui/toast";
+import { addScreen } from "../lib/add-screen";
+import { errorMessage } from "../lib/errors";
+import { revLine, revMismatch, when } from "../lib/format";
+import { displaySize } from "../lib/display-fit";
+import { playing, rotationNow, scheduleAt, upNext } from "../lib/schedule";
 import { useIsDesk } from "../lib/useBreakpoint";
-import { useCloseOnBack } from "../lib/useCloseOnBack";
-import { useUnsaved } from "../lib/useUnsaved";
+import { useNow } from "../lib/useNow";
 import { useUrlDetail } from "../lib/useUrlState";
-import { cn } from "../lib/utils";
-import { removeCustomScreen, renameCustomScreen, resolveScreen, type ResolvedScreen, screenPosters, screenTitle, valueChips } from "../lib/widgets";
-import { MAX_SCREEN_NAME } from "../api/types";
+import { cn, plural } from "../lib/utils";
+import { pageTitle } from "../lib/widgets";
 
-const FLASH_MS = 2000;
-const DWELL_PRESETS = [10, 14, 20, 30, 60];
+export const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: "auto", label: "Follow the sun" },
+  { value: "day", label: "Day" },
+  { value: "night", label: "Night" },
+  { value: "deep", label: "Deep" },
+];
 
-export default function ScreenPage() {
-  const { slug = "", screen = "" } = useParams();
-  const q = useLayout(slug);
-  const catalog = useCatalog();
-  if (q.isPending || catalog.isPending) return <ListSkeleton rows={4} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />;
-  return <Editor detail={q.data} catalog={catalog.data} screen={screen} />;
+/** "Online" with its square dot, as the bar and the cards say it. */
+export function Status({ online, onBar }: { online: boolean; onBar?: boolean }) {
+  return (
+    <span className={cn("flex items-center gap-1.5 text-small font-bold", onBar ? "text-white" : online ? "text-ink" : "text-mute")}>
+      <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0", online ? "bg-green" : "bg-mute")} />
+      {online ? "Online" : "Offline"}
+    </span>
+  );
 }
 
-function Editor({ detail, catalog, screen }: { detail: LayoutDetail; catalog: Catalog; screen: string }) {
-  const slug = detail.slug;
-  const l = detail.layout;
+export default function ScreenPage() {
+  const { slug = "" } = useParams();
+  const screen = useScreen(slug);
+  const layout = useLayout(screen.data?.layout.slug ?? "");
+  const catalog = useCatalog();
+  if (screen.isPending) return <ListSkeleton />;
+  if (screen.isError) return <ErrorState error={screen.error} onRetry={() => void screen.refetch()} />;
+  return <ScreenView w={screen.data} layout={layout.data} catalog={catalog.data} />;
+}
+
+function ScreenView({ w, layout: ld, catalog }: { w: ScreenSummary; layout: LayoutDetail | undefined; catalog: Catalog | undefined }) {
+  const slug = w.slug;
   const desk = useIsDesk();
-  const [region, setRegion] = useUrlDetail("region");
-  const [naming, setNaming] = useUrlDetail("rename");
-  const [flash, setFlash] = useState<Rect[]>([]);
-  const [lastUndo, setLastUndo] = useState<Change | null>(null);
-  const apply = useApply(slug);
+  const nowMs = useNow(1000);
+  const apply = useApply(w.layout.slug);
   const toast = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
-  const colour = usePosterColour(catalog);
-  const symbolName = useSymbolNames();
-  const s = resolveScreen(l, catalog, screen);
-  const slot = l.rotation.find((x) => x.screen === screen);
-  const { draft, setDraft, dirty, drop } = useWidgetDraft(detail, catalog, screen, region);
-  // The desktop's right pane asks like a sheet does; on a phone the sheet itself asks.
-  const edited = desk && dirty;
-  const mayLeave = useUnsaved(edited);
+  const [rename, setRename] = useUrlDetail("rename");
+  const [themeOpen, setThemeOpen] = useUrlDetail("theme");
+  const [pickOpen, setPickOpen] = useUrlDetail("layout");
+  const mismatch = revMismatch(w);
+  const size = displaySize(w);
+  const shared = ld ? ld.screens.length : 0;
+  const turns = useTurns(slug && w.layout.slug);
+  const rotation = playing(ld?.layout.rotation ?? [], turns.data);
+  // The rotation's own clock: it stands still while messages are up (W24).
+  const rot = rotationNow(w.hold, nowMs / 1000);
+  const first = scheduleAt(rotation, rot);
+  // An offline screen shows nothing now: its pages are listed, none of them lit or counted down.
+  const at = w.online ? first : null;
+  const name = (id: string) => (ld ? pageTitle(ld.layout, catalog, id) : id.toUpperCase());
+  const next = upNext(rotation, rot, desk ? 4 : 7);
+  const strip = first ? [first.page, ...next] : [];
 
-  // The picture as it is now, and the version before it (for the hold).
-  const now = usePicture(["preview", slug, screen, JSON.stringify(l)], () => api.preview(slug, l, { screen }));
-  const history = useVersions({ layout: slug });
-  const prev = history.data?.items.find((v) => v.rev === detail.rev - 1);
-  const before = usePicture(["version", prev?.id ?? 0, screen], () => api.versionPreview(prev!.id, { screen }), !!prev);
-  // On a desktop the centre shows the draft while a part is being edited.
-  const draftPic = usePicture(
-    ["draft", slug, screen, detail.rev, JSON.stringify(draft)],
-    () => api.previewChanged(slug, draft, { screen, before: detail.rev }),
-    desk && !!region && dirty,
-  );
-
-  const flashOff = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showFlash = useCallback((rects: Rect[]) => {
-    setFlash(rects);
-    if (flashOff.current) clearTimeout(flashOff.current);
-    flashOff.current = setTimeout(() => setFlash([]), FLASH_MS);
-  }, []);
-  useEffect(() => () => void (flashOff.current && clearTimeout(flashOff.current)), []);
-
-  /** After any apply: the changed area flashes, and Cmd Z knows where to go back to. */
-  const applied = useCallback(
-    async (a: Applied) => {
-      setLastUndo({ before: a.before, made: a.rev });
-      try {
-        const r = await api.previewChanged(slug, a.layout, { screen, before: a.before });
-        showFlash(r.changed);
-      } catch {
-        /* the picture still updates; only the flash is missing */
-      }
+  const duplicate = useMutation({
+    mutationFn: async () => {
+      const made = await api.createLayout({ name: w.name, from: { layout: w.layout.slug } });
+      return api.patchScreen(slug, { layout: made.slug });
     },
-    [slug, screen, showFlash],
-  );
+    onSuccess: (x) => {
+      void invalidateLayouts();
+      toast.show(`${x.name} has its own layout now: ${x.layout.name}`);
+    },
+    onError: (e) => toast.show(errorMessage(e), "error"),
+  });
 
-  const direct = async (next: Layout, words: string) => {
-    const r = await apply(detail, next, words);
-    if (r.ok) void applied({ rev: r.rev, before: r.before, layout: next });
-    else if (r.key !== undefined) toast.show(r.message, "error");
+  const identify = () => {
+    if (!w.online) return toast.show(`${w.name} is offline, so it cannot show its name.`, "error");
+    void api
+      .identify(slug)
+      .then(() => toast.show(`${w.name} shows its name for 10 seconds`))
+      .catch((e) => toast.show(errorMessage(e), "error"));
   };
 
-  const undoChange = useUndo();
-  const undo = useCallback(async () => {
-    if (lastUndo === null) return toast.show("Nothing to undo here yet");
-    if (await undoChange(slug, lastUndo)) setLastUndo(null);
-  }, [lastUndo, slug, toast, undoChange]);
-
-  /** Another part, or none, asking first when an edit would be lost. */
-  const goRegion = useCallback(
-    async (id: string) => {
-      if (id !== region && (await mayLeave())) setRegion(id);
-    },
-    [mayLeave, region, setRegion],
-  );
-  useCloseOnBack(edited, () => void goRegion(""), true, true);
-
-  // The desktop's keys.
-  useEffect(() => {
-    if (!desk || !s) return;
-    const on = (e: KeyboardEvent) => {
-      if (document.querySelector("[role=dialog]")) return;
-      const a = editorKey({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, typing: isTyping(e.target) });
-      if (!a) return;
-      if (a.kind === "move") {
-        e.preventDefault();
-        const next = nextRegion(
-          s.regions.map((r) => r.region),
-          region || null,
-          a.dir,
-        );
-        if (next) void goRegion(next);
-      } else if (a.kind === "open") {
-        if (!region) {
-          const first = s.regions[0]?.region.id;
-          if (first) void goRegion(first);
-        }
-        // Into the part's options.
-        requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-pane] [data-option] button, [data-pane] [data-option] input")?.focus());
-      } else if (a.kind === "close") {
-        if (region && !isTyping(e.target)) void goRegion("");
-      } else if (a.kind === "undo") {
-        e.preventDefault();
-        void undo();
-      }
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [desk, s, region, goRegion, undo]);
-
-  if (!s || !slot)
-    return (
-      <EmptyState action={<ButtonLink to={`/layouts/${encodeURIComponent(slug)}`}>Back to the rotation</ButtonLink>}>
-        {detail.name} has no screen called {screen}.
-      </EmptyState>
-    );
-
-  const posters = screenPosters(catalog, s);
-  const ctx = { layout: l, catalog, screen, symbolName };
-  const topBar = barDef(catalog);
-  const hotspots = [
-    // The top bar is on every screen; its options are the layout's.
-    ...(topBar ? [{ id: BAR, number: "Bar", rect: { x: 0, y: 0, w: 1280, h: 72 }, label: "Top bar, on every screen" }] : []),
-    ...s.regions.map((r) => ({
-      id: r.region.id,
-      number: r.number,
-      rect: r.region,
-      label: `Part ${r.number}, ${r.def?.name ?? r.spec.kind}`,
-    })),
-  ];
-  const showDraft = desk && !!region && dirty && draftPic.url;
-
-  const picture = (
-    <ScreenPicture
-      src={showDraft ? draftPic.url : now.url}
-      before={showDraft ? now.url : prev ? before.url : null}
-      alt={`${s.name} as the wall draws it`}
-      hotspots={hotspots}
-      selected={region || null}
-      onPick={(id) => void goRegion(id)}
-      dashed={showDraft ? draftPic.changed : []}
-      flash={flash}
-      shift={desk}
-      footer={
-        <div className="flex flex-wrap justify-between gap-x-4 text-small font-bold text-white">
-          <span>{desk ? "Click a part to edit it" : "Tap a part to change it"}</span>
-          <span>{desk ? "Hold Shift to see before" : "Hold to see before"}</span>
-        </div>
-      }
-    />
-  );
-
-  const remove = async () => {
-    if (!(await confirm({ title: `Delete ${s.name}?`, body: "Its widgets go with it. History keeps the versions that had it.", confirmLabel: "Delete screen", tone: "danger" })))
-      return;
-    const r = await apply(detail, removeCustomScreen(l, screen), `${s.name} deleted`);
-    if (r.ok) navigate(`/layouts/${encodeURIComponent(slug)}`, { replace: true });
+  const forget = async () => {
+    const ok = await confirm({
+      title: `Forget ${w.name}?`,
+      body: "Its key stops working. The screen goes back to showing a claim code, and you can claim it again.",
+      confirmLabel: "Forget screen",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await api.forgetScreen(slug);
+      void invalidateLayouts();
+      toast.show(`${w.name} is forgotten`);
+      navigate("/screens", { replace: true });
+    } catch (e) {
+      toast.show(errorMessage(e), "error");
+    }
   };
+
+  const mirror = (
+    <Link to={`/screens/${encodeURIComponent(slug)}/mirror`} aria-label={`${w.name} full screen`} className="press relative block">
+      <LivePicture fetcher={() => api.mirror(slug)} alt={w.online ? `What ${w.name} shows now` : `What ${w.name} would show, if it were online`} width={size.width} height={size.height} deps={[slug]} />
+      <span className={cn("absolute left-2 top-2 px-2 py-1 text-label", w.online ? "bg-yellow text-ink" : "bg-black text-white outline outline-2 outline-white")}>
+        {w.online ? "Live" : "Offline"}
+      </span>
+      {at && (
+        <span className="absolute bottom-2 right-2 flex items-center gap-2 bg-black px-2.5 py-1.5 text-small font-bold text-white">
+          <Ring left={at.left} of={at.dwell} />
+          {name(at.page)}, {at.left} s
+        </span>
+      )}
+    </Link>
+  );
+
+  const facts = (
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-small font-bold text-mute">
+      <span>{w.version ?? "Version not reported yet"}</span>
+      <span>
+        {size.width} x {size.height}
+      </span>
+      <span>{w.address ?? "Address not known yet"}</span>
+    </div>
+  );
+
+  const buttons = (
+    <div className="grid grid-cols-3 gap-2">
+      <BigButton label="Identify" onClick={identify} glyph={<path d="M3 5h18v12H3zM8 21h8M12 17v4" />} />
+      <BigButton
+        label="Sun"
+        onClick={() => setThemeOpen("1")}
+        glyph={<path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" />}
+      />
+      <Link
+        to={`/layouts/${encodeURIComponent(w.layout.slug)}`}
+        className={cn(
+          "press flex min-h-[76px] flex-col items-center justify-center gap-1.5 border-2 border-ink px-2 text-center text-small font-bold",
+          desk ? "bg-yellow text-ink" : "bg-paper text-ink hover:bg-ink/5",
+        )}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden>
+          <path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z" />
+        </svg>
+        {desk ? `Edit ${w.layout.name}` : w.layout.name}
+      </Link>
+    </div>
+  );
+
+  const heard = (
+    <section aria-label="Heartbeat" className="flex items-center gap-3 bg-black px-4 py-3.5 text-white">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--accent))" strokeWidth="2" strokeLinecap="square" aria-hidden>
+        <path d="M3 12h4l3-8 4 16 3-8h4" />
+      </svg>
+      <span className="grid min-w-0 flex-1">
+        <span className="text-body font-bold">
+          {!w.lastSeenAt
+            ? "Not heard from yet"
+            : w.online
+              ? `Heard from ${secondsAgo(w.lastSeenAt, nowMs)}${w.page ? `, on ${name(w.page)}` : ""}`
+              : `Offline since ${when(w.lastSeenAt, nowMs)}${w.page ? `, last on ${name(w.page)}` : ""}`}
+        </span>
+        <span className="text-small text-white">{revLine(w)}</span>
+      </span>
+    </section>
+  );
 
   const bar = (
-    <BarActions>
-      <PlainButton
-        role="switch"
-        aria-checked={slot.enabled}
-        aria-label={`${s.name} in the rotation`}
-        onClick={() => void direct(patchSlot(l, screen, { enabled: !slot.enabled }), `${s.name} ${slot.enabled ? "off" : "on"}`)}
-        className="flex h-11 items-center gap-2 px-2 text-small font-bold text-white"
-      >
-        {slot.enabled ? "On" : "Off"}
-        <ToggleTrack on={slot.enabled} />
-      </PlainButton>
-      <Menu
-        label="Screen actions"
-        onBar
-        items={[
-          ...(s.custom ? [{ id: "rename", label: "Rename", onSelect: () => setNaming("1") }] : []),
-          { id: "history", label: "History", to: `/history?layout=${encodeURIComponent(slug)}` },
-          ...(s.custom ? [{ id: "delete", label: "Delete screen", danger: true, onSelect: () => void remove() }] : []),
-        ]}
-      />
-    </BarActions>
+    <>
+      <BarTitle>{w.name}</BarTitle>
+      <BarActions>
+        <span className="pr-1">
+          <Status online={w.online} onBar />
+        </span>
+        <Menu
+          label="Screen actions"
+          onBar
+          items={[
+            { id: "rename", label: "Rename", onSelect: () => setRename("1") },
+            { id: "layout", label: "Change layout", onSelect: () => setPickOpen("1") },
+            ...(shared > 1 ? [{ id: "duplicate", label: "Duplicate its layout", onSelect: () => duplicate.mutate() }] : []),
+            { id: "forget", label: "Forget screen", danger: true, onSelect: () => void forget() },
+          ]}
+        />
+      </BarActions>
+    </>
   );
 
-  const settings = (
-    <ScreenSettings
-      s={s}
-      dwell={slot.dwell}
-      colourValue={slot.colour ?? null}
-      posters={posters}
-      colour={colour}
-      catalog={catalog}
-      onDwell={(n) => void direct(patchSlot(l, screen, { dwell: n }), `${s.name} on screen ${n} s`)}
-      onColour={(p) => void direct(patchSlot(l, screen, { colour: p }), p ? `${s.name} wears ${POSTER_WORDS[p].toLowerCase()}` : `${s.name} in its own colour`)}
-    />
+  const sheets = (
+    <>
+      <RenameSheet open={!!rename} onClose={() => setRename("")} current={w.name} slug={slug} />
+      <Sheet open={!!themeOpen} onClose={() => setThemeOpen("")} closeOnBack={false} title="Sun">
+        {ld ? (
+          <div className="grid gap-3">
+            <Segmented label="Theme" stretch value={ld.layout.theme} onChange={(t) => void apply(ld, { ...ld.layout, theme: t })} options={THEMES} />
+            <p className="text-small text-mute">
+              Part of the layout {w.layout.name}
+              {shared > 1 ? `, so it changes ${plural(shared, "screen")}.` : "."}
+            </p>
+          </div>
+        ) : (
+          <ListSkeleton rows={1} />
+        )}
+      </Sheet>
+      <LayoutSheet open={!!pickOpen} onClose={() => setPickOpen("")} w={w} />
+    </>
   );
 
-  const editor = region === BAR ? (
-    <BarEditor
-      detail={detail}
-      catalog={catalog}
-      screen={screen}
-      draft={draft}
-      setDraft={setDraft}
-      dirty={dirty}
-      pane={desk}
-      onCancel={() => setRegion("")}
-      onApplied={(a) => {
-        void applied(a);
-        drop();
-        setRegion("");
-      }}
-    />
-  ) : region ? (
-    <WidgetEditor
-      detail={detail}
-      catalog={catalog}
-      screen={screen}
-      region={region}
-      draft={draft}
-      setDraft={setDraft}
-      dirty={dirty}
-      pane={desk}
-      onCancel={() => setRegion("")}
-      onApplied={(a) => {
-        void applied(a);
-        drop();
-        setRegion("");
-      }}
-    />
-  ) : null;
-
-  const nameSheet = (
-    <RenameScreen
-      open={!!naming}
-      current={s.name}
-      onClose={() => setNaming("")}
-      onSave={async (name) => {
-        const r = await apply(detail, renameCustomScreen(l, screen, name), `Renamed ${name}`);
-        if (r.ok) setNaming("");
-        return r.ok ? null : r.message;
-      }}
-    />
+  const film = ld && strip.length > 0 && (
+    <Section
+      title="Rotation"
+      id="rotation"
+      action={
+        <Link
+          to={`/layouts/${encodeURIComponent(w.layout.slug)}`}
+          className="press -my-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-end text-small font-bold underline underline-offset-4"
+        >
+          Edit
+        </Link>
+      }
+    >
+      <ol aria-label="Rotation" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-1 [scrollbar-width:none] md:mx-0 md:px-0">
+        {strip.map((id, k) => (
+          <li key={id} aria-current={at && k === 0 ? "true" : undefined} data-page={id} className={cn("w-28 shrink-0", at && k === 0 && "outline outline-[3px] outline-accent")}>
+            <Link to={`/layouts/${encodeURIComponent(w.layout.slug)}/pages/${encodeURIComponent(id)}`} className="press grid">
+              <Thumb slug={w.layout.slug} layout={ld.layout} page={id} alt="" screen={w} />
+              <span className={cn("px-1 py-0.5 text-label", at && k === 0 ? "bg-yellow text-ink" : "text-ink")}>
+                {at && k === 0 ? `${name(id)}, on now` : at && k === 1 ? `${name(id)}, next` : name(id)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 
   if (desk)
     return (
-      <div className="-mx-8 -mb-12 -mt-6 flex h-[calc(100dvh-64px)] min-h-0">
-        <BarTitle>{`${detail.name}: ${s.name}`}</BarTitle>
+      <Page wide>
         {bar}
-        <RotationPane detail={detail} catalog={catalog} current={screen} />
-        <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
-          <div className="bg-black p-4">{picture}</div>
-          {settings}
-          <p className="text-small font-bold text-mute">Arrow keys move between parts, Enter opens one, Escape closes it, Cmd Z or Ctrl Z undoes.</p>
-        </div>
-        <aside data-pane="" aria-label={region ? "Options" : "Parts"} className="flex w-[300px] shrink-0 flex-col border-l-2 border-ink bg-paper xl:w-[360px]">
-          {editor ?? (
-            <div className="grid content-start gap-3 overflow-y-auto p-5">
-              <h2 className="text-title font-black">Parts</h2>
-              <RegionRows s={s} ctx={ctx} selected={null} onOpen={(id) => void goRegion(id)} />
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] items-start gap-6">
+          <section aria-label={w.name} className="grid gap-4">
+            <div className="bg-black p-4">{mirror}</div>
+            <div className="grid gap-1">
+              <h2 className="text-display font-black">{w.name}</h2>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-small font-bold text-mute">
+                <Status online={w.online} />
+                {at && (
+                  <span>
+                    {name(at.page)}, {at.left} s left
+                  </span>
+                )}
+                <span>{w.version ?? "Version not reported yet"}</span>
+                <span>
+                  {size.width} x {size.height}
+                </span>
+                <span>{w.address ?? "Address not known yet"}</span>
+              </div>
+              {mismatch && <p className="text-body font-bold text-hot">{mismatch}</p>}
             </div>
-          )}
-        </aside>
-        {nameSheet}
-      </div>
+            {buttons}
+            {heard}
+            <DisplaySection w={w} />
+          </section>
+          <aside aria-label={at ? "Up next" : "Its pages"} className="grid gap-3">
+            <h2 className="text-label">{at ? "Up next" : "Its pages"}</h2>
+            {ld && (
+              <ol className="grid grid-cols-2 gap-2.5">
+                {(at ? next : strip.slice(0, 4)).map((id) => (
+                  <li key={id}>
+                    <Link to={`/layouts/${encodeURIComponent(w.layout.slug)}/pages/${encodeURIComponent(id)}`} className="press grid gap-1">
+                      <Thumb slug={w.layout.slug} layout={ld.layout} page={id} alt="" screen={w} />
+                      <span className="text-small font-black">{name(id)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <AddAScreen />
+          </aside>
+        </div>
+        {sheets}
+      </Page>
     );
 
   return (
-    <div className="grid gap-5">
-      <BarTitle>{s.name}</BarTitle>
+    <Page wide>
       {bar}
-      <div className="sticky top-[calc(var(--m-safe-top)+var(--m-header-h)+12px)] z-bar -mx-4 -mt-5 bg-black px-4 pb-3 pt-3 md:top-0 md:mx-0 md:mt-0">
-        {picture}
+      <div className="grid gap-2.5">
+        {mirror}
+        {facts}
+        {mismatch && <p className="text-body font-bold text-hot">{mismatch}</p>}
       </div>
-      <RegionRows s={s} ctx={ctx} selected={region || null} onOpen={(id) => setRegion(id)} />
-      {settings}
-      {editor}
-      {nameSheet}
-    </div>
+      {film}
+      {buttons}
+      {heard}
+      <DisplaySection w={w} />
+      {sheets}
+    </Page>
   );
 }
 
-/* ---------- parts ---------- */
+function secondsAgo(iso: string, now: number): string {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  return s < 90 ? `${s} s ago` : when(iso, now);
+}
 
-function RegionRows({
-  s,
-  ctx,
-  selected,
-  onOpen,
-}: {
-  s: ResolvedScreen;
-  ctx: Parameters<typeof valueChips>[2];
-  selected: string | null;
-  onOpen: (id: string) => void;
-}) {
-  const bar = barDef(ctx.catalog);
-  const barOn = selected === BAR;
+function BigButton({ label, onClick, glyph }: { label: string; onClick: () => void; glyph: React.ReactNode }) {
   return (
-    <ol aria-label="Parts" className="border-t-2 border-ink">
-      {bar && (
-        <li className={cn("border-b-2 border-ink", barOn && "bg-yellow")}>
-          <PlainButton
-            data-row={BAR}
-            onClick={() => onOpen(BAR)}
-            aria-label={`Top bar, on every screen: ${barChips(ctx.layout, bar).join(", ")}. Change`}
-            className="flex min-h-[64px] w-full items-center gap-3 py-2 hover:bg-ink/5"
-          >
-            <span className="flex h-7 shrink-0 items-center justify-center bg-black px-1.5 text-small font-black text-accent">Bar</span>
-            <span className="grid min-w-0 flex-1 gap-1">
-              <span className="flex items-center gap-2 text-body font-black">
-                <WidgetIcon id={bar.icon} className="h-4 w-4 shrink-0" />
-                Top bar
-              </span>
-              <span className="flex flex-wrap gap-1.5">
-                {barChips(ctx.layout, bar).map((c, i) => (
-                  <span key={i} className="border border-ink bg-paper px-1.5 py-px text-small font-bold text-ink">
-                    {c}
-                  </span>
-                ))}
-              </span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0" />
-          </PlainButton>
-        </li>
-      )}
-      {s.regions.map((r) => {
-        const on = selected === r.region.id;
-        const other = standsFor(ctx.layout, ctx.catalog, s.id, r.spec.kind);
-        const chips = other ? [other] : r.def ? valueChips(r.def, r.spec, ctx) : [];
-        return (
-          <li key={r.region.id} className={cn("border-b-2 border-ink", on && "bg-yellow")}>
-            <PlainButton
-              data-row={r.region.id}
-              onClick={() => onOpen(r.region.id)}
-              aria-label={`Part ${r.number}, ${r.def?.name ?? r.spec.kind}: ${chips.join(", ")}. Change`}
-              className="flex min-h-[64px] w-full items-center gap-3 py-2 hover:bg-ink/5"
-            >
-              <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center text-small font-black", on ? "bg-black text-accent" : "bg-black text-accent")}>{r.number}</span>
-              <span className="grid min-w-0 flex-1 gap-1">
-                <span className="flex items-center gap-2 text-body font-black">
-                  <WidgetIcon id={r.def?.icon} className="h-4 w-4 shrink-0" />
-                  {r.def?.name ?? r.spec.kind}
-                </span>
-                {chips.length > 0 && (
-                  <span className="flex flex-wrap gap-1.5">
-                    {chips.map((c, i) => (
-                      <span key={i} className="border border-ink bg-paper px-1.5 py-px text-small font-bold text-ink">
-                        {c}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </span>
-              <ChevronRight className="h-5 w-5 shrink-0" />
-            </PlainButton>
-          </li>
-        );
-      })}
-    </ol>
+    <PlainButton
+      onClick={onClick}
+      className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 border-2 border-ink bg-paper px-3 text-center text-small font-bold text-ink hover:bg-ink/5"
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden>
+        {glyph}
+      </svg>
+      {label}
+    </PlainButton>
   );
 }
 
-/* ---------- on screen, colour ---------- */
-
-function ScreenSettings({
-  s,
-  dwell,
-  colourValue,
-  posters,
-  colour,
-  catalog,
-  onDwell,
-  onColour,
-}: {
-  s: ResolvedScreen;
-  dwell: number;
-  colourValue: Poster | null;
-  posters: Poster[];
-  colour: (p: Poster) => string;
-  catalog: Catalog;
-  onDwell: (n: number) => void;
-  onColour: (p: Poster | null) => void;
-}) {
-  const d = catalog.dwell ?? { min: 8, max: 60, default: 14 };
+/** How to add a screen: the install command when the hub knows its screen address, else how to set it; and the browser screen's whole link. */
+export function AddAScreen() {
+  const catalog = useCatalog();
+  const a = addScreen(window.location.origin, catalog.data?.hub?.hubUrl);
+  const code = "block select-all break-all border-2 border-white p-2.5 text-small text-white";
   return (
-    <div className="grid gap-5 lg:grid-cols-[auto_1fr] lg:items-start lg:gap-8">
-      <Section title="On screen">
-        <Stepper label="On screen" value={dwell} min={d.min} max={d.max} presets={DWELL_PRESETS.filter((p) => p >= d.min && p <= d.max)} unit="s" onChange={onDwell} />
-      </Section>
-      <Section title="Colour">
-        {posters.length ? (
-          <Swatches label={`${s.name} colour`} value={colourValue} options={posters} colour={colour} onChange={onColour} />
-        ) : (
-          <p className="text-body">
-            {s.id === "homelab" ? "HOMELAB wears its status colour: green, amber or red." : `No colour reads under every part of ${s.name}; it keeps its own.`}
+    <section aria-labelledby="add-a-screen" className="grid gap-2 bg-black p-4 text-white">
+      <h2 id="add-a-screen" className="text-label text-accent">
+        Add a screen
+      </h2>
+      {a.kind === "ready" ? (
+        <>
+          <p className="text-body font-bold">On the new page's device, run:</p>
+          <code className={code}>{a.install}</code>
+          <p className="text-small text-white">Then scan the code it shows.</p>
+        </>
+      ) : (
+        <>
+          <p className="text-body font-bold">This hub does not know the address screens reach it at, so a screen cannot be installed yet.</p>
+          <p className="text-small text-white">
+            Set <code className="font-bold">VESPER_HUB_URL</code> on the hub to its address on your network, like{" "}
+            <code className="font-bold">http://192.168.1.10:7900</code>, and restart it. The install command shows here then.{" "}
+            <a href="/docs/hub/environment/" className="font-bold underline underline-offset-4">
+              Environment
+            </a>
           </p>
-        )}
-      </Section>
-    </div>
+        </>
+      )}
+      <p className="text-small text-white">A screen with a browser needs no install. Open this on it:</p>
+      <code className={code}>{a.display}</code>
+    </section>
   );
 }
 
-/* ---------- the desktop's left pane ---------- */
-
-function RotationPane({ detail, catalog, current }: { detail: LayoutDetail; catalog: Catalog; current: string }) {
-  const l = detail.layout;
+function LayoutSheet({ open, onClose, w }: { open: boolean; onClose: () => void; w: ScreenSummary }) {
+  const layouts = useLayouts();
+  const toast = useToast();
+  const pick = useMutation({
+    mutationFn: (l: string) => api.patchScreen(w.slug, { layout: l }),
+    onSuccess: (x) => {
+      void invalidateLayouts();
+      toast.show(x.online ? `${x.name} shows ${x.layout.name} in a moment` : `${x.name} shows ${x.layout.name} when it is back online`);
+      onClose();
+    },
+    onError: (e) => toast.show(errorMessage(e), "error"),
+  });
   return (
-    <aside aria-label="Rotation" className="hidden w-[170px] shrink-0 flex-col gap-2.5 overflow-y-auto border-r-2 border-ink p-4 lg:flex xl:w-[232px]">
-      <h2 className="text-label">Rotation</h2>
-      <ol className="grid gap-1.5">
-        {l.rotation.map((slot) => {
-          const on = slot.screen === current;
-          const name = screenTitle(l, catalog, slot.screen);
-          return (
-            <li key={slot.screen}>
-              <Link
-                to={`/layouts/${encodeURIComponent(detail.slug)}/screens/${encodeURIComponent(slot.screen)}`}
-                aria-current={on ? "page" : undefined}
-                className={cn("press -mx-2 flex items-center gap-2.5 p-1.5", on ? "bg-yellow text-ink" : "hover:bg-ink/5")}
-              >
-                <Thumb slug={detail.slug} layout={l} screen={slot.screen} alt="" off={!slot.enabled} className={cn("w-20 shrink-0 xl:w-24", on && "outline outline-2 outline-ink")} />
-                <span className="grid min-w-0 text-small font-black">
-                  <span className={cn(!slot.enabled && !on && "text-mute")}>{name}</span>
-                  <span className="font-bold">{slot.enabled ? `${slot.dwell} s` : "Off"}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-      <ButtonLink to={`/layouts/${encodeURIComponent(detail.slug)}?new=screen`} variant="secondary" small className="border-dashed">
-        <Plus className="h-4 w-4" /> New screen
-      </ButtonLink>
-    </aside>
+    <Sheet open={open} onClose={onClose} closeOnBack={false} title="Change layout">
+      <div className="grid gap-3">
+        <Select
+          label="Layout this screen shows"
+          value={w.layout.slug}
+          onChange={(l) => l !== w.layout.slug && pick.mutate(l)}
+          options={(layouts.data ?? []).map((l) => ({ id: l.slug, label: l.name, hint: plural(l.screens.length, "screen") }))}
+        />
+        <ButtonLink to={`/layouts/${encodeURIComponent(w.layout.slug)}`} viewTransition>
+          Edit {w.layout.name}
+        </ButtonLink>
+      </div>
+    </Sheet>
   );
 }
 
-/* ---------- rename a custom screen ---------- */
-
-function RenameScreen({ open, current, onClose, onSave }: { open: boolean; current: string; onClose: () => void; onSave: (name: string) => Promise<string | null> }) {
+function RenameSheet({ open, onClose, current, slug }: { open: boolean; onClose: () => void; current: string; slug: string }) {
   const [name, setName] = useState(current);
   const [err, setErr] = useState<string | null>(null);
+  const toast = useToast();
   useEffect(() => {
     if (open) {
       setName(current);
       setErr(null);
     }
   }, [open, current]);
-  const tooLong = [...name].length > MAX_SCREEN_NAME;
+  const save = useMutation({
+    mutationFn: () => api.patchScreen(slug, { name: name.trim() }),
+    onSuccess: (w) => {
+      void invalidateLayouts();
+      toast.show(`Renamed to ${w.name}`);
+      onClose();
+    },
+    onError: (e) => setErr(errorMessage(e)),
+  });
   return (
     <Sheet
       open={open}
@@ -516,23 +440,14 @@ function RenameScreen({ open, current, onClose, onSave }: { open: boolean; curre
       closeOnBack={false}
       title="Rename screen"
       dirty={name !== current}
-      onSubmit={() => void onSave(name.trim()).then(setErr)}
+      onSubmit={() => save.mutate()}
       footer={
-        <Button type="submit" className="w-full" disabled={!name.trim() || tooLong || name === current}>
+        <Button type="submit" className="w-full" disabled={!name.trim() || name === current || save.isPending}>
           Apply
         </Button>
       }
     >
-      <TextField
-        label="Name"
-        value={name}
-        maxLength={MAX_SCREEN_NAME}
-        autoCapitalize="words"
-        enterKeyHint="done"
-        onChange={(e) => setName(e.target.value)}
-        hint={`Its tab on the wall, up to ${MAX_SCREEN_NAME} letters`}
-        error={tooLong ? "Too long" : err}
-      />
+      <TextField label="Name" value={name} autoCapitalize="words" enterKeyHint="done" onChange={(e) => setName(e.target.value)} error={err} />
     </Sheet>
   );
 }

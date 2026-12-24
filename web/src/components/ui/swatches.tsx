@@ -1,6 +1,6 @@
 /**
  * Swatches: poster colours as squares, only the ones that pass contrast where they go (spec A2,
- * "poster: swatches, only the ones that pass contrast for this region"). "Own" first: the screen
+ * "poster: swatches, only the ones that pass contrast for this region"). "Own" first: the page
  * keeps its own colour. The chosen one has a thick ink border and the act outline. Each says its
  * name to a screen reader; no hex anywhere.
  */
@@ -76,7 +76,7 @@ export const MARKER_WORDS: Record<MarkerColour, string> = {
 };
 
 /**
- * The eight calendar marker colours as squares, each drawn on black as the wall draws it. With
+ * The eight calendar marker colours as squares, each drawn on black as the screen draws it. With
  * `auto`, a first choice lets the hub pick the first colour no feed has.
  */
 export function MarkerSwatches({

@@ -4,7 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Inter, the wall's face: the repo's own variable file (assets/fonts-src), every weight. */
+/* Inter, the screen's face: the repo's own variable file (assets/fonts-src), every weight. */
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -43,7 +43,7 @@ body {
   background: rgb(var(--paper));
   color: rgb(var(--ink));
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Every figure in tabular digits, as the wall's clock. */
+  /* Every figure in tabular digits, as the screen's clock. */
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -212,7 +212,7 @@ body {
   }
 }
 
-/* Play: the wall's slide, four times as fast (0.9 s becomes 225 ms). */
+/* Play: the screen's slide, four times as fast (0.9 s becomes 225 ms). */
 @keyframes v-slide-in {
   from {
     transform: translateX(100%);

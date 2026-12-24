@@ -140,7 +140,7 @@ if want pages; then
 fi
 
 # ---- metadata ------------------------------------------------------------------------------------
-description="Self-hosted wall dashboard, built in Rust. Clock, weather, calendars and homelab status on any screen, changed from your phone."
+description="Self-hosted screen dashboard, built in Rust. Clock, weather, calendars and homelab status on any page, changed from your phone."
 topics=(dashboard self-hosted homelab raspberry-pi rust calendar weather)
 if want metadata; then
   section "metadata"

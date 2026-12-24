@@ -92,7 +92,7 @@ export default function TemplatesPage() {
                   key={t.id}
                   leading={<TemplatePicture id={t.id} name={t.name} />}
                   title={t.name}
-                  subtitle={t.builtin ? "Today's wall, as Vesper ships it" : `Saved ${when(t.createdAt)}`}
+                  subtitle={t.builtin ? "Today's screen, as Vesper ships it" : `Saved ${when(t.createdAt)}`}
                   trailing={
                     <Menu
                       label={`${t.name} actions`}
@@ -128,7 +128,7 @@ function TemplatePicture({ id, name }: { id: number; name: string }) {
   return (
     <span className="relative block w-24 overflow-hidden bg-black md:w-32" style={{ aspectRatio: "1280 / 800" }}>
       {pic.url ? (
-        <img src={pic.url} alt={`${name}, as a wall draws it`} className="absolute inset-0 h-full w-full object-contain" />
+        <img src={pic.url} alt={`${name}, as a screen draws it`} className="absolute inset-0 h-full w-full object-contain" />
       ) : pic.failed ? (
         <PictureFailed onRetry={pic.retry} />
       ) : (

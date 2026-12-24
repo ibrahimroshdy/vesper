@@ -5,8 +5,8 @@
 //! * `GET /api/v1/widgets`, `/api/v1/widgets/{id}`
 //! * `GET /api/v1/config`
 //! * `GET /install`, `/kiosk/vesper[?arch=]`, `/kiosk/vesper.sha256[?arch=]` (see [`install`])
-//! * with `DATA_DIR` set, the hub: sign-in, walls, layouts, history (see [`hub_routes`]), and
-//!   the browser wall's page at `/display` (see [`wall_page`])
+//! * with `DATA_DIR` set, the hub: sign-in, screens, layouts, history (see [`hub_routes`]), and
+//!   the browser screen's page at `/display` (see [`display_page`])
 //!
 //! No static serving: the caller merges extra routes (`/frame.png`, …) into
 //! [`router`]. Every upstream is read server-side, on its own schedule, with
@@ -19,6 +19,7 @@ pub mod caldav;
 pub mod catalog;
 pub mod config;
 pub mod data;
+pub mod display_page;
 mod events_data;
 pub mod http;
 pub mod hub_routes;
@@ -34,7 +35,6 @@ pub mod search;
 pub mod secret;
 pub mod session;
 pub mod store;
-pub mod wall_page;
 pub mod widgets;
 
 pub use cache::{Registry, WidgetDef};
@@ -45,7 +45,7 @@ use std::sync::Arc;
 
 /// Spawn one background task per widget on its own refresh interval. Call once,
 /// inside a tokio runtime, before serving. With the hub on, also keep reading what every
-/// claimed wall's layout needs beyond the default set (now, then every ten minutes).
+/// claimed screen's layout needs beyond the default set (now, then every ten minutes).
 pub async fn start_refreshers(state: &AppState) {
     state.registry.start();
     if let Some(p) = state.hub.as_ref().and_then(|h| h.photos.as_ref()) {
@@ -61,7 +61,7 @@ pub async fn start_refreshers(state: &AppState) {
             loop {
                 every.tick().await;
                 if let Err(e) = hub_routes::sync_data(&s).await {
-                    log::warn_!("hub: cannot list the walls' layouts: {}", e.body);
+                    log::warn_!("hub: cannot list the screens' layouts: {}", e.body);
                 }
             }
         });
@@ -83,7 +83,7 @@ pub fn layout_from_config(cfg: &Config) -> vesper_types::Layout {
 }
 
 /// The config's place, for a new hub's first layout: the weather's coordinates and zone when the
-/// config has them, else the city of the home zone when the wall knows it, else none (the
+/// config has them, else the city of the home zone when the screen knows it, else none (the
 /// panel then asks for the layout's place). Named as the weather block says, else by the prayer
 /// block's city when it is for the same zone, else by the zone's city; the country is the zone's.
 pub fn home_from_config(cfg: &Config) -> Option<vesper_types::Place> {
@@ -144,7 +144,7 @@ fn title(s: &str) -> String {
 /// The hub, when `DATA_DIR` is set: reads `VESPER_PASSWORD_HASH` (refusing to start on one that is
 /// not an argon2 PHC string), `VESPER_COOKIE_SECURE=1`, `VESPER_TRUSTED_PROXIES` (refusing
 /// one that is not a list of addresses or ranges), `VESPER_PANEL_URL` (refusing one that is not
-/// an http or https address; unset, `VESPER_WALL_URL` stands in) and `VESPER_MESSAGE_TOKEN`
+/// an http or https address; unset, `VESPER_HUB_URL` stands in) and `VESPER_MESSAGE_TOKEN`
 /// (refusing one shorter than 32 characters, without repeating it), then opens (creating both) `$DATA_DIR/vesper.db` and seeds
 /// an empty database from the config (its Living room and its built-in template:
 /// `layout_from_config`). `None` without `DATA_DIR`: the server
@@ -171,9 +171,12 @@ pub fn hub_from_env(cfg: &Config) -> anyhow::Result<Option<hub_routes::Hub>> {
     }
     let secure = std::env::var("VESPER_COOKIE_SECURE").is_ok_and(|v| v == "1");
     let env = |k: &str| std::env::var(k).unwrap_or_default();
-    let panel_url =
-        hub_routes::panel_url_from(&env("VESPER_PANEL_URL"), &env("VESPER_WALL_URL"), secure)
-            .map_err(|e| anyhow::anyhow!(e))?;
+    let panel_url = hub_routes::panel_url_from(
+        &env("VESPER_PANEL_URL"),
+        &install::hub_url_from(|k| std::env::var(k).ok()).unwrap_or_default(),
+        secure,
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
     match &panel_url {
         Some(u) => log::info!("hub: claim cards send the owner to {u}"),
         None => log::info!("hub: VESPER_PANEL_URL is not set; claim cards show the code alone"),
@@ -339,7 +342,7 @@ mod tests {
         .unwrap();
         let l = layout_from_config(&cfg);
         assert_eq!(l.zones.strip, ["Asia/Tokyo"]);
-        // No coordinates: the city of the home zone when the wall knows it.
+        // No coordinates: the city of the home zone when the screen knows it.
         let home = l.home.unwrap();
         assert_eq!(
             (home.name.as_str(), home.zone.as_str()),

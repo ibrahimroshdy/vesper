@@ -3,7 +3,7 @@
 use base64::Engine;
 use sha2::{Digest, Sha256};
 
-/// 32 random bytes, base64url without padding: wall keys and session tokens.
+/// 32 random bytes, base64url without padding: screen keys and session tokens.
 pub fn random_token() -> String {
     let mut b = [0u8; 32];
     getrandom::fill(&mut b).expect("the OS random source is available");
@@ -24,7 +24,7 @@ pub fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// Letters and digits a person can read off a wall across a room: no I, O, 0 or 1.
+/// Letters and digits a person can read off a screen across a room: no I, O, 0 or 1.
 pub const CODE_ALPHABET: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /// Six characters from `CODE_ALPHABET` ("KQ7DXM").

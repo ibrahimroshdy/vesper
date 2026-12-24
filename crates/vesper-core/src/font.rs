@@ -41,10 +41,10 @@ pub fn invisible(c: char) -> bool {
     matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
 }
 
-/// Whether the wall can draw `c`: a plain space, or a visible character that every embedded
+/// Whether the screen can draw `c`: a plain space, or a visible character that every embedded
 /// weight has a glyph for (the fonts are Inter's Latin subset, so most of Western Europe's
 /// letters, not emoji, Arabic or CJK). The hub refuses a message with any other (W23), so the
-/// wall never draws an empty box where a letter should be.
+/// screen never draws an empty box where a letter should be.
 pub fn can_draw(c: char) -> bool {
     use std::sync::OnceLock;
     static FACES: OnceLock<[Font; 3]> = OnceLock::new();
@@ -62,7 +62,7 @@ fn all_have(faces: [&Font; 3], c: char) -> bool {
             && faces.iter().all(|f| f.has_glyph(c))
 }
 
-/// The characters of `text` the wall cannot draw (`can_draw`), each once, in the order they
+/// The characters of `text` the screen cannot draw (`can_draw`), each once, in the order they
 /// first appear.
 pub fn missing(text: &str) -> Vec<char> {
     let mut out: Vec<char> = Vec::new();
@@ -74,7 +74,7 @@ pub fn missing(text: &str) -> Vec<char> {
     out
 }
 
-/// Every character the wall can draw (`can_draw`), in code point order: what a message may hold.
+/// Every character the screen can draw (`can_draw`), in code point order: what a message may hold.
 pub fn drawable() -> Vec<char> {
     let black = Font::from_bytes(BLACK, FontSettings::default()).expect("embedded font parses");
     let mut out: Vec<char> = black
@@ -171,7 +171,7 @@ impl Fonts {
         }
     }
 
-    /// `text` as the wall draws it, so a reader never meets an empty box: a letter or sign the
+    /// `text` as the screen draws it, so a reader never meets an empty box: a letter or sign the
     /// fonts lack as its plain one (`plain`), anything else left out with the spaces, brackets
     /// and separators it leaves behind. Text the fonts have comes back as it is, not copied.
     pub fn shown<'t>(&self, text: &'t str) -> Cow<'t, str> {
@@ -396,7 +396,7 @@ mod tests {
         assert!(can_draw(' '));
     }
 
-    /// What the wall draws for letters it has no glyph for: the base letter, a plain sign, or
+    /// What the screen draws for letters it has no glyph for: the base letter, a plain sign, or
     /// nothing with the spaces around it tidied.
     #[test]
     fn letters_the_fonts_lack_are_drawn_plainly_or_left_out() {
@@ -433,7 +433,7 @@ mod tests {
             ("家庭聚餐", ""),
             ("Γιορτή", ""),
             ("🎂", ""),
-            // Spacing the wall means is left alone.
+            // Spacing the screen means is left alone.
             ("OFFLINE  12:15", "OFFLINE  12:15"),
         ] {
             assert_eq!(f.shown(text), drawn, "{text}");
@@ -441,7 +441,7 @@ mod tests {
         }
     }
 
-    /// Plain text is the wall's every second: it is drawn as it came, with nothing allocated.
+    /// Plain text is the screen's every second: it is drawn as it came, with nothing allocated.
     #[test]
     fn text_the_fonts_have_is_not_copied() {
         let f = Fonts::new();
@@ -466,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn every_glyph_the_wall_uses_exists() {
+    fn every_glyph_the_screen_uses_exists() {
         let mut f = Fonts::new();
         for ch in
             "0123456789:.,-+%°—−/ ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".chars()

@@ -43,15 +43,15 @@ check() {
 K_PLACE='["admin","country","lat","lon","name","zone"]'
 K_SYMBOL='["exchange","group","kind","name","quote","symbol"]'
 K_QUOTE='["at","changePct","price","source"]'
-K_LAYOUT='["custom","formats","home","markets","money","rotation","screens","theme","units","zones"]'
-K_DETAIL='["layout","name","rev","slug","updatedAt","walls"]'
-K_LISTED='["name","rev","slug","updatedAt","walls"]'
+K_LAYOUT='["custom","formats","home","markets","money","rotation","pages","theme","units","zones"]'
+K_DETAIL='["layout","name","rev","slug","updatedAt","screens"]'
+K_LISTED='["name","rev","slug","updatedAt","screens"]'
 K_SAVED='["appliedTo","rev","versionId"]'
 K_REGION='["h","id","size","w","x","y"]'
 K_TEMPLATE='["id","name","regions"]'
 K_SCREEN='["custom","id","name","regions","template"]'
 K_WIDGET='["fits","icon","kind","name","options","sizes"]'
-K_CHANGED='["before","rects","screen"]'
+K_CHANGED='["before","rects","page"]'
 K_RECT='["h","w","x","y"]'
 K_VERSION='["createdAt","id","layout","rev","summary"]'
 TYPES='["toggle","choice","multi","count","poster","place","places","symbol","symbols","checks","machines","prayers","dateFormat","text"]'
@@ -75,15 +75,15 @@ req GET /api/v1/auth/me
 # ---- catalog ----
 req GET /api/v1/catalog
 if [ "$CODE" = 200 ]; then
-  check "catalog: the keys the panel reads" '(["templates","screens","widgets","posters","dateFormats","clockFormats","temperatureUnits","zones","depths","screenPosters","dwell"] - keys) == []'
+  check "catalog: the keys the panel reads" '(["templates","pages","widgets","posters","dateFormats","clockFormats","temperatureUnits","zones","depths","pagePosters","dwell"] - keys) == []'
   check "catalog: templates { id, name, regions[{ id, x, y, w, h, size }] }" "all(.templates[]; (keys == $K_TEMPLATE) and all(.regions[]; keys == $K_REGION and (.size as \$s | $SIZES | index(\$s)) != null))"
-  check "catalog: screens { id, name, template, custom, regions{ kind, options } }" "all(.screens[]; keys == $K_SCREEN and all(.regions[]; keys == [\"kind\",\"options\"]))"
+  check "catalog: pages { id, name, template, custom, regions{ kind, options } }" "all(.pages[]; keys == $K_SCREEN and all(.regions[]; keys == [\"kind\",\"options\"]))"
   check "catalog: widgets { kind, name, icon, sizes, options, fits }" "all(.widgets[]; keys == $K_WIDGET)"
   check "catalog: every option has key, type, label, default, affects, and a type the panel draws" "all(.widgets[].options[]; has(\"key\") and has(\"type\") and has(\"label\") and has(\"default\") and has(\"affects\") and (.type as \$t | $TYPES | index(\$t)) != null)"
   check "catalog: fits per size, posters by id" 'all(.widgets[]; (.fits|keys) == (.sizes|sort) and all(.fits[][]; type == "string"))'
   check "catalog: posters { id, day, night }" 'all(.posters[]; keys == ["day","id","night"])'
   check "catalog: no weather or prayer widget has a place option (W1)" '[.widgets[] | select(.kind|test("^(weather|next-prayer|prayer-list)")) | .options[] | select(.type=="place")] == []'
-  echo "      $(jq -r '"\(.templates|length) templates, \(.screens|length) screens, \(.widgets|length) widgets"' "$WORK/body")"
+  echo "      $(jq -r '"\(.templates|length) templates, \(.pages|length) pages, \(.widgets|length) widgets"' "$WORK/body")"
 else
   fail "catalog: HTTP $CODE"
 fi
@@ -116,15 +116,15 @@ req GET "/api/v1/search/symbol?group=bogus"
 
 # ---- layouts ----
 req GET /api/v1/layouts
-[ "$CODE" = 200 ] && check "layouts: { items[{ slug, name, rev, walls, updatedAt }], total }" "(keys == [\"items\",\"total\"]) and all(.items[]; keys == $K_LISTED)" || fail "layouts: HTTP $CODE"
+[ "$CODE" = 200 ] && check "layouts: { items[{ slug, name, rev, screens, updatedAt }], total }" "(keys == [\"items\",\"total\"]) and all(.items[]; keys == $K_LISTED)" || fail "layouts: HTTP $CODE"
 SLUG="$(jq -r '.items[0].slug' "$WORK/body")"
 req GET "/api/v1/layouts/$SLUG"
-[ "$CODE" = 200 ] && check "layout: { slug, name, rev, layout, walls, updatedAt }, the layout with every v2 key" "keys == $K_DETAIL and (.layout|keys) == $K_LAYOUT" || fail "layout: HTTP $CODE"
+[ "$CODE" = 200 ] && check "layout: { slug, name, rev, layout, screens, updatedAt }, the layout with every v2 key" "keys == $K_DETAIL and (.layout|keys) == $K_LAYOUT" || fail "layout: HTTP $CODE"
 cp "$WORK/body" "$WORK/detail.json"
 REV0="$(jq -r .rev "$WORK/detail.json")"
 
 # A widget option, with the panel's words as the summary.
-jq '{baseRev: .rev, summary: "WEATHER: Rain off", layout: (.layout | .screens.weather.regions.tiles = {kind: "weather-tiles", options: {show: ["humidity","wind","hilo"]}})}' \
+jq '{baseRev: .rev, summary: "WEATHER: Rain off", layout: (.layout | .pages.weather.regions.tiles = {kind: "weather-tiles", options: {show: ["humidity","wind","hilo"]}})}' \
   "$WORK/detail.json" > "$WORK/put1.json"
 req PUT "/api/v1/layouts/$SLUG" "$WORK/put1.json"
 [ "$CODE" = 200 ] && check "save a widget option: { rev, versionId, appliedTo }" "keys == $K_SAVED and .rev == ($REV0 + 1)" || fail "save a widget option: HTTP $CODE"
@@ -136,13 +136,13 @@ jq --slurpfile p "$WORK/london.json" '{baseRev: .rev, layout: (.layout | .home =
 req PUT "/api/v1/layouts/$SLUG" "$WORK/put2.json"
 [ "$CODE" = 200 ] && pass "save the layout's place (home and zones.home)" || fail "save the layout's place: HTTP $CODE"
 req GET "/api/v1/layouts/$SLUG"
-check "the place reads back, and the option with it" '.layout.home.name == "London" and .layout.zones.home == .layout.home.zone and .layout.screens.weather.regions.tiles.options.show == ["humidity","wind","hilo"]'
+check "the place reads back, and the option with it" '.layout.home.name == "London" and .layout.zones.home == .layout.home.zone and .layout.pages.weather.regions.tiles.options.show == ["humidity","wind","hilo"]'
 cp "$WORK/body" "$WORK/detail.json"
 
 # A weather widget with a place of its own is refused at its dotted key (W1).
-jq '{baseRev: .rev, layout: (.layout | .screens.weather.regions.now = {kind: "weather-now", options: {place: .home}})}' "$WORK/detail.json" > "$WORK/put3.json"
+jq '{baseRev: .rev, layout: (.layout | .pages.weather.regions.now = {kind: "weather-now", options: {place: .home}})}' "$WORK/detail.json" > "$WORK/put3.json"
 req PUT "/api/v1/layouts/$SLUG" "$WORK/put3.json"
-[ "$CODE" = 422 ] && check "a weather place option is a 422 at its dotted key" '.key == "layout.screens.weather.regions.now.options.place"' || fail "weather place option: HTTP $CODE (want 422)"
+[ "$CODE" = 422 ] && check "a weather place option is a 422 at its dotted key" '.key == "layout.pages.weather.regions.now.options.place"' || fail "weather place option: HTTP $CODE (want 422)"
 
 # A stale rev is a 409.
 jq '{baseRev: 1, layout: .layout}' "$WORK/detail.json" > "$WORK/put4.json"
@@ -150,9 +150,9 @@ req PUT "/api/v1/layouts/$SLUG" "$WORK/put4.json"
 [ "$CODE" = 409 ] && pass "a stale rev is a 409" || fail "stale rev: HTTP $CODE (want 409)"
 
 # ---- preview with before= ----
-jq '.layout | .screens.weather.regions.tiles.options.show = ["humidity"]' "$WORK/detail.json" > "$WORK/draft.json"
+jq '.layout | .pages.weather.regions.tiles.options.show = ["humidity"]' "$WORK/detail.json" > "$WORK/draft.json"
 REV2="$(jq -r .rev "$WORK/detail.json")"
-req POST "/api/v1/layouts/$SLUG/preview.png?screen=weather&before=$REV2" "$WORK/draft.json"
+req POST "/api/v1/layouts/$SLUG/preview.png?page=weather&before=$REV2" "$WORK/draft.json"
 if [ "$CODE" = 200 ]; then
   grep -qi '^content-type: image/png' "$WORK/head" && pass "preview: a PNG" || fail "preview: not image/png"
   CH="$(grep -i '^x-vesper-changed:' "$WORK/head" | cut -d: -f2- | tr -d ' \r')"
@@ -164,7 +164,7 @@ if [ "$CODE" = 200 ]; then
 else
   fail "preview: HTTP $CODE"
 fi
-req POST "/api/v1/layouts/$SLUG/preview.png?screen=weather&before=99999" "$WORK/draft.json"
+req POST "/api/v1/layouts/$SLUG/preview.png?page=weather&before=99999" "$WORK/draft.json"
 [ "$CODE" = 404 ] && check "preview: an unknown before is a 404 at key before" '.key == "before"' || fail "preview (bad before): HTTP $CODE"
 
 # ---- versions ----
@@ -173,16 +173,16 @@ req GET "/api/v1/versions?layout=$SLUG"
 check "versions: the panel's words are the version's summary" "any(.items[]; .rev == $REV1 and .summary == \"WEATHER: Rain off\")"
 VID="$(jq -r ".items[] | select(.rev == $REV1) | .id" "$WORK/body")"
 req GET "/api/v1/versions/$VID/changed"
-[ "$CODE" = 200 ] && check "versions/{id}/changed: { rects, screen, before }" "keys == $K_CHANGED and (.screen|type) == \"string\" and (.before|type) == \"number\" and all(.rects[]; keys == $K_RECT) and (.rects|length) > 0" || fail "changed: HTTP $CODE"
+[ "$CODE" = 200 ] && check "versions/{id}/changed: { rects, page, before }" "keys == $K_CHANGED and (.page|type) == \"string\" and (.before|type) == \"number\" and all(.rects[]; keys == $K_RECT) and (.rects|length) > 0" || fail "changed: HTTP $CODE"
 FIRST="$(curl -s -b "$JAR" "$HUB/api/v1/versions?layout=$SLUG" | jq -r '.items | min_by(.rev) | .id')"
 req GET "/api/v1/versions/$FIRST/changed"
 [ "$CODE" = 200 ] && check "versions/{id}/changed: a layout's first has before null" '.before == null and .rects == []' || fail "changed (first): HTTP $CODE"
 req GET "/api/v1/versions/$VID"
 [ "$CODE" = 200 ] && check "version: the item and its content" "(keys - [\"snapshot\"]) == ($K_VERSION + [\"content\"] | sort) and (.content|keys) == $K_LAYOUT" || fail "version: HTTP $CODE"
 
-# ---- walls, snapshots, templates, sessions, export and import ----
-req GET /api/v1/walls
-[ "$CODE" = 200 ] && check "walls: { items, total, pending }" 'keys == ["items","pending","total"]' || fail "walls: HTTP $CODE"
+# ---- screens, snapshots, templates, sessions, export and import ----
+req GET /api/v1/screens
+[ "$CODE" = 200 ] && check "screens: { items, total, pending }" 'keys == ["items","pending","total"]' || fail "screens: HTTP $CODE"
 echo '{"name":"Smoke"}' > "$WORK/snap.json"
 req POST "/api/v1/versions/$VID/snapshot" "$WORK/snap.json"
 case "$CODE" in
@@ -200,9 +200,9 @@ CODE="$(curl -s -b "$JAR" -o "$WORK/export.yaml" -w '%{http_code}' "$HUB/api/v1/
 CODE="$(curl -s -b "$JAR" -X POST -H 'content-type: application/yaml' --data-binary "@$WORK/export.yaml" -o "$WORK/body" -w '%{http_code}' "$HUB/api/v1/import")"
 [ "$CODE" = 200 ] && check "import: the same file again changes nothing, counted as the panel reads it" '(keys == ["layouts","layoutsCreated","layoutsUpdated","snapshots","snapshotsAdded","templates","templatesCreated","templatesUpdated"]) and .layouts == 0' || fail "import: HTTP $CODE"
 
-# ---- display fit: a wall enrolled and claimed here with a TV's report, its settings, its
+# ---- display fit: a screen enrolled and claimed here with a TV's report, its settings, its
 # calibration, its mirror at the TV's shape; forgotten at the end ----
-WKEY="smoke-wall-key-$(date +%s)-display-fit"
+WKEY="smoke-screen-key-$(date +%s)-display-fit"
 jq -n --arg k "$WKEY" '{key: $k, version: "smoke",
   profile: {width: 1920, height: 1080, depth: "rgb", refreshSecs: 1, animated: true},
   display: {kind: "drm", connector: "HDMI-A-1", mode: {width: 1920, height: 1080, refreshHz: 60},
@@ -213,32 +213,32 @@ CODE="$(curl -s -X POST -H 'content-type: application/json' --data-binary "@$WOR
 WCODE="$(jq -r '.code // empty' "$WORK/body")"
 if [ "$CODE" = 200 ] && [ -n "$WCODE" ]; then
   jq -n --arg c "$WCODE" --arg l "$SLUG" '{code: $c, name: "Smoke TV", layout: $l}' > "$WORK/claim.json"
-  req POST /api/v1/walls/claim "$WORK/claim.json"
+  req POST /api/v1/screens/claim "$WORK/claim.json"
   WSLUG="$(jq -r '.slug // empty' "$WORK/body")"
-  [ "$CODE" = 201 ] && check "claim: the wall's display, and its settings at their defaults" '.display.connector == "HDMI-A-1" and .display.sizeMm.width == 1210 and .displaySettings == {mode: null, rotate: 0, edges: {top: 0, right: 0, bottom: 0, left: 0}, textScale: 100}' || fail "claim: HTTP $CODE"
+  [ "$CODE" = 201 ] && check "claim: the screen's display, and its settings at their defaults" '.display.connector == "HDMI-A-1" and .display.sizeMm.width == 1210 and .displaySettings == {mode: null, rotate: 0, edges: {top: 0, right: 0, bottom: 0, left: 0}, textScale: 100}' || fail "claim: HTTP $CODE"
   echo '{"display":{"mode":{"width":1280,"height":720,"refreshHz":60},"rotate":180,"edges":{"left":2.5},"textScale":130}}' > "$WORK/fit.json"
-  req PATCH "/api/v1/walls/$WSLUG" "$WORK/fit.json"
+  req PATCH "/api/v1/screens/$WSLUG" "$WORK/fit.json"
   [ "$CODE" = 200 ] && check "display settings: merged and kept" '.displaySettings.mode.width == 1280 and .displaySettings.rotate == 180 and .displaySettings.edges.left == 2.5 and .displaySettings.textScale == 130' || fail "display settings: HTTP $CODE"
   echo '{"display":{"edges":{"left":11}}}' > "$WORK/bad.json"
-  req PATCH "/api/v1/walls/$WSLUG" "$WORK/bad.json"
+  req PATCH "/api/v1/screens/$WSLUG" "$WORK/bad.json"
   [ "$CODE" = 422 ] && check "display settings: a bad edge is named by its dotted key" '.key == "display.edges.left"' || fail "display settings, bad edge: HTTP $CODE"
-  req POST "/api/v1/walls/$WSLUG/calibrate"
+  req POST "/api/v1/screens/$WSLUG/calibrate"
   [ "$CODE" = 200 ] && check "calibrate: calibrateUntil set" '(.calibrateUntil|type) == "string"' || fail "calibrate: HTTP $CODE"
-  CODE="$(curl -s -o "$WORK/mirror.png" -w '%{http_code}' -b "$JAR" "$HUB/api/v1/walls/$WSLUG/mirror.png")"
+  CODE="$(curl -s -o "$WORK/mirror.png" -w '%{http_code}' -b "$JAR" "$HUB/api/v1/screens/$WSLUG/mirror.png")"
   SIZE="$(od -An -tu1 -j16 -N8 "$WORK/mirror.png" | awk 'NR==1{print ($1*16777216+$2*65536+$3*256+$4) "x" ($5*16777216+$6*65536+$7*256+$8)}')"
   [ "$CODE" = 200 ] && [ "$SIZE" = "1280x720" ] && pass "mirror: the calibration card at the TV's shape ($SIZE)" || fail "mirror: HTTP $CODE, $SIZE"
-  req DELETE "/api/v1/walls/$WSLUG/calibrate"
+  req DELETE "/api/v1/screens/$WSLUG/calibrate"
   [ "$CODE" = 200 ] && check "calibrate: ended" '.calibrateUntil == null' || fail "end calibrate: HTTP $CODE"
-  req DELETE "/api/v1/walls/$WSLUG"
-  [ "$CODE" = 204 ] && pass "forget the smoke wall" || fail "forget the smoke wall: HTTP $CODE"
+  req DELETE "/api/v1/screens/$WSLUG"
+  [ "$CODE" = 204 ] && pass "forget the smoke screen" || fail "forget the smoke screen: HTTP $CODE"
 else
-  fail "enrol a wall for display fit: HTTP $CODE"
+  fail "enrol a screen for display fit: HTTP $CODE"
 fi
 
-# ---- the wall's data route, which the checks and machines pickers read (the owner's session;
-# with the hub on, nobody else but a claimed wall's key) ----
+# ---- the screen's data route, which the checks and machines pickers read (the owner's session;
+# with the hub on, nobody else but a claimed screen's key) ----
 CODE="$(curl -s -o "$WORK/body" -w '%{http_code}' "$HUB/api/v1/widgets")"
-[ "$CODE" = 401 ] && pass "widgets: 401 without a session or a wall key" || fail "widgets without a session: HTTP $CODE"
+[ "$CODE" = 401 ] && pass "widgets: 401 without a session or a screen key" || fail "widgets without a session: HTTP $CODE"
 CODE="$(curl -s -b "$JAR" -o "$WORK/body" -w '%{http_code}' "$HUB/api/v1/widgets")"
 [ "$CODE" = 200 ] && check "widgets: [{ id, ok, updatedAt, source, stale, payload }]" 'all(.[]; (["id","ok","payload","source","stale","updatedAt"] - keys) == [])' || fail "widgets: HTTP $CODE"
 echo "      checks: $(jq '[.[] | select(.id=="homelab") | .payload.checks // [] | length] | add // 0' "$WORK/body"), machines: $(jq '[.[] | select(.id=="cluster") | .payload // {} | ((.nodes // []) | length) + (if .proxmox then 1 else 0 end)] | add // 0' "$WORK/body") (empty when this hub has no Gatus or Prometheus)"

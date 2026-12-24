@@ -12,7 +12,7 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 use vesper_types::Layout;
 
-/// The template every hub ships with: today's wall.
+/// The template every hub ships with: today's screen.
 pub const BUILTIN_TEMPLATE: &str = "vesper-default";
 
 /// A row in the layouts list.
@@ -22,8 +22,8 @@ pub struct LayoutItem {
     pub slug: String,
     pub name: String,
     pub rev: u64,
-    /// Names of the walls using it.
-    pub walls: Vec<String>,
+    /// Names of the screens using it.
+    pub screens: Vec<String>,
     pub updated_at: String,
 }
 
@@ -35,7 +35,7 @@ pub struct LayoutInfo {
     pub name: String,
     pub rev: u64,
     pub layout: Layout,
-    pub walls: Vec<String>,
+    pub screens: Vec<String>,
     pub updated_at: String,
     #[serde(skip)]
     pub id: i64,
@@ -43,7 +43,7 @@ pub struct LayoutInfo {
     pub version_id: i64,
 }
 
-/// A change written: the layout's new revision, the version holding it, and how many walls
+/// A change written: the layout's new revision, the version holding it, and how many screens
 /// will pick it up on their next poll.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +70,9 @@ pub struct VersionItem {
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snapshot: Option<String>,
+    /// The agent that made it, by its key's name; absent when the owner did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -119,7 +122,7 @@ pub struct VersionFilter {
     pub page: Option<usize>,
 }
 
-/// The full check (vesper-core's widget registry: the layout's own rules, then every screen's
+/// The full check (vesper-core's widget registry: the layout's own rules, then every page's
 /// widgets, regions, options and posters), its key under `prefix`.
 fn validate(layout: &Layout, prefix: &str) -> Result<()> {
     vesper_core::widgets::validate(layout).map_err(|e| {
@@ -174,7 +177,7 @@ pub(crate) fn write_version(
         params![layout_id, rev, version_id, now],
     )?;
     let applied_to: i64 = tx.query_row(
-        "SELECT COUNT(*) FROM walls WHERE layout_id = ?1",
+        "SELECT COUNT(*) FROM screens WHERE layout_id = ?1",
         [layout_id],
         |r| r.get(0),
     )?;
@@ -185,9 +188,9 @@ pub(crate) fn write_version(
     })
 }
 
-fn wall_names(c: &Connection, layout_id: i64) -> Result<Vec<String>> {
+fn screen_names(c: &Connection, layout_id: i64) -> Result<Vec<String>> {
     let mut st =
-        c.prepare("SELECT name FROM walls WHERE layout_id = ?1 ORDER BY name COLLATE NOCASE")?;
+        c.prepare("SELECT name FROM screens WHERE layout_id = ?1 ORDER BY name COLLATE NOCASE")?;
     let rows = st.query_map([layout_id], |r| r.get(0))?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
@@ -220,7 +223,7 @@ pub(crate) fn layout_by_slug(c: &Connection, slug: &str) -> Result<LayoutInfo> {
         updated_at: iso(row.4),
         version_id: row.5,
         layout: layout_from_json(&row.6)?,
-        walls: wall_names(c, row.0)?,
+        screens: screen_names(c, row.0)?,
     })
 }
 
@@ -260,7 +263,7 @@ fn template_row(r: &rusqlite::Row) -> rusqlite::Result<TemplateItem> {
 }
 
 const VERSION_SELECT: &str = "SELECT v.id, l.slug, l.name, v.rev, v.summary, v.created_at,
-    (SELECT s.name FROM snapshots s WHERE s.version_id = v.id ORDER BY s.id DESC LIMIT 1)
+    (SELECT s.name FROM snapshots s WHERE s.version_id = v.id ORDER BY s.id DESC LIMIT 1), v.agent
     FROM versions v JOIN layouts l ON l.id = v.layout_id";
 
 fn version_row(r: &rusqlite::Row) -> rusqlite::Result<VersionItem> {
@@ -274,6 +277,7 @@ fn version_row(r: &rusqlite::Row) -> rusqlite::Result<VersionItem> {
         summary: r.get(4)?,
         created_at: iso(r.get(5)?),
         snapshot: r.get(6)?,
+        agent: r.get(7)?,
     })
 }
 
@@ -304,7 +308,7 @@ impl Store {
                             slug: r.get(1)?,
                             name: r.get(2)?,
                             rev: r.get::<_, i64>(3)? as u64,
-                            walls: Vec::new(),
+                            screens: Vec::new(),
                             updated_at: iso(r.get(4)?),
                         },
                     ))
@@ -312,7 +316,7 @@ impl Store {
                 .collect::<std::result::Result<_, _>>()?;
             let mut out = Vec::new();
             for (id, mut item) in rows {
-                item.walls = wall_names(c, id)?;
+                item.screens = screen_names(c, id)?;
                 out.push(item);
             }
             Ok((out, total as usize))
@@ -382,7 +386,7 @@ impl Store {
                 return Ok(Saved {
                     rev: cur.rev,
                     version_id: cur.version_id,
-                    applied_to: cur.walls.len(),
+                    applied_to: cur.screens.len(),
                 });
             }
             let line = match summary.map(str::trim).filter(|s| !s.is_empty()) {
@@ -409,16 +413,16 @@ impl Store {
         })
     }
 
-    /// Delete a layout and its history. Refused while a wall uses it.
+    /// Delete a layout and its history. Refused while a screen uses it.
     pub fn delete_layout(&self, slug: &str) -> Result<()> {
         self.with(|c| {
             let tx = c.transaction()?;
             let info = layout_by_slug(&tx, slug)?;
-            if !info.walls.is_empty() {
+            if !info.screens.is_empty() {
                 return Err(StoreError::Conflict(format!(
-                    "{} is in use by {}; point those walls at another layout first",
+                    "{} is in use by {}; point those screens at another layout first",
                     info.name,
-                    info.walls.join(", ")
+                    info.screens.join(", ")
                 )));
             }
             tx.execute("DELETE FROM layouts WHERE id = ?1", [info.id])?;
@@ -639,13 +643,13 @@ impl Store {
         })
     }
 
-    /// The live layout of every claimed wall, each layout once: what the hub keeps data for
+    /// The live layout of every claimed screen, each layout once: what the hub keeps data for
     /// (plan C5).
-    pub fn wall_layouts(&self) -> Result<Vec<Layout>> {
+    pub fn screen_layouts(&self) -> Result<Vec<Layout>> {
         self.with(|c| {
             let mut st = c.prepare(
                 "SELECT v.layout_json FROM layouts l JOIN versions v ON v.id = l.current_version_id
-                 WHERE EXISTS (SELECT 1 FROM walls w WHERE w.layout_id = l.id) ORDER BY l.id",
+                 WHERE EXISTS (SELECT 1 FROM screens w WHERE w.layout_id = l.id) ORDER BY l.id",
             )?;
             let rows: Vec<String> = st
                 .query_map([], |r| r.get(0))?
@@ -945,9 +949,12 @@ mod tests {
         )
         .unwrap();
         let t = s
-            .create_template("Night wall", TemplateFrom::Layout("living-room".into()))
+            .create_template("Night screen", TemplateFrom::Layout("living-room".into()))
             .unwrap();
-        assert_eq!((t.id, t.slug.as_str(), t.builtin), (2, "night-wall", false));
+        assert_eq!(
+            (t.id, t.slug.as_str(), t.builtin),
+            (2, "night-screen", false)
+        );
         assert_eq!(
             s.templates().unwrap()[0].slug,
             "vesper-default",
@@ -955,17 +962,17 @@ mod tests {
         );
         assert_eq!(
             s.template("2").unwrap().0.slug,
-            "night-wall",
+            "night-screen",
             "by number too"
         );
         // Later edits to the layout do not reach the template.
         s.save_layout("living-room", &Layout::default(), 2, None)
             .unwrap();
         assert_eq!(
-            s.template("night-wall").unwrap().1.theme,
+            s.template("night-screen").unwrap().1.theme,
             ThemeChoice::Night
         );
-        let saved = s.apply_template("night-wall", "living-room").unwrap();
+        let saved = s.apply_template("night-screen", "living-room").unwrap();
         assert_eq!(saved.rev, 4);
         assert_eq!(
             s.layout("living-room").unwrap().layout.theme,
@@ -973,19 +980,19 @@ mod tests {
         );
         assert_eq!(
             s.version(saved.version_id).unwrap().0.summary,
-            "Applied the template Night wall"
+            "Applied the template Night screen"
         );
         let t2 = s
-            .create_template("Night wall", TemplateFrom::Version(saved.version_id))
+            .create_template("Night screen", TemplateFrom::Version(saved.version_id))
             .unwrap();
-        assert_eq!(t2.slug, "night-wall-2");
+        assert_eq!(t2.slug, "night-screen-2");
         assert_eq!(
-            s.rename_template("night-wall", "Dark").unwrap().name,
+            s.rename_template("night-screen", "Dark").unwrap().name,
             "Dark"
         );
-        s.delete_template("night-wall").unwrap();
+        s.delete_template("night-screen").unwrap();
         assert!(matches!(
-            s.template("night-wall"),
+            s.template("night-screen"),
             Err(StoreError::NotFound(_))
         ));
     }
@@ -1031,10 +1038,10 @@ mod tests {
     }
 
     #[test]
-    fn delete_is_refused_while_a_wall_uses_the_layout() {
+    fn delete_is_refused_while_a_screen_uses_the_layout() {
         let (s, _) = store();
         s.create_layout("Spare", None).unwrap();
-        crate::store::walls::tests::claimed(&s, "key-a", "Kitchen", "living-room");
+        crate::store::screens::tests::claimed(&s, "key-a", "Kitchen", "living-room");
         let e = s.delete_layout("living-room").unwrap_err();
         assert!(
             matches!(&e, StoreError::Conflict(m) if m.contains("Kitchen")),
@@ -1045,17 +1052,20 @@ mod tests {
     }
 
     #[test]
-    fn wall_layouts_are_the_live_layouts_of_claimed_walls_once_each() {
+    fn screen_layouts_are_the_live_layouts_of_claimed_screens_once_each() {
         let (s, _) = store();
-        assert!(s.wall_layouts().unwrap().is_empty(), "no wall, no layout");
+        assert!(
+            s.screen_layouts().unwrap().is_empty(),
+            "no screen, no layout"
+        );
         s.create_layout("Desk", None).unwrap();
         s.create_layout("Spare", None).unwrap();
         let desk = edited(|l| l.money = vec!["BTC-USD".into()]);
         s.save_layout("desk", &desk, 1, None).unwrap();
-        crate::store::walls::tests::claimed(&s, "key-a", "Kitchen", "living-room");
-        crate::store::walls::tests::claimed(&s, "key-b", "Hall", "living-room");
-        crate::store::walls::tests::claimed(&s, "key-c", "Study", "desk");
-        let all = s.wall_layouts().unwrap();
+        crate::store::screens::tests::claimed(&s, "key-a", "Kitchen", "living-room");
+        crate::store::screens::tests::claimed(&s, "key-b", "Hall", "living-room");
+        crate::store::screens::tests::claimed(&s, "key-c", "Study", "desk");
+        let all = s.screen_layouts().unwrap();
         assert_eq!(all.len(), 2, "living room once, desk once, spare never");
         assert!(all.contains(&Layout::default()) && all.contains(&desk));
     }
@@ -1091,13 +1101,13 @@ mod tests {
     }
 
     #[test]
-    fn lists_search_by_name_and_count_the_walls() {
+    fn lists_search_by_name_and_count_the_screens() {
         let (s, _) = store();
         s.create_layout("Kitchen", None).unwrap();
-        crate::store::walls::tests::claimed(&s, "key-a", "Fridge", "kitchen");
+        crate::store::screens::tests::claimed(&s, "key-a", "Fridge", "kitchen");
         let (items, total) = s.layouts(Some("kit"), None).unwrap();
         assert_eq!(total, 1);
-        assert_eq!(items[0].walls, vec!["Fridge".to_string()]);
+        assert_eq!(items[0].screens, vec!["Fridge".to_string()]);
         assert_eq!(s.layouts(None, Some(2)).unwrap().0.len(), 0);
     }
 }

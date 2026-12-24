@@ -10,7 +10,7 @@ the newest **14** of each:
 
 | File | What | Restores |
 |---|---|---|
-| `vesper-YYYY-MM-DD.db` | A consistent copy of the whole database (`VACUUM INTO`) | Everything: walls and their keys, layouts, every version, snapshots, templates, sessions |
+| `vesper-YYYY-MM-DD.db` | A consistent copy of the whole database (`VACUUM INTO`) | Everything: screens and their keys, layouts, every version, snapshots, templates, sessions |
 | `vesper-YYYY-MM-DD.yaml` | The export: every layout, snapshot and template | The configuration, into any hub, by Import |
 
 A second run the same day replaces that day's files. In the image `BACKUP_DIR` is `/backups`: give
@@ -35,7 +35,7 @@ in the second. Stopping the hub (`docker stop`) puts everything in `vesper.db` a
 - **merged by name**: a layout with a known name gets a new version when it differs, an unknown
   one is created; templates the same, the built-in one left alone; a snapshot is added unless its
   layout already has the same one. Two of one name come back as two;
-- walls are not in the file: they stay as they are;
+- screens are not in the file: they stay as they are;
 - a file may be up to 32 MB.
 
 The YAML is Vesper's own format (`vesper: 1`), not the config file's. A config cannot be made
@@ -109,7 +109,7 @@ mount them. The helper runs as uid 1000, so the restored file keeps the hub's ow
 
 ### Then
 
-Walls keep drawing from their own disk copy meanwhile. A wall claimed after the copy was taken
+Screens keep drawing from their own disk copy meanwhile. A screen claimed after the copy was taken
 is not in it: it enrols again and shows a new claim code. Sessions in the copy come back with it.
 
 ### Panel calendars
@@ -131,15 +131,15 @@ On Kubernetes, read it from the helper pod [above](#kubernetes), which has both 
 Without it everything else is restored; those calendars say they cannot be read, and are added or
 signed in to again.
 
-A copy from before the first calendar was ever added does not know there was one, so a wall may
+A copy from before the first calendar was ever added does not know there was one, so a screen may
 keep showing the old events after it is restored. Add any calendar in the panel and remove it
-again: the walls let go of them at their next update.
+again: the screens let go of them at their next update.
 
 ## What is not backed up
 
 | What | Why |
 |---|---|
-| A wall's key and cache | A lost wall is claimed again in a minute |
+| A screen's key and cache | A lost screen is claimed again in a minute |
 | The password | It is only a hash, in the hub's environment: keep it with your other secrets, or make a new one |
 | The config | It is your file: keep it with your other config |
 | `secret.key` | With the copy, it would open the calendars' links and passwords: keep it apart ([panel calendars](#panel-calendars)) |

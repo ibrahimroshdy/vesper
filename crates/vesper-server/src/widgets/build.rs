@@ -14,7 +14,7 @@ pub fn build_widgets(cfg: &Config, http: Arc<dyn Http>, now: Clock) -> Vec<Widge
 }
 
 /// The same, with the markets widget fetching `tickers` (today's boards unless a caller says
-/// otherwise; the hub reads any other ticker a wall shows on its own, see `crate::data`).
+/// otherwise; the hub reads any other ticker a screen shows on its own, see `crate::data`).
 pub fn build_widgets_with(
     cfg: &Config,
     http: Arc<dyn Http>,

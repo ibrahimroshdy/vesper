@@ -1,5 +1,5 @@
-//! The whole panel as a wall drives it (spec "display fit"): the screens drawn into the safe area
-//! (the panel less the edges a TV's overscan crops), at the wall's text size, the margin the
+//! The whole panel as a screen drives it (spec "display fit"): the pages drawn into the safe area
+//! (the panel less the edges a TV's overscan crops), at the screen's text size, the margin the
 //! black of the bars, and the picture turned over for a screen hung upside down.
 //!
 //! `Panel` wraps a `Renderer` sized to the safe area. With no edges and no turn it is the renderer
@@ -9,7 +9,7 @@
 use crate::scene::{Damage, Model, Renderer};
 use vesper_types::DisplaySettings;
 
-/// What the panel needs from a wall's display settings.
+/// What the panel needs from a screen's display settings.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fit {
     /// Top, right, bottom, left, percent of the panel.
@@ -254,7 +254,7 @@ mod tests {
 
     fn model<'a>(l: &'a Layout, w: &'a WidgetSet) -> Model<'a> {
         let mut m = Model::new(1_793_000_000.0, l, w);
-        m.pin = Some(crate::scene::Screen::Now);
+        m.pin = Some(crate::scene::Page::Now);
         m
     }
 
@@ -279,7 +279,7 @@ mod tests {
         };
         assert_eq!(px(&p, 5, 5), [0, 0, 0], "the margin is black");
         assert_eq!(px(&p, 635, 395), [0, 0, 0]);
-        // The safe area holds the wall drawn at its own size.
+        // The safe area holds the screen drawn at its own size.
         let mut inner = Renderer::new(576, 360);
         inner.render(&model(&l, &w));
         let i = ((10 * 576 + 10) * 4) as usize;

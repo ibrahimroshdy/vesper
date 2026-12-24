@@ -1,5 +1,5 @@
-//! The choices the panel's editor offers, read from the same code the wall draws with (plan C4):
-//! the templates and their regions, the built-in screens with the widget in each region, every
+//! The choices the panel's editor offers, read from the same code the screen draws with (plan C4):
+//! the templates and their regions, the built-in pages with the widget in each region, every
 //! widget with its options and the posters it reads on per size (all from vesper-core's widget
 //! registry), and the layout-wide choices: poster colours and calendar marker colours (day and
 //! night, from the palette), date and clock formats with today's date as the example,
@@ -9,12 +9,12 @@ use chrono_tz::Tz;
 use serde_json::{json, Value};
 use vesper_core::format;
 use vesper_core::palette::{Palette, Rgb, Theme};
-use vesper_core::scene::Screen;
+use vesper_core::scene::Page;
 use vesper_core::timez;
 use vesper_core::widgets as registry;
 use vesper_types::{
     ClockFormat, DateFormat, MarkerColour, Poster, TempUnit, DEFAULT_DWELL_SECS, MAX_DWELL_SECS,
-    MAX_TICKERS, MIN_DWELL_SECS, SCREENS,
+    MAX_TICKERS, MIN_DWELL_SECS, PAGES,
 };
 
 fn hex(c: Rgb) -> String {
@@ -30,8 +30,8 @@ pub fn catalog(now: f64, home: Tz) -> Value {
     let day = Palette::at(Theme::Day.elevation(0.0));
     let night = Palette::at(Theme::Night.elevation(0.0));
     let l = timez::local(now, home);
-    // Which posters each screen can wear, by screen id.
-    let screen_posters: serde_json::Map<String, Value> = SCREENS
+    // Which posters each page can wear, by page id.
+    let page_posters: serde_json::Map<String, Value> = PAGES
         .iter()
         .map(|s| {
             let fits: Vec<&str> = Poster::ALL
@@ -79,7 +79,7 @@ pub fn catalog(now: f64, home: Tz) -> Value {
     let zones: Vec<&str> = chrono_tz::TZ_VARIANTS.iter().map(|z| z.name()).collect();
     let mut c = registry_part();
     let extra = json!({
-        "screenPosters": screen_posters,
+        "pagePosters": page_posters,
         "posters": posters,
         "markerColours": markers,
         "dateFormats": dates,
@@ -101,7 +101,7 @@ pub fn catalog(now: f64, home: Tz) -> Value {
 }
 
 /// The dates the owner picks by example (spec "Date and time and the top bar"): each a pattern,
-/// a weekday and a year, written out for today by the wall's own `format::date_line`.
+/// a weekday and a year, written out for today by the screen's own `format::date_line`.
 pub fn date_presets(l: &timez::Local) -> Vec<Value> {
     use vesper_types::WeekdayStyle::{Full, Off, Short};
     use DateFormat::*;
@@ -195,13 +195,13 @@ pub fn calendar_part() -> Value {
     })
 }
 
-/// The built-in screens: `{ id, name, template, custom: false, regions: { <region>: { kind,
+/// The built-in pages: `{ id, name, template, custom: false, regions: { <region>: { kind,
 /// options } } }`, options left to the widget's defaults.
-fn screens() -> Vec<Value> {
-    SCREENS
+fn pages() -> Vec<Value> {
+    PAGES
         .iter()
         .filter_map(|id| {
-            let (template, regions) = registry::screen_defaults(id)?;
+            let (template, regions) = registry::page_defaults(id)?;
             let regions: serde_json::Map<String, Value> = regions
                 .into_iter()
                 .map(|(r, (kind, options))| {
@@ -210,7 +210,7 @@ fn screens() -> Vec<Value> {
                 .collect();
             Some(json!({
                 "id": id,
-                "name": Screen::from_id(id).map(Screen::name).unwrap_or(id),
+                "name": Page::from_id(id).map(Page::name).unwrap_or(id),
                 "template": template,
                 "custom": false,
                 "regions": regions,
@@ -250,12 +250,12 @@ fn widgets() -> Vec<Value> {
 }
 
 /// The part of the catalog the panel draws its editor from and that does not move with the
-/// clock: templates, built-in screens, widgets and what "Your calendar" offers. Committed as `fixtures/hub/catalog.json` so
+/// clock: templates, built-in pages, widgets and what "Your calendar" offers. Committed as `fixtures/hub/catalog.json` so
 /// the panel's tests run against what the hub serves (`web/src/lib/hub-catalog.test.ts`).
 pub fn registry_part() -> Value {
     json!({
         "templates": registry::templates(),
-        "screens": screens(),
+        "pages": pages(),
         "widgets": widgets(),
         "calendar": calendar_part(),
     })
@@ -300,9 +300,9 @@ mod tests {
             json!({ "id": "blue", "day": "#4C8DFF", "night": "#7393D2" })
         );
         assert_eq!(c["markerColours"].as_array().unwrap().len(), 8);
-        assert_eq!(c["screens"][5]["id"], "markets");
-        assert_eq!(c["screenPosters"]["homelab"], json!([]));
-        assert_eq!(c["screenPosters"]["world"], json!(["blue"]));
+        assert_eq!(c["pages"][5]["id"], "markets");
+        assert_eq!(c["pagePosters"]["homelab"], json!([]));
+        assert_eq!(c["pagePosters"]["world"], json!(["blue"]));
         assert_eq!(
             c["dateFormats"][0],
             json!({ "id": "weekday-day-month", "example": "11 November 2026", "short": "11 Nov" })
@@ -369,11 +369,11 @@ mod tests {
     }
 
     #[test]
-    fn screens_are_the_built_in_ones_with_their_template_and_default_widgets() {
+    fn pages_are_the_built_in_ones_with_their_template_and_default_widgets() {
         let c = catalog(1_794_398_700.0, chrono_tz::Africa::Cairo);
-        let s = c["screens"].as_array().unwrap();
+        let s = c["pages"].as_array().unwrap();
         let ids: Vec<&str> = s.iter().map(|s| s["id"].as_str().unwrap()).collect();
-        assert_eq!(ids, SCREENS);
+        assert_eq!(ids, PAGES);
         let weather = &s[4];
         assert_eq!(
             (&weather["name"], &weather["template"], &weather["custom"]),

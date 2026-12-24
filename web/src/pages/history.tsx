@@ -1,16 +1,16 @@
 /**
  * History (spec B2 "History"; the History mockup): every change as a before and after pair of
- * the screen it changed, the changed area outlined on the after, grouped by day, newest first.
+ * the page it changed, the changed area outlined on the after, grouped by day, newest first.
  * One search field and one row of chips (all, snapshots, each layout); pages; all in the URL.
  * Restore and Save as snapshot on each pair; tap the pair for a compare slider with Restore,
  * Snapshot and Template, and what restoring would change against live.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useSnapshots, useVersion, useVersions, useWalls } from "../api";
+import { api, invalidateLayouts, useCatalog, useLayout, useLayouts, useSnapshots, useVersion, useVersions, useScreens } from "../api";
 import type { ChangedAnswer, Rect, VersionItem } from "../api/types";
 import { toPct } from "../lib/changed";
-import { ScreenPicture } from "../components/screen-picture";
+import { PagePicture } from "../components/page-picture";
 import { appliedWords } from "../components/use-apply";
 import { usePicture } from "../components/use-picture";
 import { Button, IconButton, PlainButton } from "../components/ui/button";
@@ -28,20 +28,20 @@ import { changes } from "../lib/diff";
 import { errorMessage } from "../lib/errors";
 import { dayKey, dayLabel, when } from "../lib/format";
 import { useListState, useUrlDetail } from "../lib/useUrlState";
-import { screenTitle } from "../lib/widgets";
+import { pageTitle } from "../lib/widgets";
 import { NameSheet } from "./layout";
 
 const SPEC = {
-  defaults: { q: "", layout: "", wall: "", kind: "" },
+  defaults: { q: "", layout: "", screen: "", kind: "" },
   allowed: { kind: ["snapshot"] },
 };
 
 export default function HistoryPage() {
   const { state, page, update } = useListState(SPEC);
   const layouts = useLayouts();
-  const walls = useWalls({});
-  const wallLayout = walls.data?.items.find((w) => w.slug === state.wall)?.layout.slug;
-  const layout = state.wall ? (wallLayout ?? "") : state.layout;
+  const screens = useScreens({});
+  const screenLayout = screens.data?.items.find((w) => w.slug === state.screen)?.layout.slug;
+  const layout = state.screen ? (screenLayout ?? "") : state.layout;
   const versions = useVersions({ layout, q: state.q, kind: state.kind as "" | "snapshot", page });
   const [open, setOpen] = useUrlDetail("version");
   const [snapshotOf, setSnapshotOf] = useState<number | null>(null);
@@ -63,14 +63,14 @@ export default function HistoryPage() {
       <div className="grid gap-2.5">
         <SearchField value={state.q} onChange={(q) => update({ q })} label="Search changes" />
         <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
-          <ChipButton current={!state.kind && !layout} onClick={() => update({ kind: "", layout: "", wall: "" })}>
+          <ChipButton current={!state.kind && !layout} onClick={() => update({ kind: "", layout: "", screen: "" })}>
             All
           </ChipButton>
           <ChipButton current={state.kind === "snapshot"} onClick={() => update({ kind: state.kind === "snapshot" ? "" : "snapshot" })}>
             Snapshots
           </ChipButton>
           {(layouts.data ?? []).map((l) => (
-            <ChipButton key={l.slug} current={layout === l.slug} onClick={() => update({ layout: layout === l.slug ? "" : l.slug, wall: "" })}>
+            <ChipButton key={l.slug} current={layout === l.slug} onClick={() => update({ layout: layout === l.slug ? "" : l.slug, screen: "" })}>
               {l.name}
             </ChipButton>
           ))}
@@ -143,7 +143,7 @@ function useRestore() {
 const useChanged = (id: number) =>
   useQuery<ChangedAnswer>({ queryKey: ["changed", id], queryFn: () => api.versionChanged(id), staleTime: Number.POSITIVE_INFINITY });
 
-/** One change: the screen it changed, before and after, the area outlined. */
+/** One change: the page it changed, before and after, the area outlined. */
 function Pair({
   v,
   live,
@@ -158,10 +158,10 @@ function Pair({
   onSnapshot: () => void;
 }) {
   const ch = useChanged(v.id);
-  const screen = ch.data?.screen ?? undefined;
+  const page = ch.data?.page ?? undefined;
   const beforeId = ch.data?.before ?? null;
-  const after = usePicture(["version", v.id, screen ?? ""], () => api.versionPreview(v.id, { screen }), ch.isSuccess);
-  const before = usePicture(["version", beforeId ?? 0, screen ?? ""], () => api.versionPreview(beforeId!, { screen }), ch.isSuccess && beforeId !== null);
+  const after = usePicture(["version", v.id, page ?? ""], () => api.versionPreview(v.id, { page }), ch.isSuccess);
+  const before = usePicture(["version", beforeId ?? 0, page ?? ""], () => api.versionPreview(beforeId!, { page }), ch.isSuccess && beforeId !== null);
   return (
     <li className="grid gap-2 border-b-2 border-ink pb-3">
       <PlainButton onClick={onOpen} aria-label={`${v.layout.name}: ${v.summary}. Compare`} className="grid grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)] items-center gap-1">
@@ -240,10 +240,10 @@ function CompareSheet({ id, onClose }: { id: number | null; onClose: () => void 
   const snapshots = useSnapshots();
   const snap = v.data ? snapshots.data?.find((x) => x.versionId === v.data!.id) : undefined;
   const ch = useQuery<ChangedAnswer>({ queryKey: ["changed", id], queryFn: () => api.versionChanged(id!), enabled: id !== null, staleTime: Number.POSITIVE_INFINITY });
-  const screen = ch.data?.screen ?? undefined;
+  const page = ch.data?.page ?? undefined;
   const beforeId = ch.data?.before ?? null;
-  const after = usePicture(["version", id ?? 0, screen ?? ""], () => api.versionPreview(id!, { screen }), id !== null && ch.isSuccess);
-  const before = usePicture(["version", beforeId ?? 0, screen ?? ""], () => api.versionPreview(beforeId!, { screen }), ch.isSuccess && beforeId !== null);
+  const after = usePicture(["version", id ?? 0, page ?? ""], () => api.versionPreview(id!, { page }), id !== null && ch.isSuccess);
+  const before = usePicture(["version", beforeId ?? 0, page ?? ""], () => api.versionPreview(beforeId!, { page }), ch.isSuccess && beforeId !== null);
 
   const dropSnapshot = async () => {
     if (!snap) return;
@@ -315,12 +315,12 @@ function CompareSheet({ id, onClose }: { id: number | null; onClose: () => void 
           </p>
           {beforeId !== null ? (
             <CompareSlider
-              label={`Before and after, ${screen && live.data ? screenTitle(live.data.layout, catalog.data, screen) : "the screen"}`}
+              label={`Before and after, ${page && live.data ? pageTitle(live.data.layout, catalog.data, page) : "the page"}`}
               before={img(before.url, "Before")}
               after={img(after.url, `Rev ${v.data.rev}`)}
             />
           ) : (
-            <ScreenPicture src={after.url} alt={`Rev ${v.data.rev}`} />
+            <PagePicture src={after.url} alt={`Rev ${v.data.rev}`} />
           )}
           <div className="grid gap-1.5">
             <h3 className="text-label">Restoring it changes</h3>

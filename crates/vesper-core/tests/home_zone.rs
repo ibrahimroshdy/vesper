@@ -1,6 +1,6 @@
-//! A hub whose config names only a zone: the wall stands in that zone's city, wherever it is,
+//! A hub whose config names only a zone: the screen stands in that zone's city, wherever it is,
 //! and in no city at all when the zone has none. Never in another zone's city.
-use vesper_core::scene::{Model, Renderer, Screen, TextBox};
+use vesper_core::scene::{Model, Page, Renderer, TextBox};
 use vesper_core::widgets::{self, fresh_layout};
 use vesper_core::{astro, calendar, format, geo, timez};
 use vesper_types::{DataKey, Layout, Rhythm, WidgetSet};
@@ -9,7 +9,7 @@ fn t(iso: &str) -> f64 {
     timez::parse_iso(iso).unwrap()
 }
 
-fn render(l: &Layout, w: &WidgetSet, s: Screen, now: f64, scale: f32) -> Vec<TextBox> {
+fn render(l: &Layout, w: &WidgetSet, s: Page, now: f64, scale: f32) -> Vec<TextBox> {
     let mut m = Model::new(now, l, w);
     m.rev = 1;
     m.pin = Some(s);
@@ -62,14 +62,14 @@ fn every_zone_of_the_tz_database_is_its_own_city() {
 }
 
 #[test]
-fn a_madrid_wall_tells_madrids_sun_and_spains_holidays() {
+fn a_madrid_screen_tells_madrids_sun_and_spains_holidays() {
     let now = t("2026-12-17T11:00:00Z");
     let l = fresh_layout(None, "Europe/Madrid");
     let none = WidgetSet::default();
     let tz = timez::zone("Europe/Madrid");
     let sun = astro::sun_day(timez::day_start(now, tz), 40.4, -3.683);
     let hm = |at: Option<f64>| format::local_hm(l.formats, &timez::local(at.unwrap(), tz));
-    let seen = words(&render(&l, &none, Screen::Now, now, 1.0));
+    let seen = words(&render(&l, &none, Page::Now, now, 1.0));
     for at in [hm(sun.sunrise), hm(sun.sunset)] {
         assert!(seen.contains(&at), "{at} is not in {seen:?}");
     }
@@ -103,7 +103,7 @@ fn a_zone_with_no_city_says_so_and_shows_no_other_citys_figures() {
                 "{needs:?}"
             );
             for scale in [1.0, 1.15, 1.3] {
-                for s in [Screen::Now, Screen::Sky, Screen::Weather] {
+                for s in [Page::Now, Page::Sky, Page::Weather] {
                     let seen = words(&render(&l, &none, s, now, scale));
                     assert!(
                         seen.join(" ").contains("No place set"),
@@ -117,7 +117,7 @@ fn a_zone_with_no_city_says_so_and_shows_no_other_citys_figures() {
                     }
                 }
                 // WORLD and AHEAD draw with no home on the map and no country's days.
-                for s in [Screen::World, Screen::Ahead] {
+                for s in [Page::World, Page::Ahead] {
                     let seen = words(&render(&l, &none, s, now, scale));
                     assert!(!seen.join(" ").to_uppercase().contains("CAIRO"), "{seen:?}");
                 }
@@ -134,7 +134,7 @@ fn without_a_place_the_colours_follow_the_clock() {
     let none = WidgetSet::default();
     let field = |iso: &str| {
         let mut m = Model::new(t(iso), &l, &none);
-        m.pin = Some(Screen::Sky);
+        m.pin = Some(Page::Sky);
         let mut r = Renderer::new(1280, 800);
         r.render(&m);
         let i = (120 * 1280 + 8) * 4;
@@ -152,7 +152,7 @@ fn now_names_a_zones_city_and_leaves_a_bare_offset_alone() {
     let line = |zone: &str| {
         let mut l = Layout::default();
         l.zones.home = zone.into();
-        words(&render(&l, &WidgetSet::default(), Screen::Now, now, 1.0))
+        words(&render(&l, &WidgetSet::default(), Page::Now, now, 1.0))
             .into_iter()
             .find(|w| w.contains("UTC"))
             .unwrap()

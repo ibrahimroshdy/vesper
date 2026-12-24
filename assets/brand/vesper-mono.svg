@@ -1,6 +1,6 @@
 <!-- Vesper — the evening star over a setting sun.
      One colour (currentColor): works as a favicon, an engraving, a stamp, on any ground.
-     Geometry is shared with the wall renderer (crates/vesper-core/src/scene/logo.rs):
+     Geometry is shared with the screen renderer (crates/vesper-core/src/scene/logo.rs):
      change one, change both. Grid 64x64. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="currentColor">
   <title>Vesper</title>

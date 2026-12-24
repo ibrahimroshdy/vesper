@@ -556,7 +556,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The day colours of the wall's markers (`vesper-core/src/palette.rs`), for the nearest match.
+/// The day colours of the screen's markers (`vesper-core/src/palette.rs`), for the nearest match.
 const MARKER_RGB: [(MarkerColour, [i32; 3]); 8] = [
     (MarkerColour::Blue, [0x4C, 0x8D, 0xFF]),
     (MarkerColour::Orange, [0xFF, 0x8A, 0x1F]),

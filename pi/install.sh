@@ -1,25 +1,25 @@
 #!/bin/sh
-# Vesper wall installer: turns a fresh Linux device with a screen into a wall.
+# Vesper screen installer: turns a fresh Linux device with a screen into a screen.
 #
 #   curl -fsSL http://<hub>:<port>/install | sudo sh
 #   curl -fsSL http://<hub>:<port>/install | sudo sh -s -- --name "Kitchen"
 #   sudo sh install.sh --uninstall
 #
-# The hub fills in its own address on the VESPER_WALL_URL line below when it serves
+# The hub fills in its own address on the VESPER_HUB_URL line below when it serves
 # this script. For a manual run, pass --hub URL or set VESPER_HUB.
 #
-# Idempotent: run it again to repair or update a wall. It never reboots.
+# Idempotent: run it again to repair or update a screen. It never reboots.
 # Test hook: VESPER_TEST_DISPLAY=png:/tmp/x skips the display check, draws to that
 # display, and, when systemd is not PID 1 (a container), prints the systemctl
 # commands instead of running them.
 set -eu
 
-VESPER_WALL_URL='@@VESPER_WALL_URL@@'
+VESPER_HUB_URL='@@VESPER_HUB_URL@@'
 
 BIN=/usr/local/bin/vesper
-UPDATER=/usr/local/bin/vesper-wall-update
+UPDATER=/usr/local/bin/vesper-screen-update
 STATE=/var/lib/vesper
-WALL_USER=vesper
+SCREEN_USER=vesper
 UNIT_DIR=/etc/systemd/system
 TOTAL=7
 
@@ -39,9 +39,9 @@ usage() {
 Usage: install.sh [--name "Kitchen"] [--hub URL]
        install.sh --uninstall
 
-  --name NAME   suggest a name for this wall (you can rename it in the panel)
-  --hub URL     the hub's wall address, for a manual run
-  --uninstall   remove the wall from this device and give the console back
+  --name NAME   suggest a name for this screen (you can rename it in the panel)
+  --hub URL     the hub's screen address, for a manual run
+  --uninstall   remove the screen from this device and give the console back
 USAGE
 }
 
@@ -87,25 +87,38 @@ sd() {
   fi
 }
 
+# A device set up before 0.7 has these units under the name vesper-wall. They keep working and
+# updating; a run of this script takes them away and writes its own.
+remove_old_units() {
+  if [ ! -e "$UNIT_DIR/vesper-wall.service" ] && [ ! -e /usr/local/bin/vesper-wall-update ]; then
+    return 0
+  fi
+  sd disable --now vesper-wall-update.timer 2>/dev/null || true
+  sd disable --now vesper-wall.service 2>/dev/null || true
+  rm -f "$UNIT_DIR/vesper-wall.service" "$UNIT_DIR/vesper-wall-update.service" \
+    "$UNIT_DIR/vesper-wall-update.timer" /usr/local/bin/vesper-wall-update
+}
+
 [ "$(id -u)" = 0 ] || die "this needs root. Run it with sudo, for example: curl -fsSL <hub>/install | sudo sh"
 
 # ---------------------------------------------------------------- uninstall
 
 if [ "$UNINSTALL" = 1 ]; then
-  say "[1/4] Stopping the wall."
-  sd disable --now vesper-wall-update.timer 2>/dev/null || true
-  sd disable --now vesper-wall.service 2>/dev/null || true
+  say "[1/4] Stopping the screen."
+  sd disable --now vesper-screen-update.timer 2>/dev/null || true
+  sd disable --now vesper-screen.service 2>/dev/null || true
 
   say "[2/4] Removing the units and the update helper."
-  rm -f "$UNIT_DIR/vesper-wall.service" "$UNIT_DIR/vesper-wall-update.service" \
-    "$UNIT_DIR/vesper-wall-update.timer" "$UPDATER"
+  rm -f "$UNIT_DIR/vesper-screen.service" "$UNIT_DIR/vesper-screen-update.service" \
+    "$UNIT_DIR/vesper-screen-update.timer" "$UPDATER"
+  remove_old_units
   sd daemon-reload
 
-  say "[3/4] Removing the binary, the wall's key and its user."
+  say "[3/4] Removing the binary, the screen's key and its user."
   rm -f "$BIN" "$BIN.new" "$BIN.prev"
   rm -rf "$STATE"
-  if id "$WALL_USER" >/dev/null 2>&1; then
-    userdel "$WALL_USER" 2>/dev/null || say "      could not remove the user $WALL_USER, remove it by hand with: userdel $WALL_USER"
+  if id "$SCREEN_USER" >/dev/null 2>&1; then
+    userdel "$SCREEN_USER" 2>/dev/null || say "      could not remove the user $SCREEN_USER, remove it by hand with: userdel $SCREEN_USER"
   fi
 
   say "[4/4] Giving the console back."
@@ -113,7 +126,7 @@ if [ "$UNINSTALL" = 1 ]; then
   sd start getty@tty1.service 2>/dev/null || true
 
   say ""
-  say "The wall is removed from this device. In the panel, open Walls and forget this wall"
+  say "The screen is removed from this device. In the panel, open Screens and forget this screen"
   say "so its entry goes away."
   exit 0
 fi
@@ -121,12 +134,12 @@ fi
 # ---------------------------------------------------------------- the hub
 
 case $HUB in
-  '') HUB=$VESPER_WALL_URL ;;
+  '') HUB=$VESPER_HUB_URL ;;
 esac
 case $HUB in
   @@*) die "this script has no hub address. Download it from your hub (curl -fsSL http://<hub>/install) or pass --hub http://<hub>:<port>." ;;
   http://*) ;;
-  https://*) die "the hub address '$HUB' starts with https://, and walls speak plain http to the hub. Use the hub's wall address, for example http://192.168.1.10:7900 (VESPER_WALL_URL on the hub)." ;;
+  https://*) die "the hub address '$HUB' starts with https://, and screens speak plain http to the hub. Use the hub's screen address, for example http://192.168.1.10:7900 (VESPER_HUB_URL on the hub)." ;;
   *) die "the hub address '$HUB' must start with http://, for example http://192.168.1.10:7900." ;;
 esac
 HUB=${HUB%/}
@@ -148,12 +161,12 @@ fi
 
 say "[1/$TOTAL] Checking this device and the hub."
 
-[ "$(uname -s)" = Linux ] || die "this installer runs on Linux, and this is $(uname -s). Use the browser wall instead: open $HUB/display."
+[ "$(uname -s)" = Linux ] || die "this installer runs on Linux, and this is $(uname -s). Use the browser screen instead: open $HUB/display."
 
 case $(uname -m) in
   aarch64 | arm64) ARCH=aarch64 ;;
   x86_64 | amd64) ARCH=x86_64 ;;
-  *) die "this device has the processor type $(uname -m), and walls run on aarch64 or x86_64. Use the browser wall instead: open $HUB/display." ;;
+  *) die "this device has the processor type $(uname -m), and screens run on aarch64 or x86_64. Use the browser screen instead: open $HUB/display." ;;
 esac
 
 if [ -n "$TEST_DISPLAY" ]; then
@@ -161,9 +174,9 @@ if [ -n "$TEST_DISPLAY" ]; then
   say "      test display: $DISPLAY_ARG"
 else
   DISPLAY_ARG=auto
-  # A desktop holds the screen: the wall would draw where nobody sees it.
+  # A desktop holds the screen: the screen would draw where nobody sees it.
   if systemctl is-active --quiet display-manager.service 2>/dev/null; then
-    die "a desktop is running on this device and holds its screen, so a wall cannot draw there. Use the browser wall instead: open $HUB/display in a browser on it. Or start without the desktop: sudo systemctl set-default multi-user.target, then reboot and run this again."
+    die "a desktop is running on this device and holds its screen, so a screen cannot draw there. Use the browser screen instead: open $HUB/display in a browser on it. Or start without the desktop: sudo systemctl set-default multi-user.target, then reboot and run this again."
   fi
   FOUND=
   for node in /dev/dri/card* /dev/fb0; do
@@ -172,12 +185,12 @@ else
       break
     fi
   done
-  [ -n "$FOUND" ] || die "no display was found (no /dev/dri/card* and no /dev/fb0). Connect a screen and reboot, then run this again, or use the browser wall: open $HUB/display."
+  [ -n "$FOUND" ] || die "no display was found (no /dev/dri/card* and no /dev/fb0). Connect a screen and reboot, then run this again, or use the browser screen: open $HUB/display."
   say "      display: $FOUND"
 fi
 
 if [ "$HAVE_SYSTEMD" != 1 ] && [ -z "$TEST_DISPLAY" ]; then
-  die "systemd is not running on this device, and the wall runs as a systemd service. Use Raspberry Pi OS Lite or Debian, or use the browser wall: open $HUB/display."
+  die "systemd is not running on this device, and the screen runs as a systemd service. Use Raspberry Pi OS Lite or Debian, or use the browser screen: open $HUB/display."
 fi
 
 command -v curl >/dev/null 2>&1 || die "curl is missing. Install it with: apt-get install -y curl ca-certificates"
@@ -189,13 +202,13 @@ say "      arch: $ARCH, hub: $HUB"
 
 # ---------------------------------------------------------------- 2 binary
 
-say "[2/$TOTAL] Downloading the wall program from the hub."
+say "[2/$TOTAL] Downloading the screen program from the hub."
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 curl -fsSL -m 120 -o "$TMP/vesper" "$HUB/kiosk/vesper?arch=$ARCH" \
-  || die "could not download the wall program from $HUB/kiosk/vesper?arch=$ARCH. Check the hub is running the latest release."
+  || die "could not download the screen program from $HUB/kiosk/vesper?arch=$ARCH. Check the hub is running the latest release."
 curl -fsSL -m 20 -o "$TMP/vesper.sha256" "$HUB/kiosk/vesper.sha256?arch=$ARCH" \
   || die "could not download the checksum from $HUB/kiosk/vesper.sha256?arch=$ARCH. Check the hub is running the latest release."
 
@@ -215,10 +228,10 @@ say "      installed $BIN ($VERSION)"
 
 # ---------------------------------------------------------------- 3 user
 
-say "[3/$TOTAL] Creating the wall's user and its folder."
+say "[3/$TOTAL] Creating the screen's user and its folder."
 
-if ! id "$WALL_USER" >/dev/null 2>&1; then
-  useradd --system --home-dir "$STATE" --no-create-home --shell /usr/sbin/nologin "$WALL_USER"
+if ! id "$SCREEN_USER" >/dev/null 2>&1; then
+  useradd --system --home-dir "$STATE" --no-create-home --shell /usr/sbin/nologin "$SCREEN_USER"
 fi
 # video and render open the display, tty lets the program switch the console to graphics.
 GROUPS_WANTED=
@@ -227,39 +240,39 @@ for g in video render tty; do
     GROUPS_WANTED=${GROUPS_WANTED:+$GROUPS_WANTED,}$g
   fi
 done
-[ -z "$GROUPS_WANTED" ] || usermod -aG "$GROUPS_WANTED" "$WALL_USER"
+[ -z "$GROUPS_WANTED" ] || usermod -aG "$GROUPS_WANTED" "$SCREEN_USER"
 mkdir -p "$STATE"
-chown "$WALL_USER:$WALL_USER" "$STATE"
+chown "$SCREEN_USER:$SCREEN_USER" "$STATE"
 chmod 0700 "$STATE"
-say "      user $WALL_USER in $GROUPS_WANTED, folder $STATE"
+say "      user $SCREEN_USER in $GROUPS_WANTED, folder $STATE"
 
 # ---------------------------------------------------------------- 4 service
 
-say "[4/$TOTAL] Writing the wall service."
+say "[4/$TOTAL] Writing the screen service."
 
 EXEC="$BIN kiosk --hub $HUB --state $STATE --display $DISPLAY_ARG"
 if [ -n "$NAME" ]; then
   EXEC="$EXEC --suggest-name \"$NAME\""
 fi
 
-# StandardInput=tty would send the wall's own words to the screen it draws over, so its output
+# StandardInput=tty would send the screen's own words to the screen it draws over, so its output
 # goes to the journal by name.
 #
 # MemoryMax is a ceiling for a leak, not a budget. DRM master: the first opener of the
 # card node becomes master when nothing else holds it. If the log says set_crtc was
 # refused, step 7 switches User= to root, the one documented fallback.
-cat > "$UNIT_DIR/vesper-wall.service" <<UNIT_FILE
+cat > "$UNIT_DIR/vesper-screen.service" <<UNIT_FILE
 [Unit]
-Description=Vesper wall
+Description=Vesper screen
 After=network-online.target
 Wants=network-online.target
 Conflicts=getty@tty1.service
 
 [Service]
 Type=simple
-User=$WALL_USER
+User=$SCREEN_USER
 SupplementaryGroups=video render tty
-ExecStartPre=+/usr/bin/chown $WALL_USER:tty /dev/tty1
+ExecStartPre=+/usr/bin/chown $SCREEN_USER:tty /dev/tty1
 ExecStartPre=+/usr/bin/chmod 660 /dev/tty1
 ExecStart=$EXEC
 StandardInput=tty
@@ -276,8 +289,8 @@ Nice=5
 [Install]
 WantedBy=multi-user.target
 UNIT_FILE
-chmod 0644 "$UNIT_DIR/vesper-wall.service"
-say "      $UNIT_DIR/vesper-wall.service"
+chmod 0644 "$UNIT_DIR/vesper-screen.service"
+say "      $UNIT_DIR/vesper-screen.service"
 
 # ---------------------------------------------------------------- 5 updates
 
@@ -296,17 +309,17 @@ trap 'rm -rf "\$TMP"' EXIT
 curl -fsS -m 20 -o "\$TMP/want" "\$HUB/kiosk/vesper.sha256?arch=\$ARCH"
 WANT=\$(awk 'NR == 1 { print \$1 }' "\$TMP/want")
 case \$WANT in
-  *[!0-9a-f]* | '') echo "vesper-wall: the hub sent no checksum, nothing changed"; exit 1 ;;
+  *[!0-9a-f]* | '') echo "vesper-screen: the hub sent no checksum, nothing changed"; exit 1 ;;
 esac
 HAVE=\$(sha256sum "\$BIN" | awk '{ print \$1 }')
 if [ "\$WANT" = "\$HAVE" ]; then
-  echo "vesper-wall: already current"
+  echo "vesper-screen: already current"
   exit 0
 fi
 curl -fsS -m 120 -o "\$TMP/vesper" "\$HUB/kiosk/vesper?arch=\$ARCH"
 GOT=\$(sha256sum "\$TMP/vesper" | awk '{ print \$1 }')
 if [ "\$GOT" != "\$WANT" ]; then
-  echo "vesper-wall: the download does not match the hub's checksum, nothing changed"
+  echo "vesper-screen: the download does not match the hub's checksum, nothing changed"
   exit 1
 fi
 chmod 0755 "\$TMP/vesper"
@@ -314,31 +327,31 @@ chmod 0755 "\$TMP/vesper"
 cp -f "\$BIN" "\$BIN.prev"
 install -m 0755 "\$TMP/vesper" "\$BIN.new"
 mv -f "\$BIN.new" "\$BIN"
-systemctl restart vesper-wall.service
+systemctl restart vesper-screen.service
 sleep 8
-if ! systemctl is-active --quiet vesper-wall.service; then
-  echo "vesper-wall: the new program did not stay up, putting the previous one back"
+if ! systemctl is-active --quiet vesper-screen.service; then
+  echo "vesper-screen: the new program did not stay up, putting the previous one back"
   mv -f "\$BIN.prev" "\$BIN"
-  systemctl restart vesper-wall.service
+  systemctl restart vesper-screen.service
   exit 1
 fi
-echo "vesper-wall: updated"
+echo "vesper-screen: updated"
 UPDATE_SCRIPT
 chmod 0755 "$UPDATER"
 
-cat > "$UNIT_DIR/vesper-wall-update.service" <<'UNIT_FILE'
+cat > "$UNIT_DIR/vesper-screen-update.service" <<'UNIT_FILE'
 [Unit]
-Description=Update the Vesper wall program from the hub
+Description=Update the Vesper screen program from the hub
 After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/vesper-wall-update
+ExecStart=/usr/local/bin/vesper-screen-update
 UNIT_FILE
 
-cat > "$UNIT_DIR/vesper-wall-update.timer" <<'UNIT_FILE'
+cat > "$UNIT_DIR/vesper-screen-update.timer" <<'UNIT_FILE'
 [Unit]
-Description=Check the hub for a new Vesper wall program
+Description=Check the hub for a new Vesper screen program
 
 [Timer]
 OnBootSec=3min
@@ -348,11 +361,11 @@ RandomizedDelaySec=60
 [Install]
 WantedBy=timers.target
 UNIT_FILE
-say "      $UPDATER and vesper-wall-update.timer"
+say "      $UPDATER and vesper-screen-update.timer"
 
 # ---------------------------------------------------------------- 6 name
 
-say "[6/$TOTAL] Naming this wall."
+say "[6/$TOTAL] Naming this screen."
 if [ -n "$NAME" ]; then
   say "      suggested name: $NAME (you can rename it in the panel)"
 else
@@ -361,46 +374,47 @@ fi
 
 # ---------------------------------------------------------------- 7 start
 
-say "[7/$TOTAL] Starting the wall."
+say "[7/$TOTAL] Starting the screen."
 
+remove_old_units
 sd daemon-reload
-# The wall takes the first console, so the login prompt there has to go. Run at that console,
-# this script loses its terminal the moment the prompt stops: so the wall and its updates are
-# enabled first, the hang-up is ignored, and the prompt is only disabled here. The wall's own
+# The screen takes the first console, so the login prompt there has to go. Run at that console,
+# this script loses its terminal the moment the prompt stops: so the screen and its updates are
+# enabled first, the hang-up is ignored, and the prompt is only disabled here. The screen's own
 # start stops it (Conflicts= in its unit).
-sd enable vesper-wall.service
-sd enable --now vesper-wall-update.timer
+sd enable vesper-screen.service
+sd enable --now vesper-screen-update.timer
 trap '' HUP
 sd disable getty@tty1.service
 say "      this screen's login prompt goes away now, so get in over SSH from here on."
-say "      If the prompt comes back instead of the wall, log in there and run:"
-say "      journalctl -u vesper-wall -n 30 --no-pager"
-sd restart --no-block vesper-wall.service
+say "      If the prompt comes back instead of the screen, log in there and run:"
+say "      journalctl -u vesper-screen -n 30 --no-pager"
+sd restart --no-block vesper-screen.service
 
 if [ "$HAVE_SYSTEMD" = 1 ]; then
   sleep 8
-  if ! systemctl is-active --quiet vesper-wall.service; then
-    say "      the wall did not stay up as $WALL_USER, trying once as root (the display may need DRM master)"
-    journalctl -u vesper-wall -n 8 --no-pager || true
-    sed -i "s/^User=$WALL_USER\$/User=root/" "$UNIT_DIR/vesper-wall.service"
+  if ! systemctl is-active --quiet vesper-screen.service; then
+    say "      the screen did not stay up as $SCREEN_USER, trying once as root (the display may need DRM master)"
+    journalctl -u vesper-screen -n 8 --no-pager || true
+    sed -i "s/^User=$SCREEN_USER\$/User=root/" "$UNIT_DIR/vesper-screen.service"
     sd daemon-reload
-    sd restart --no-block vesper-wall.service
+    sd restart --no-block vesper-screen.service
     sleep 8
   fi
-  if ! systemctl is-active --quiet vesper-wall.service; then
-    journalctl -u vesper-wall -n 12 --no-pager || true
-    sd disable --now vesper-wall.service vesper-wall-update.timer || true
+  if ! systemctl is-active --quiet vesper-screen.service; then
+    journalctl -u vesper-screen -n 12 --no-pager || true
+    sd disable --now vesper-screen.service vesper-screen-update.timer || true
     sd enable --now getty@tty1.service || true
-    die "the wall would not start, even as root. Its last log lines are above. $HUB/docs/walls/troubleshooting/ says what they mean. Fix the cause and run this again; the login prompt is back on the screen."
+    die "the screen would not start, even as root. Its last log lines are above. $HUB/docs/screens/troubleshooting/ says what they mean. Fix the cause and run this again; the login prompt is back on the screen."
   fi
 else
-  say "      (test: the wall would be running now)"
+  say "      (test: the screen would be running now)"
 fi
 
 say ""
-# The wall keeps its layout only while the hub knows it.
+# The screen keeps its layout only while the hub knows it.
 if [ -s "$STATE/layout.json" ]; then
-  say "Done. This wall is claimed already, and this screen shows its layout."
+  say "Done. This screen is claimed already, and this screen shows its layout."
 else
-  say "Done. This screen now shows a claim code. Open the panel, Walls, Claim, and type it."
+  say "Done. This screen now shows a claim code. Open the panel, Screens, Claim, and type it."
 fi

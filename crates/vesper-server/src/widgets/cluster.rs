@@ -289,7 +289,7 @@ async fn read_proxmox(p: &Prom<'_>) -> Result<Option<HostStat>, String> {
 pub async fn read_cluster(http: &dyn Http, base: &str) -> Result<ClusterPayload, String> {
     let p = Prom { http, base };
     let nodes = read_nodes(&p).await?;
-    // None at all: no Kubernetes here, or no kube-state-metrics. The wall then shows no pods.
+    // None at all: no Kubernetes here, or no kube-state-metrics. The screen then shows no pods.
     let pods_total = p.count(Q_PODS_TOTAL).await?.unwrap_or(0);
     let pods_running = p.count(Q_PODS_RUNNING).await?.unwrap_or(0);
     let bad_phase = p.count(Q_PODS_BAD_PHASE).await?.unwrap_or(0);
@@ -474,7 +474,7 @@ mod tests {
     }
 
     /// Prometheus with node_exporter and no kube-state-metrics: the machines, and a total of
-    /// none, which a wall takes for no pods to speak of (never "0 of 0").
+    /// none, which a screen takes for no pods to speak of (never "0 of 0").
     #[tokio::test]
     async fn without_kubernetes_the_machines_are_still_read() {
         let http = fake(|q| q.contains("kube_").then(|| body(EMPTY)).flatten());

@@ -1,4 +1,4 @@
-//! Holidays (spec 2026-11-12-vesper-your-calendar), read and assembled per wall:
+//! Holidays (spec 2026-11-12-vesper-your-calendar), read and assembled per screen:
 //!
 //! - a country's public holidays from Nager.Date (`GET /api/v4/Holidays/{CC}/{year}`, docs at
 //!   nagerholidays.com/api and its OpenAPI `openapi/community-v4.json`, read 2026-11-12): only
@@ -8,7 +8,7 @@
 //! - the Christian days, worked out by `vesper_core::holidays`;
 //! - market closures from the curated `closures.yaml`.
 //!
-//! Each read is one keyed fetch shared by every wall (`crate::data`); [`assemble`] makes a wall's
+//! Each read is one keyed fetch shared by every screen (`crate::data`); [`assemble`] makes a screen's
 //! list from them and its layout.
 
 use crate::cache::{iso, ok_widget};
@@ -24,7 +24,7 @@ pub const NAGER: &str = "Nager.Date";
 pub const ALADHAN: &str = "Aladhan";
 /// Every country Nager.Date has public holidays for: `[{ countryCode, name }]`.
 pub const NAGER_COUNTRIES: &str = "https://nagerholidays.com/api/v4/Countries/Available";
-/// How far ahead a wall's list reaches, in days.
+/// How far ahead a screen's list reaches, in days.
 pub const AHEAD_DAYS: i64 = 400;
 
 /// One country's public holidays for one year.
@@ -268,7 +268,7 @@ pub fn exchange_of_market(market: &str) -> Option<&'static str> {
     }
 }
 
-/// What one wall's list is made of.
+/// What one screen's list is made of.
 pub struct Parts<'a> {
     /// `YYYY-MM-DD` at the layout's place.
     pub today: &'a str,
@@ -284,7 +284,7 @@ pub struct Parts<'a> {
     pub now: DateTime<Utc>,
 }
 
-/// One wall's holidays: every kind it asks for, merged (`vesper_core::holidays::merge`), from
+/// One screen's holidays: every kind it asks for, merged (`vesper_core::holidays::merge`), from
 /// yesterday to `AHEAD_DAYS` ahead. As old as its oldest read and stale when any read is; the
 /// countries without a list are named in `missing`.
 pub fn assemble(p: Parts) -> WidgetData<Value> {
@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn a_walls_list_merges_every_kind_inside_its_window() {
+    fn a_screens_list_merges_every_kind_inside_its_window() {
         let eg = PublicRead {
             country: "EG".into(),
             covered: true,
@@ -710,7 +710,7 @@ mod tests {
             .items
             .iter()
             .any(|h| h.name == "Eid al-Adha" && h.expected));
-        // No EGX closures: EGX is not on this wall's boards.
+        // No EGX closures: EGX is not on this screen's boards.
         assert!(!p.items.iter().any(|h| h.exchange.as_deref() == Some("EGX")));
     }
 }

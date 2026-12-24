@@ -1,5 +1,5 @@
 //! The host widget: the machine running the process (with the hub on, the hub's
-//! machine, never a wall's; HOMELAB calls it "Hub"). Everything is read from /proc and /sys,
+//! machine, never a screen's; HOMELAB calls it "Hub"). Everything is read from /proc and /sys,
 //! never a library. A missing source is `null`, never a guess: on macOS or in a CI
 //! container they are simply absent and the payload degrades to nulls.
 
@@ -109,7 +109,7 @@ pub fn read_host(src: &HostSources, hostname: &str) -> HostPayload {
 
 pub fn widget(src: HostSources, now: Clock) -> WidgetDef {
     let hostname = read_hostname(&src.proc_dir);
-    // 30 s: load and memory never need to twitch on a wall.
+    // 30 s: load and memory never need to twitch on a screen.
     WidgetDef::new("host", "system", Duration::from_secs(30), move || {
         let r = ok_widget("host", "system", now(), read_host(&src, &hostname));
         async move { r }

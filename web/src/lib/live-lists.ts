@@ -1,6 +1,6 @@
 /**
  * Checks, machines, calendar feeds and photo sources, from the data the panel already has: the
- * wall's own widgets route (`GET /api/v1/widgets`), the homelab widget's Gatus checks, the cluster
+ * screen's own widgets route (`GET /api/v1/widgets`), the homelab widget's Gatus checks, the cluster
  * widget's nodes and Proxmox host, the calendar widget's feeds and the photos widget's sources. The hub has no search route for them yet; nothing
  * here is made up, and a widget that is missing or failed gives an empty list.
  */

@@ -43,7 +43,7 @@ export function listedOnPage() {
 
 test('the code reads the variables we expect it to find at all', () => {
   const code = readByCode();
-  for (const n of ['DATA_DIR', 'VESPER_PASSWORD_HASH', 'VESPER_WALL_URL', 'PORT']) assert.ok(code.has(n), `${n} not found in crates/`);
+  for (const n of ['DATA_DIR', 'VESPER_PASSWORD_HASH', 'VESPER_HUB_URL', 'PORT']) assert.ok(code.has(n), `${n} not found in crates/`);
 });
 
 test('every variable the code reads is on the environment page', () => {

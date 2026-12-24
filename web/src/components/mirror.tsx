@@ -1,6 +1,6 @@
 /**
- * The mirror: what a wall is drawing right now, one frame a second while it is on screen.
- * The picture keeps the wall's own shape (16:10 for the wall's 1280 by 800).
+ * The mirror: what a screen is drawing right now, one frame a second while it is on screen.
+ * The picture keeps the screen's own shape (16:10 for the screen's 1280 by 800).
  */
 import { useLiveImage } from "../lib/live-image";
 import { cn } from "../lib/utils";

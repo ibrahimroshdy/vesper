@@ -12,7 +12,7 @@ import { checkOption, valueChips } from "./widgets";
 
 const fixture = (n: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/live/${n}`, import.meta.url), "utf8")) as WidgetData;
 
-describe("checks and machines from the widgets the wall already gets", () => {
+describe("checks and machines from the widgets the screen already gets", () => {
   const widgets = [fixture("homelab-gatus.json"), fixture("cluster.json")];
   it("every Gatus check with its group and whether it is up", () => {
     const c = checksFrom(widgets);
@@ -71,7 +71,7 @@ describe("calendar feeds from the calendar widget (W17)", () => {
   it("the Agenda's options read as words", () => {
     const cat = mockCatalog(Date.parse("2026-10-22T10:00:00Z"));
     const def = cat.widgets.find((w) => w.kind === "agenda")!;
-    const ctx = { layout: defaultLayout(), catalog: cat, screen: "ahead" };
+    const ctx = { layout: defaultLayout(), catalog: cat, page: "ahead" };
     expect(valueChips(def, { kind: "agenda", options: {} }, ctx)).toContain("All feeds");
     expect(valueChips(def, { kind: "agenda", options: { feeds: ["Work"] } }, ctx)).toContain("Work");
     expect(valueChips(def, { kind: "agenda", options: { feeds: ["Work", "School"] } }, ctx)).toContain("2 feeds");

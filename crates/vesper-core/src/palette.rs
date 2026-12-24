@@ -75,7 +75,7 @@ pub struct Palette {
     pub photo: u8,
 }
 
-/// Which look the wall wears. `Auto` follows the sun at the local time; the others pin it.
+/// Which look the screen wears. `Auto` follows the sun at the local time; the others pin it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Theme {
     #[default]
@@ -241,7 +241,7 @@ impl Palette {
         }
     }
 
-    /// The message card's field and its text (W23): amber, the wall's colour for "look at
+    /// The message card's field and its text (W23): amber, the screen's colour for "look at
     /// this", with the ink every other field carries. Both clear the text floor at every hour
     /// (`every_text_pairing_clears_its_floor_at_every_hour`).
     pub fn message(&self) -> (Rgb, Rgb) {
@@ -262,7 +262,7 @@ impl Palette {
 mod tests {
     use super::*;
 
-    /// Every (background, text) pair the wall draws.
+    /// Every (background, text) pair the screen draws.
     fn pairs(p: &Palette) -> Vec<(&'static str, Rgb, Rgb)> {
         vec![
             ("ink on paper", p.paper, p.ink),

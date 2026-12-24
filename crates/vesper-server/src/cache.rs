@@ -4,7 +4,7 @@
 //!
 //! Stale-on-error (same contract as the Node server's cache.ts): a failed read
 //! keeps the LAST GOOD payload with its ORIGINAL `updatedAt`, flagged
-//! `stale: true` with the error. The screen never claims a stale number was
+//! `stale: true` with the error. The page never claims a stale number was
 //! just fetched, and never shows a value no upstream returned. A widget that
 //! has never read successfully reads "never": epoch timestamp, null payload.
 //!

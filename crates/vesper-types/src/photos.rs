@@ -4,11 +4,11 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What the hub's photo sources hold, as the panel and the walls see it.
+/// What the hub's photo sources hold, as the panel and the screens see it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhotosPayload {
-    /// Photos ready to show, every source together. A screen of photos with none leaves the
+    /// Photos ready to show, every source together. A page of photos with none leaves the
     /// rotation.
     pub count: u32,
     /// One entry per configured source, in the config's order (Immich, then the folder).

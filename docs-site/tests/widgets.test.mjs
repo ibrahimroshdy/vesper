@@ -26,7 +26,7 @@ const built = (path) => {
 test('the catalog is not empty', () => {
   assert.ok(catalog.widgets.length > 0);
   assert.ok(catalog.templates.length > 0);
-  assert.ok(catalog.screens.length > 0);
+  assert.ok(catalog.pages.length > 0);
 });
 
 test('every catalog widget has a page that names every option', () => {
@@ -54,7 +54,7 @@ test('the index pages list every widget and template', () => {
   for (const t of catalog.templates) assert.ok(templates.includes(`${prefix}/templates/${t.id}/`), `templates index misses ${t.id}`);
 });
 
-test('every built-in screen is on the Screens page', () => {
-  const html = built('screens');
-  for (const s of catalog.screens) assert.ok(html.includes(`>${s.name}</h2>`), `Screens misses ${s.name}`);
+test('every built-in page is on the Pages page', () => {
+  const html = built('pages');
+  for (const s of catalog.pages) assert.ok(html.includes(`>${s.name}</h2>`), `Pages misses ${s.name}`);
 });

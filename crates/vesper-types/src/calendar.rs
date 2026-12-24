@@ -54,7 +54,7 @@ pub struct Calendar {
 pub enum Rhythm {
     #[default]
     Prayer,
-    /// Sunrise, golden hour, sunset and the daylight left, worked out on the wall.
+    /// Sunrise, golden hour, sunset and the daylight left, worked out on the screen.
     Sun,
     Off,
 }
@@ -63,7 +63,7 @@ pub enum Rhythm {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Instead {
-    /// On NOW (and on screens made on the phone).
+    /// On NOW (and on pages made on the phone).
     pub now: String,
     /// On SKY.
     pub sky: String,
@@ -232,7 +232,7 @@ pub fn is_country_code(s: &str) -> bool {
     s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase())
 }
 
-// ── the holidays a wall is sent ────────────────────────────────────────────
+// ── the holidays a screen is sent ────────────────────────────────────────────
 
 /// What kind of day a holiday is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -252,7 +252,7 @@ fn is_one(n: &u32) -> bool {
     *n == 1
 }
 
-/// One holiday on the wall.
+/// One holiday on the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Holiday {
@@ -292,7 +292,7 @@ impl Holiday {
     }
 }
 
-/// The holidays a wall shows, assembled by the hub from its layout.
+/// The holidays a screen shows, assembled by the hub from its layout.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HolidaysPayload {

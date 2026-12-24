@@ -53,21 +53,21 @@ fn enums_use_their_wire_spellings() {
 fn structs_are_camel_case() {
     rt(
         Slot {
-            screen: "sky".into(),
+            page: "sky".into(),
             enabled: true,
             dwell: 20,
             colour: Some(Poster::Pink),
         },
-        json!({"screen": "sky", "enabled": true, "dwell": 20, "colour": "pink"}),
+        json!({"page": "sky", "enabled": true, "dwell": 20, "colour": "pink"}),
     );
     rt(
         Slot {
-            screen: "now".into(),
+            page: "now".into(),
             enabled: false,
             dwell: 14,
             colour: None,
         },
-        json!({"screen": "now", "enabled": false, "dwell": 14, "colour": null}),
+        json!({"page": "now", "enabled": false, "dwell": 14, "colour": null}),
     );
     rt(
         Formats {
@@ -98,14 +98,14 @@ fn structs_are_camel_case() {
 }
 
 #[test]
-fn the_default_layout_is_todays_wall() {
+fn the_default_layout_is_todays_screen() {
     let l = Layout::default();
-    let screens: Vec<&str> = l.rotation.iter().map(|s| s.screen.as_str()).collect();
+    let pages: Vec<&str> = l.rotation.iter().map(|s| s.page.as_str()).collect();
     assert_eq!(
-        screens,
+        pages,
         ["now", "homelab", "world", "sky", "weather", "markets", "money", "ahead"]
     );
-    assert_eq!(screens, SCREENS);
+    assert_eq!(pages, PAGES);
     assert!(l
         .rotation
         .iter()
@@ -148,7 +148,7 @@ fn a_layout_round_trips_and_missing_fields_take_the_defaults() {
     for key in ["rotation", "theme", "formats", "zones", "markets", "money"] {
         assert!(v.get(key).is_some(), "{key} on the wire");
     }
-    assert_eq!(v["rotation"][5]["screen"], "money");
+    assert_eq!(v["rotation"][5]["page"], "money");
     assert_eq!(serde_json::from_value::<Layout>(v).unwrap(), l);
     // An older hub, or a hand-written file, may leave fields out.
     let partial: Layout = serde_json::from_value(json!({"theme": "deep"})).unwrap();
@@ -176,38 +176,37 @@ fn key(f: impl FnOnce(&mut Layout)) -> String {
 }
 
 #[test]
-fn validate_names_an_unknown_screen() {
+fn validate_names_an_unknown_page() {
     assert_eq!(
-        key(|l| l.rotation[2].screen = "radar".into()),
-        "rotation[2].screen"
+        key(|l| l.rotation[2].page = "radar".into()),
+        "rotation[2].page"
     );
     // Ids are the lowercase wire names, nothing looser.
     assert_eq!(
-        key(|l| l.rotation[0].screen = "NOW".into()),
-        "rotation[0].screen"
+        key(|l| l.rotation[0].page = "NOW".into()),
+        "rotation[0].page"
     );
 }
 
 #[test]
-fn validate_names_a_duplicate_screen() {
+fn validate_names_a_duplicate_page() {
     assert_eq!(
-        key(|l| l.rotation[4].screen = "sky".into()),
-        "rotation[4].screen"
+        key(|l| l.rotation[4].page = "sky".into()),
+        "rotation[4].page"
     );
 }
 
 #[test]
-fn validate_wants_one_screen_on() {
+fn validate_wants_one_page_on() {
     assert_eq!(
         key(|l| l.rotation.iter_mut().for_each(|s| s.enabled = false)),
         "rotation"
     );
     assert_eq!(key(|l| l.rotation.clear()), "rotation");
-    // One is enough, and screens may be left out altogether.
+    // One is enough, and pages may be left out altogether.
     assert_eq!(
         check(|l| {
-            l.rotation
-                .retain(|s| s.screen == "sky" || s.screen == "now");
+            l.rotation.retain(|s| s.page == "sky" || s.page == "now");
             l.rotation[0].enabled = false;
         }),
         Ok(())
@@ -231,7 +230,7 @@ fn validate_keeps_the_homelab_its_status_colour() {
 }
 
 #[test]
-fn validate_rejects_a_poster_that_fails_its_screen() {
+fn validate_rejects_a_poster_that_fails_its_page() {
     // The sky arc is drawn in ink straight onto the field: ink cannot be read on blue by day.
     assert!(!Poster::Blue.fits("sky"));
     assert_eq!(
@@ -291,7 +290,7 @@ fn validate_reports_the_first_problem() {
 }
 
 #[test]
-fn a_layout_answers_for_its_screens() {
+fn a_layout_answers_for_its_pages() {
     let mut l = Layout::default();
     l.rotation[3].dwell = 30;
     l.rotation[3].colour = Some(Poster::Paper);

@@ -1,7 +1,7 @@
 #!/bin/sh
 # The installer typed at the device's own keyboard: an Ubuntu 24.04 container with systemd,
 # a login on a real tty1, and the fake hub. The login's terminal goes away in step 7, and the
-# wall has to come up all the same, now and after a reboot. Run by hand (it is privileged and
+# screen has to come up all the same, now and after a reboot. Run by hand (it is privileged and
 # takes the Docker machine's tty1, so CI does not run it). Needs Docker and python3:
 #   sh pi/tests/tty1.sh
 set -eu
@@ -57,15 +57,15 @@ is() { # is "when" unit "active enabled"
   if [ "$got" = "$3" ]; then echo "ok    $1: $2 is $3"; else echo "FAIL  $1: $2 is $got, not $3"; fail=1; fi
 }
 look() {
-  is "$1" vesper-wall.service "active enabled"
-  is "$1" vesper-wall-update.timer "active enabled"
+  is "$1" vesper-screen.service "active enabled"
+  is "$1" vesper-screen-update.timer "active enabled"
   is "$1" getty@tty1.service "inactive disabled"
 }
 look "after the install"
-if docker exec "$NAME" journalctl -u vesper-wall --no-pager | grep -qF ABCDEF; then
-  echo "ok    the wall's output is in the journal"
+if docker exec "$NAME" journalctl -u vesper-screen --no-pager | grep -qF ABCDEF; then
+  echo "ok    the screen's output is in the journal"
 else
-  echo "FAIL  the wall's output is in the journal"
+  echo "FAIL  the screen's output is in the journal"
   fail=1
 fi
 docker restart "$NAME" >/dev/null

@@ -89,7 +89,7 @@ test("iCloud: a refused password, then tick, rename, add, and the account goes w
   await ticks.nth(1).click();
   await expect(sheet(page).getByText("At most 16 characters; this is 18")).toBeVisible();
   await expect(sheet(page).getByRole("button", { name: "Add 2 calendars" })).toBeDisabled();
-  await sheet(page).getByLabel("Name on the walls").nth(1).fill("Shared");
+  await sheet(page).getByLabel("Name on the screens").nth(1).fill("Shared");
   await expectNoEllipsis(page);
   await shot(page, "calendars-sign-in");
   await sheet(page).getByRole("button", { name: "Add 2 calendars" }).click();

@@ -40,7 +40,7 @@ export function Pager({
   page: number;
   total: number;
   onPage: (p: number) => void;
-  /** "walls": the words say "1 wall", or "21 to 40 of 52 walls". */
+  /** "screens": the words say "1 screen", or "21 to 40 of 52 screens". */
   noun: string;
 }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

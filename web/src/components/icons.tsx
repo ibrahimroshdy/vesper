@@ -1,6 +1,6 @@
 /**
  * The panel's glyphs, hand-drawn in one file: square caps and mitred joins, so they read as
- * the wall's signage rather than a rounded icon set. Each is `currentColor`, 24-unit grid.
+ * the screen's signage rather than a rounded icon set. Each is `currentColor`, 24-unit grid.
  */
 import type { SVGProps } from "react";
 
@@ -90,10 +90,10 @@ export const Rail = (p: P) => (
   </svg>
 );
 
-/** Tab glyphs: a wall, a stack of layouts, a clock face for history, a sliders mark. */
+/** Tab glyphs: a screen, a stack of layouts, a clock face for history, a sliders mark. */
 export function NavGlyph({ to, ...p }: P & { to: string }) {
   switch (to) {
-    case "/walls":
+    case "/screens":
       return (
         <svg {...base(p)}>
           <path d="M3 5h18v11H3zM8 20h8M12 16v4" />

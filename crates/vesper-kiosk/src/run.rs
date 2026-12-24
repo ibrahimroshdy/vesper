@@ -1,8 +1,8 @@
 //! The main loop: render once per second (every ~66 ms during the dusk/dawn
 //! bloom), present only what changed, never block on the network.
 //!
-//! Without `--hub` the wall polls one server's `/api/v1/widgets` as it always has. With it, the
-//! wall belongs to a hub (`crate::hub`): it enrols, shows its claim code, then draws the layout
+//! Without `--hub` the screen polls one server's `/api/v1/widgets` as it always has. With it, the
+//! screen belongs to a hub (`crate::hub`): it enrols, shows its claim code, then draws the layout
 //! and data the hub gives it, and starts from its disk copy when the hub is away.
 
 use crate::display::{Display, PngDir};
@@ -36,18 +36,18 @@ pub struct Options {
     /// Only for `Png` (a real display reports its own size).
     pub size: (u32, u32),
     pub poll: Duration,
-    /// Seconds each screen stays up (whole seconds, at least 1).
+    /// Seconds each page stays up (whole seconds, at least 1).
     pub dwell: u32,
-    /// Hold one screen instead of rotating.
-    pub pin: Option<vesper_core::scene::Screen>,
+    /// Hold one page instead of rotating.
+    pub pin: Option<vesper_core::scene::Page>,
     /// Follow the sun, or pin day / night / deep.
     pub theme: vesper_core::palette::Theme,
     /// Stop after this many frames (tests, `--frames`).
     pub max_frames: Option<u64>,
     /// Belong to this hub (`http://host:port`) instead of polling `endpoint`. The hub's layout
-    /// then replaces the one `dwell` and `theme` describe, once the wall is claimed.
+    /// then replaces the one `dwell` and `theme` describe, once the screen is claimed.
     pub hub: Option<String>,
-    /// Where a hub wall keeps its key and its last layout and data.
+    /// Where a hub screen keeps its key and its last layout and data.
     pub state: PathBuf,
     /// Sent with the enrolment: the name the installer was given.
     pub suggested_name: Option<String>,
@@ -112,7 +112,7 @@ fn open_display(choice: &DisplayChoice, size: (u32, u32)) -> Result<Box<dyn Disp
 }
 
 impl Options {
-    /// The layout the flags describe: today's wall, every screen staying `dwell`, in `theme`.
+    /// The layout the flags describe: today's screen, every page staying `dwell`, in `theme`.
     /// The server's zones are folded in by the poller.
     pub fn layout(&self) -> Layout {
         Layout {
@@ -122,18 +122,18 @@ impl Options {
     }
 }
 
-/// When the screen on now came up, for the heartbeat's `screenSince`.
+/// When the page on now came up, for the heartbeat's `pageSince`.
 #[derive(Debug, Default)]
-struct ScreenSince {
-    on: Option<(vesper_core::scene::Screen, i64)>,
+struct PageSince {
+    on: Option<(vesper_core::scene::Page, i64)>,
     since: f64,
 }
 
-impl ScreenSince {
-    /// A rotating screen came up at the start of its turn; a held one (pinned, or the no-signal
+impl PageSince {
+    /// A rotating page came up at the start of its turn; a held one (pinned, or the no-signal
     /// card) when it was first drawn.
     fn update(&mut self, sch: &vesper_core::scene::Schedule, now: f64) -> f64 {
-        let on = Some((sch.screen, sch.index));
+        let on = Some((sch.page, sch.index));
         if self.on != on {
             let held = sch.slide.is_none() && sch.phase >= sch.dwell;
             self.since = if held { now } else { now - sch.phase };
@@ -143,7 +143,7 @@ impl ScreenSince {
     }
 }
 
-/// Drive the screen the way the hub now says: a new mode first (the display falls back to the
+/// Drive the page the way the hub now says: a new mode first (the display falls back to the
 /// screen's best when it will not set, and says so), then the panel fitted to the size it ended
 /// up at, its edges, its turn and its text size. The next heartbeat carries what happened.
 fn apply(
@@ -163,7 +163,7 @@ fn apply(
     panel.set(w, h, Fit::from(&s.settings));
 }
 
-/// The photo visits a wall holds: what it draws now (the photo up, and the one sliding out
+/// The photo visits a screen holds: what it draws now (the photo up, and the one sliding out
 /// while it slides), and the next one while that leaves room: never more than two (W31).
 pub fn photo_want(v: &PhotoVisits) -> Vec<i64> {
     let mut want = v.drawn.clone();
@@ -178,7 +178,7 @@ pub fn run(opts: Options, stop: Arc<AtomicBool>) -> Result<()> {
     let base =
         http::parse_url(opts.hub.as_deref().unwrap_or(&opts.endpoint)).map_err(|e| anyhow!(e))?;
     let mut display = open_display(&opts.display, opts.size).context("opening the display")?;
-    // On a real display, stop the kernel console drawing over the wall.
+    // On a real display, stop the kernel console drawing over the screen.
     #[cfg(target_os = "linux")]
     let _vt = (!matches!(opts.display, DisplayChoice::Png(_)))
         .then(crate::vt::GraphicsVt::enter)
@@ -186,7 +186,7 @@ pub fn run(opts: Options, stop: Arc<AtomicBool>) -> Result<()> {
     let (w, h) = display.size();
     let endpoint = opts.hub.clone().unwrap_or_else(|| opts.endpoint.clone());
     let mut panel = Panel::new(w, h, Fit::default());
-    // The settings the screen is driven with now (the hub's, once they arrive).
+    // The settings the display is driven with now (the hub's, once they arrive).
     let mut applied = vesper_types::DisplaySettings::default();
 
     let shared = Arc::new(Mutex::new(Shared::with_layout(opts.layout())));
@@ -227,7 +227,7 @@ pub fn run(opts: Options, stop: Arc<AtomicBool>) -> Result<()> {
         }
     };
 
-    let mut since = ScreenSince::default();
+    let mut since = PageSince::default();
     let mut frames = 0u64;
     let started = poll::unix_now();
     while !stop.load(Ordering::Relaxed) {
@@ -248,8 +248,8 @@ pub fn run(opts: Options, stop: Arc<AtomicBool>) -> Result<()> {
                 link,
                 version: Some(&opts.version),
                 endpoint: &endpoint,
-                wall: match &s.wall {
-                    hub::WallStatus::Claimed { name, .. } => Some(name.as_str()),
+                screen: match &s.screen {
+                    hub::ScreenStatus::Claimed { name, .. } => Some(name.as_str()),
                     _ => None,
                 },
                 pin: opts.pin,
@@ -258,7 +258,7 @@ pub fn run(opts: Options, stop: Arc<AtomicBool>) -> Result<()> {
             };
             // What the rotation is on (the heartbeat reports it), then any card over it.
             let sch = schedule(&model);
-            let showing = (sch.screen.id(), since.update(&sch, now));
+            let showing = (sch.page.id(), since.update(&sch, now));
             model.card = hub::card(&s, &endpoint, now);
             let want = photo_want(&photo_visits(&model));
             let damage = panel.render(&model);
@@ -305,11 +305,11 @@ pub fn run(opts: Options, stop: Arc<AtomicBool>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vesper_core::scene::{schedule, Screen};
+    use vesper_core::scene::{schedule, Page};
     use vesper_types::{ThemeChoice, WidgetSet};
 
     #[test]
-    fn a_wall_holds_the_photo_it_draws_and_the_next_never_more_than_two() {
+    fn a_screen_holds_the_photo_it_draws_and_the_next_never_more_than_two() {
         use vesper_core::photo::ANY;
         let v = |drawn: Vec<i64>, next: Option<i64>| PhotoVisits { drawn, next };
         assert_eq!(photo_want(&v(vec![10], Some(12))), [10, 12]);
@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn the_flags_build_the_layout() {
         let o = Options::default();
-        assert_eq!(o.layout(), Layout::default(), "no flags: today's wall");
+        assert_eq!(o.layout(), Layout::default(), "no flags: today's screen");
         let o = Options {
             dwell: 5,
             theme: vesper_core::palette::Theme::Deep,
@@ -350,9 +350,9 @@ mod tests {
         [d[i], d[i + 1], d[i + 2]]
     }
 
-    /// `--hub`: the wall makes its key, enrols with its display's size, and shows the code.
+    /// `--hub`: the screen makes its key, enrols with its display's size, and shows the code.
     #[test]
-    fn a_hub_wall_enrols_and_shows_its_claim_code() {
+    fn a_hub_screen_enrols_and_shows_its_claim_code() {
         use crate::hub::tests::{fake, pending, state_dir};
         let hub = fake(pending());
         let state = state_dir("run-claim");
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(
             body["display"],
             serde_json::json!({"kind": "png", "mode": {"width": 640, "height": 400, "refreshHz": 0}, "modes": []}),
-            "the wall says what it read about its screen"
+            "the screen says what it read about its display"
         );
         // The claim card's field is the day yellow.
         assert_eq!(pixel(&out.join("frame.png"), 20, 380), [0xFF, 0xD4, 0x00]);
@@ -388,7 +388,7 @@ mod tests {
 
     /// `--hub`, claimed: the hub's layout is drawn and the heartbeat carries the display's size.
     #[test]
-    fn a_claimed_hub_wall_draws_and_reports() {
+    fn a_claimed_hub_screen_draws_and_reports() {
         use crate::hub::tests::{claimed, fake, state_dir};
         let hub = fake(claimed(None));
         let state = state_dir("run-claimed");
@@ -402,7 +402,7 @@ mod tests {
         };
         run(o, Arc::new(AtomicBool::new(false))).unwrap();
         let beat: serde_json::Value =
-            serde_json::from_str(&hub.reqs("POST", "/api/v1/wall/heartbeat")[0].body).unwrap();
+            serde_json::from_str(&hub.reqs("POST", "/api/v1/screen/heartbeat")[0].body).unwrap();
         assert_eq!(
             (beat["width"].as_u64(), beat["height"].as_u64()),
             (Some(640), Some(400))
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(beat["rev"], 7);
         assert_eq!(beat["display"]["kind"], "png");
         assert_eq!(beat["display"]["mode"]["width"], 640);
-        assert!(vesper_core::scene::Screen::from_id(beat["screen"].as_str().unwrap()).is_some());
+        assert!(vesper_core::scene::Page::from_id(beat["page"].as_str().unwrap()).is_some());
 
         assert!(state.join("layout.json").exists() && state.join("widgets.json").exists());
     }
@@ -418,16 +418,16 @@ mod tests {
     /// The owner's settings fit the frame: a 10% left edge on a screen hung upside down puts the
     /// black margin on the right of the picture the panel gets.
     #[test]
-    fn a_claimed_wall_draws_fitted_to_its_settings() {
+    fn a_claimed_screen_draws_fitted_to_its_settings() {
         use crate::hub::tests::{claimed_fitted, fake, state_dir};
         let settings = serde_json::json!({"rotate": 180, "edges": {"left": 10}});
         let hub = fake(claimed_fitted(settings.clone()));
         let state = state_dir("run-fitted");
         let out = state_dir("run-fitted-png");
-        // The last state on disk, as a wall that has run before starts from.
+        // The last state on disk, as a screen that has run before starts from.
         std::fs::create_dir_all(&state).unwrap();
         let cached = serde_json::json!({
-            "wall": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
+            "screen": {"id": 3, "slug": "kitchen", "name": "Kitchen"},
             "layout": Layout::default(),
             "rev": 7,
             "displaySettings": settings,
@@ -458,12 +458,12 @@ mod tests {
         }
     }
 
-    /// `screenSince`: when the rotation moved to the screen on now (a held screen: when it was
+    /// `pageSince`: when the rotation moved to the page on now (a held page: when it was
     /// first drawn), unchanged from frame to frame while it stays.
     #[test]
-    fn screen_since_is_when_the_screen_came_up() {
+    fn page_since_is_when_the_page_came_up() {
         let (l, w) = (Layout::default(), vesper_types::WidgetSet::default());
-        let mut track = ScreenSince::default();
+        let mut track = PageSince::default();
         let at = |now: f64, pin| {
             let mut m = Model::new(now, &l, &w);
             m.pin = pin;
@@ -478,14 +478,14 @@ mod tests {
             track.update(&at(turn + 14.5, None), turn + 14.5),
             turn + 14.0
         );
-        // Held on one screen: the first frame that drew it.
-        let pin = Some(vesper_core::scene::Screen::Sky);
+        // Held on one page: the first frame that drew it.
+        let pin = Some(vesper_core::scene::Page::Sky);
         assert_eq!(track.update(&at(base, pin), base), base);
         assert_eq!(track.update(&at(base + 40.0, pin), base + 40.0), base);
     }
 
     #[test]
-    fn no_hub_is_the_wall_as_before() {
+    fn no_hub_is_the_screen_as_before() {
         let o = Options::default();
         assert_eq!(o.hub, None);
         assert_eq!(o.state, PathBuf::from("/var/lib/vesper"));
@@ -494,9 +494,9 @@ mod tests {
     }
 
     #[test]
-    fn screen_pins_one_screen() {
+    fn page_pins_one_page() {
         let o = Options {
-            pin: Some(Screen::Sky),
+            pin: Some(Page::Sky),
             ..Options::default()
         };
         let (l, w) = (o.layout(), WidgetSet::default());
@@ -504,7 +504,7 @@ mod tests {
         m.pin = o.pin;
         for dt in [0.0, 7.0, 60.0] {
             m.now = 1000.0 + dt;
-            assert_eq!(schedule(&m).screen, Screen::Sky);
+            assert_eq!(schedule(&m).page, Page::Sky);
         }
     }
 }

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use vesper_core::calendar;
 use vesper_core::gfx::Stage;
 use vesper_core::palette::{Palette, Rgb, Theme};
-use vesper_core::scene::{Link, Model, Renderer, Screen, TextBox};
+use vesper_core::scene::{Link, Model, Page, Renderer, TextBox};
 use vesper_core::timez;
 use vesper_core::widgets::{fits_region, templates, widget, Opts, Region};
 use vesper_types::{Layout, Size, WidgetSet};
@@ -30,7 +30,7 @@ const REYKJAVIK: Place = ("Reykjavik", 64.15, -21.94, "Atlantic/Reykjavik");
 const TROMSO: Place = ("Tromsø", 69.65, 18.96, "Europe/Oslo");
 const LLANFAIR: Place = ("Llanfairpwllgwyngyll", 53.22, -4.2, "Europe/London");
 
-/// A wall at `place`, on this clock (`"24h"`, `"12h"`), unit (`"c"`, `"f"`) and rhythm.
+/// A screen at `place`, on this clock (`"24h"`, `"12h"`), unit (`"c"`, `"f"`) and rhythm.
 fn layout(place: Place, clock: &str, unit: &str, rhythm: &str) -> Layout {
     serde_json::from_value(json!({
         "home": {"name": place.0, "country": "Somewhere", "lat": place.1, "lon": place.2, "zone": place.3},
@@ -41,16 +41,16 @@ fn layout(place: Place, clock: &str, unit: &str, rhythm: &str) -> Layout {
     .unwrap()
 }
 
-/// The same with a custom screen on `template`, its region `at` holding `kind`.
+/// The same with a custom page on `template`, its region `at` holding `kind`.
 fn custom(mut l: Layout, template: &str, at: &str, kind: &str, options: Value) -> Layout {
     let v = json!({
         "custom": [{"id": "custom-1", "name": "Test", "template": template}],
-        "rotation": [{"screen": "now", "enabled": true, "dwell": 14},
-                     {"screen": "custom-1", "enabled": true, "dwell": 14}],
-        "screens": {"custom-1": {"regions": {at: {"kind": kind, "options": options}}}},
+        "rotation": [{"page": "now", "enabled": true, "dwell": 14},
+                     {"page": "custom-1", "enabled": true, "dwell": 14}],
+        "pages": {"custom-1": {"regions": {at: {"kind": kind, "options": options}}}},
     });
     let c: Layout = serde_json::from_value(v).unwrap();
-    (l.custom, l.rotation, l.screens) = (c.custom, c.rotation, c.screens);
+    (l.custom, l.rotation, l.pages) = (c.custom, c.rotation, c.pages);
     l
 }
 
@@ -96,7 +96,7 @@ fn set(of: &[Value]) -> WidgetSet {
     s
 }
 
-/// The recorded homelab, for the screens that need one.
+/// The recorded homelab, for the pages that need one.
 fn homelab() -> Vec<Value> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/live");
     ["homelab-gatus", "cluster"]
@@ -115,33 +115,26 @@ fn day_of(mid: f64, swing: f64) -> Vec<f64> {
         .collect()
 }
 
-struct Wall {
+struct Screen {
     r: Renderer,
     st: Stage,
 }
 
-impl Wall {
-    fn new(w: u32, h: u32, scale: f32) -> Wall {
+impl Screen {
+    fn new(w: u32, h: u32, scale: f32) -> Screen {
         let mut r = Renderer::with_scale(w, h, scale);
         r.record_text(true);
-        Wall {
+        Screen {
             r,
             st: Stage::of(w, h, scale),
         }
     }
 
-    fn draw(&mut self, l: &Layout, w: &WidgetSet, s: Screen, now: f64) -> Vec<TextBox> {
+    fn draw(&mut self, l: &Layout, w: &WidgetSet, s: Page, now: f64) -> Vec<TextBox> {
         self.linked(l, w, s, now, Link::Live)
     }
 
-    fn linked(
-        &mut self,
-        l: &Layout,
-        w: &WidgetSet,
-        s: Screen,
-        now: f64,
-        link: Link,
-    ) -> Vec<TextBox> {
+    fn linked(&mut self, l: &Layout, w: &WidgetSet, s: Page, now: f64, link: Link) -> Vec<TextBox> {
         let mut m = Model::new(now, l, w);
         (m.pin, m.link) = (Some(s), link);
         self.r.invalidate();
@@ -150,9 +143,9 @@ impl Wall {
     }
 }
 
-/// One screen at 1280 by 800.
-fn draw(l: &Layout, w: &WidgetSet, s: Screen, now: f64) -> Vec<TextBox> {
-    Wall::new(1280, 800, 1.0).draw(l, w, s, now)
+/// One page at 1280 by 800.
+fn draw(l: &Layout, w: &WidgetSet, s: Page, now: f64) -> Vec<TextBox> {
+    Screen::new(1280, 800, 1.0).draw(l, w, s, now)
 }
 
 fn says(b: &[TextBox], text: &str) -> bool {
@@ -232,7 +225,7 @@ const SCALES: [f32; 3] = [1.0, 1.15, 1.3];
 fn sweep((w, h): (u32, u32)) {
     let mut bad = Vec::new();
     for scale in SCALES {
-        let mut wall = Wall::new(w, h, scale);
+        let mut screen = Screen::new(w, h, scale);
         for (i, place) in [LONDON, NEW_YORK, TOKYO, SYDNEY, REYKJAVIK, TROMSO, LLANFAIR]
             .into_iter()
             .enumerate()
@@ -253,7 +246,7 @@ fn sweep((w, h): (u32, u32)) {
                     let l = layout(place, clock, unit, rhythm);
                     let cold = [-40.0, -9.7, 21.3, 40.0, 54.4][(i + j + month) % 5];
                     let wx = weather(place, now - 60.0, false, &day_of(cold, 6.0));
-                    // Every fourth wall has no weather and no prayer times for its place.
+                    // Every fourth screen has no weather and no prayer times for its place.
                     let data = if (i + j) % 4 == 3 {
                         set(&[
                             weather(TOKYO, now, false, &day_of(9.0, 6.0)),
@@ -262,9 +255,9 @@ fn sweep((w, h): (u32, u32)) {
                     } else {
                         set(&[wx, prayer(place, now)])
                     };
-                    for s in [Screen::Now, Screen::Sky, Screen::Weather] {
-                        let b = wall.draw(&l, &data, s, now);
-                        bad.extend(clashes(&b, &wall.st).into_iter().map(|e| {
+                    for s in [Page::Now, Page::Sky, Page::Weather] {
+                        let b = screen.draw(&l, &data, s, now);
+                        bad.extend(clashes(&b, &screen.st).into_iter().map(|e| {
                             format!(
                                 "{w}x{h} {:.0}% {s:?} {} {clock} {unit} {rhythm} {}: {e}",
                                 scale * 100.0,
@@ -307,7 +300,7 @@ fn golden_hour_stands_clear_of_its_time() {
     let now = t("2026-10-22T21:30:00Z");
     for (w, h) in PANELS {
         for scale in SCALES {
-            let mut wall = Wall::new(w, h, scale);
+            let mut screen = Screen::new(w, h, scale);
             for zero in [false, true] {
                 let mut l = layout(
                     ("Los Angeles", 34.05, -118.24, "America/Los_Angeles"),
@@ -317,21 +310,21 @@ fn golden_hour_stands_clear_of_its_time() {
                 );
                 l.formats.leading_zero = zero.then_some(true);
                 let time = if zero { "05:36 PM" } else { "5:36 PM" };
-                for s in [Screen::Now, Screen::Sky] {
-                    let b = wall.draw(&l, &WidgetSet::default(), s, now);
+                for s in [Page::Now, Page::Sky] {
+                    let b = screen.draw(&l, &WidgetSet::default(), s, now);
                     let names = b.iter().filter(|t| t.text.starts_with("Golden")).count();
                     let times = b.iter().filter(|t| t.text == time).count();
                     assert!(names >= 1 && names == times, "{s:?}: {}", all(&b));
                     let at = format!("{w}x{h} {scale} {s:?} zero {zero}");
                     report(
-                        clashes(&b, &wall.st)
+                        clashes(&b, &screen.st)
                             .iter()
                             .map(|e| format!("{at}: {e}"))
                             .collect(),
                     );
                 }
                 // SKY's table stays even: every name at one size, every time at one size.
-                let b = wall.draw(&l, &WidgetSet::default(), Screen::Sky, now);
+                let b = screen.draw(&l, &WidgetSet::default(), Page::Sky, now);
                 let list = b.iter().filter(|t| t.region.is_some_and(|r| r.1 > 200.0));
                 let (names, times): (Vec<&TextBox>, Vec<&TextBox>) = list
                     .filter(|t| {
@@ -339,7 +332,7 @@ fn golden_hour_stands_clear_of_its_time() {
                             .contains(&t.text.as_str())
                             || t.text.ends_with('M') && t.text.contains(':')
                     })
-                    .filter(|t| t.x > 0.55 * wall.st.w)
+                    .filter(|t| t.x > 0.55 * screen.st.w)
                     .partition(|t| !t.text.contains(':'));
                 assert_eq!((names.len(), times.len()), (5, 5), "{}", all(&b));
                 assert!(names.iter().all(|t| t.size == names[0].size));
@@ -349,7 +342,7 @@ fn golden_hour_stands_clear_of_its_time() {
     }
 }
 
-/// Every widget of these screens in every region that takes it, at every text size: the words
+/// Every widget of these pages in every region that takes it, at every text size: the words
 /// stay apart and inside (the tiles in a grid block, the clock in a status strip, the sun's day
 /// in a card, the hourly labels at every spacing).
 #[test]
@@ -379,7 +372,7 @@ fn every_placement_keeps_its_words_apart() {
     ];
     for (w, h) in PANELS {
         for scale in SCALES {
-            let mut wall = Wall::new(w, h, scale);
+            let mut screen = Screen::new(w, h, scale);
             for (clock, unit, rhythm, temp) in [
                 ("12h", "f", "sun", -40.0),
                 ("24h", "c", "prayer", -40.0),
@@ -397,12 +390,12 @@ fn every_placement_keeps_its_words_apart() {
                     for t in templates() {
                         for r in t.regions.iter().filter(|r| fits_region(wd, r)) {
                             for o in options {
-                                let reg: Region = r.on(wall.st.w, wall.st.h);
+                                let reg: Region = r.on(screen.st.w, screen.st.h);
                                 let mut m = Model::new(now, &l, &data);
-                                m.pin = Some(Screen::Now);
+                                m.pin = Some(Page::Now);
                                 let o = Opts::new(wd, o.as_object().unwrap());
-                                wall.r.render_widget(&m, &reg, wd, &o, Rgb(240, 240, 240));
-                                let b: Vec<TextBox> = wall
+                                screen.r.render_widget(&m, &reg, wd, &o, Rgb(240, 240, 240));
+                                let b: Vec<TextBox> = screen
                                     .r
                                     .drawn_boxes()
                                     .iter()
@@ -413,7 +406,7 @@ fn every_placement_keeps_its_words_apart() {
                                     })
                                     .collect();
                                 assert!(!b.is_empty(), "{kind} draws nothing");
-                                bad.extend(clashes(&b, &wall.st).into_iter().map(|e| {
+                                bad.extend(clashes(&b, &screen.st).into_iter().map(|e| {
                                     format!(
                                         "{kind} in {}.{} {w}x{h} {:.0}% {clock} {rhythm} {temp}: {e}",
                                         t.id,
@@ -431,7 +424,7 @@ fn every_placement_keeps_its_words_apart() {
     report(bad);
 }
 
-/// A clock that follows another part down the screen (the status template's last strip): its
+/// A clock that follows another part down the page (the status template's last strip): its
 /// seconds go where the hours went, at every text size.
 #[test]
 fn the_seconds_follow_a_clock_that_moved() {
@@ -447,8 +440,8 @@ fn the_seconds_follow_a_clock_that_moved() {
         );
         for (w, h) in PANELS {
             for scale in SCALES {
-                let mut wall = Wall::new(w, h, scale);
-                let b = wall.draw(&l, &data, Screen::Custom(1), now);
+                let mut screen = Screen::new(w, h, scale);
+                let b = screen.draw(&l, &data, Page::Custom(1), now);
                 let hours = b.iter().rfind(|t| t.text == "10:30").expect("the hours");
                 let secs = b.iter().rfind(|t| t.text == "20").expect("the seconds");
                 assert_eq!(hours.y, secs.y, "{w}x{h} {scale}");
@@ -458,7 +451,7 @@ fn the_seconds_follow_a_clock_that_moved() {
                 );
                 // And a second later only the seconds' box is drawn again, as a full redraw is.
                 let mut m = Model::new(now, &l, &data);
-                m.pin = Some(Screen::Custom(1));
+                m.pin = Some(Page::Custom(1));
                 let mut inc = Renderer::with_scale(w, h, scale);
                 inc.render(&m);
                 m.now += 1.0;
@@ -496,7 +489,7 @@ fn bar(l: &Layout, now: f64, hours: &[f32]) -> Vec<Rgb> {
     let mut r = Renderer::new(1280, 800);
     let w = WidgetSet::default();
     let mut m = Model::new(now, l, &w);
-    m.pin = Some(Screen::Now);
+    m.pin = Some(Page::Now);
     r.render(&m);
     let px = r.rgba();
     hours
@@ -516,7 +509,7 @@ fn a_sunset_after_midnight_still_ends_its_day() {
     let l = layout(REYKJAVIK, "24h", "c", "sun");
     let w = WidgetSet::default();
     let noon = t("2026-06-21T13:00:00Z");
-    let b = draw(&l, &w, Screen::Now, noon);
+    let b = draw(&l, &w, Page::Now, noon);
     assert!(
         ["02:54", "02:55", "02:56"].contains(&under(&b, "SUNRISE")),
         "{}",
@@ -538,7 +531,7 @@ fn a_sunset_after_midnight_still_ends_its_day() {
         bar(&l, noon, &[0.02, 1.5, 4.0, 12.0, 23.0, 23.9]),
         [p.land, p.black, p.land, p.land, p.land, p.land]
     );
-    let b = draw(&l, &w, Screen::Sky, noon);
+    let b = draw(&l, &w, Page::Sky, noon);
     assert!(
         b.iter()
             .any(|t| t.text.starts_with("21h 0") && t.text.ends_with("m of daylight")),
@@ -571,7 +564,7 @@ fn minutes_past_midnight_the_sun_that_is_up_still_sets() {
     let left = calendar::daylight_left(now, tz, lat, lon).unwrap();
     assert!((left - (next.at - now)).abs() < 1.0);
     let l = layout(REYKJAVIK, "24h", "c", "sun");
-    let b = draw(&l, &WidgetSet::default(), Screen::Now, now);
+    let b = draw(&l, &WidgetSet::default(), Page::Now, now);
     assert!(
         b.iter().any(|t| t.text.starts_with("Daylight left 0 h 0")),
         "{}",
@@ -610,7 +603,7 @@ fn a_polar_day_and_night_say_so() {
         (&south, june, down, false),
         (&south, dec, up, true),
     ] {
-        for s in [Screen::Now, Screen::Sky] {
+        for s in [Page::Now, Page::Sky] {
             let b = draw(l, &w, s, now);
             let n = b.iter().filter(|t| t.text == words).count();
             assert!(n >= 2, "{s:?} says {words:?} {n} times: {}", all(&b));
@@ -736,7 +729,7 @@ fn skys_sun_never_leaves_its_part() {
                     let now = t(&format!("2026-{month:02}-17T{h:02}:25:00Z"));
                     let mut r = Renderer::with_scale(pw, ph, scale);
                     let mut m = Model::new(now, &l, &w);
-                    m.pin = Some(Screen::Sky);
+                    m.pin = Some(Page::Sky);
                     r.render_widget(&m, &reg, wd, &Opts::defaults(wd), field);
                     let px = r.rgba();
                     let (x0, x1) = ((reg.x * st.u) as i64 - 2, (reg.right() * st.u) as i64 + 2);
@@ -771,7 +764,7 @@ fn prayer_times_of_another_day_are_not_todays() {
         (11, false, false),
     ] {
         let w = set(&[prayer(LONDON, now - age as f64 * 86400.0)]);
-        let b = draw(&l, &w, Screen::Now, now);
+        let b = draw(&l, &w, Page::Now, now);
         assert_eq!(
             b.iter().any(|t| t.text.ends_with(" AH")),
             hijri,
@@ -780,7 +773,7 @@ fn prayer_times_of_another_day_are_not_todays() {
         );
         assert_eq!(says(&b, "Dhuhr"), times, "{age}: {}", all(&b));
         assert_eq!(says(&b, "No prayer times"), !times, "{age}: {}", all(&b));
-        let b = draw(&l, &w, Screen::Sky, now);
+        let b = draw(&l, &w, Page::Sky, now);
         assert_eq!(
             b.iter().any(|t| t.text == "Maghrib"),
             times,
@@ -798,7 +791,7 @@ fn prayer_times_of_another_day_are_not_todays() {
     let pixels = |w: &WidgetSet| {
         let (mut r, wd) = (Renderer::new(1280, 800), widget("sun-arc").unwrap());
         let mut m = Model::new(now, &l, w);
-        m.pin = Some(Screen::Sky);
+        m.pin = Some(Page::Sky);
         let reg = Region::new("arc", 20.0, 88.0, 720.0, 452.0, Size::L);
         r.render_widget(&m, &reg, wd, &Opts::defaults(wd), Rgb(255, 255, 255));
         r.rgba().to_vec()
@@ -825,7 +818,7 @@ fn old_weather_says_when_it_is_from() {
         let read = now - ago * 3600.0;
         for (w, h) in PANELS {
             for scale in SCALES {
-                let mut wall = Wall::new(w, h, scale);
+                let mut screen = Screen::new(w, h, scale);
                 for (stale, link) in [
                     (true, Link::Live),
                     (
@@ -836,11 +829,11 @@ fn old_weather_says_when_it_is_from() {
                     ),
                 ] {
                     let data = set(&[weather(LONDON, read, stale, &day_of(48.0, 6.0))]);
-                    for s in [Screen::Now, Screen::Weather] {
-                        let b = wall.linked(&l, &data, s, now, link);
+                    for s in [Page::Now, Page::Weather] {
+                        let b = screen.linked(&l, &data, s, now, link);
                         let at = format!("{w}x{h} {scale} {s:?} {clock} {ago} h");
                         assert!(says(&b, words), "{at}: {}", all(&b));
-                        let label = if s == Screen::Now {
+                        let label = if s == Page::Now {
                             "WEATHER"
                         } else {
                             "Source: Open-Meteo"
@@ -850,7 +843,7 @@ fn old_weather_says_when_it_is_from() {
                             "{at}: {}",
                             all(&b)
                         );
-                        bad.extend(clashes(&b, &wall.st).iter().map(|e| format!("{at}: {e}")));
+                        bad.extend(clashes(&b, &screen.st).iter().map(|e| format!("{at}: {e}")));
                     }
                 }
             }
@@ -866,7 +859,7 @@ fn old_weather_says_when_it_is_from() {
             stale,
             &day_of(18.0, 6.0),
         )]);
-        for s in [Screen::Now, Screen::Weather] {
+        for s in [Page::Now, Page::Weather] {
             let b = draw(&l, &data, s, now);
             assert!(
                 !b.iter().any(|t| t.text.starts_with("From ")),
@@ -900,14 +893,14 @@ fn weather_of_another_day_is_not_todays() {
         (70.0, true, false),
     ] {
         let w = wx(ago, stale);
-        let b = draw(&l, &w, Screen::Now, now);
+        let b = draw(&l, &w, Page::Now, now);
         assert_eq!(hilo(&b), today, "{ago}: {}", all(&b));
-        let b = draw(&l, &w, Screen::Weather, now);
+        let b = draw(&l, &w, Page::Weather, now);
         assert_eq!(hilo(&b), today, "{ago}: {}", all(&b));
         assert!(!b.iter().any(|t| t.text == "\u{2014}"), "{}", all(&b));
     }
     // Read five hours ago at 09:00: the strip starts now, its next label three hours on.
-    let b = draw(&l, &wx(5.0, true), Screen::Weather, now);
+    let b = draw(&l, &wx(5.0, true), Page::Weather, now);
     let strip: Vec<&str> = b
         .iter()
         .filter(|t| t.y > 700.0 && t.region.is_some() && t.size == 22.0)
@@ -915,9 +908,9 @@ fn weather_of_another_day_is_not_todays() {
         .collect();
     assert_eq!(strip[..3], ["now", "17:00", "20:00"], "{}", all(&b));
     // Read twenty hours ago it has four hours left; three days ago it has none.
-    let b = draw(&l, &wx(20.0, true), Screen::Weather, now);
+    let b = draw(&l, &wx(20.0, true), Page::Weather, now);
     assert!(says(&b, "now") && !says(&b, "20:00"), "{}", all(&b));
-    let b = draw(&l, &wx(70.0, true), Screen::Weather, now);
+    let b = draw(&l, &wx(70.0, true), Page::Weather, now);
     assert!(
         says(&b, "No hourly forecast") && !says(&b, "now"),
         "{}",
@@ -936,7 +929,7 @@ fn the_offline_chip_says_its_day_and_fits() {
         let link = Link::Offline {
             last_ok: Some(now - ago * 3600.0),
         };
-        let b = Wall::new(1280, 800, 1.0).linked(l, &data, Screen::Now, now, link);
+        let b = Screen::new(1280, 800, 1.0).linked(l, &data, Page::Now, now, link);
         b.into_iter()
             .find(|t| t.text.starts_with("OFFLINE"))
             .unwrap()
@@ -952,10 +945,10 @@ fn the_offline_chip_says_its_day_and_fits() {
     let mut bad = Vec::new();
     for bar in [
         json!({}),
-        json!({"format": "12h", "left": "wall", "version": true, "date": true, "year": true,
+        json!({"format": "12h", "left": "screen-name", "version": true, "date": true, "year": true,
                "weekday": "full", "secondClock": {"name": "New York", "country": "United States",
                "lat": 40.71, "lon": -74.01, "zone": "America/New_York"}}),
-        json!({"format": "12h", "left": "screen", "date": false}),
+        json!({"format": "12h", "left": "page-name", "date": false}),
         json!({"clock": false}),
     ] {
         let mut l = layout(LONDON, "12h", "c", "sun");
@@ -964,18 +957,18 @@ fn the_offline_chip_says_its_day_and_fits() {
         for (w, h) in PANELS {
             for scale in SCALES {
                 for ago in [1.0, 25.0, 24.0 * 9.0] {
-                    let mut wall = Wall::new(w, h, scale);
+                    let mut screen = Screen::new(w, h, scale);
                     let mut m = Model::new(now + 4.0 * 3600.0 + 59.0, &l, &data);
-                    (m.pin, m.wall, m.version) = (
-                        Some(Screen::Now),
+                    (m.pin, m.screen, m.version) = (
+                        Some(Page::Now),
                         Some("Living room by the window"),
                         Some("v0.10.12"),
                     );
                     m.link = Link::Offline {
                         last_ok: Some(now - ago * 3600.0),
                     };
-                    wall.r.render(&m);
-                    let b: Vec<TextBox> = wall
+                    screen.r.render(&m);
+                    let b: Vec<TextBox> = screen
                         .r
                         .drawn_boxes()
                         .iter()
@@ -988,7 +981,7 @@ fn the_offline_chip_says_its_day_and_fits() {
                         all(&b)
                     );
                     let at = format!("{w}x{h} {scale} {ago} h {}", bar);
-                    bad.extend(clashes(&b, &wall.st).iter().map(|e| format!("{at}: {e}")));
+                    bad.extend(clashes(&b, &screen.st).iter().map(|e| format!("{at}: {e}")));
                 }
             }
         }
@@ -1009,9 +1002,9 @@ fn zero_has_no_minus() {
     f["payload"]["apparentC"] = json!(-17.9);
     for (unit, data) in [("c", set(&[wx])), ("f", set(&[f]))] {
         let l = layout(LONDON, "24h", unit, "sun");
-        for s in [Screen::Now, Screen::Weather] {
+        for s in [Page::Now, Page::Weather] {
             for scale in SCALES {
-                let b = Wall::new(1280, 800, scale).draw(&l, &data, s, now);
+                let b = Screen::new(1280, 800, scale).draw(&l, &data, s, now);
                 assert!(
                     !b.iter().any(|t| t.text.contains("-0")),
                     "{unit} {s:?}: {}",
@@ -1023,7 +1016,7 @@ fn zero_has_no_minus() {
     }
 }
 
-/// Every temperature a wall may meet, from -40 to 130 in both units, with its unit inside
+/// Every temperature a screen may meet, from -40 to 130 in both units, with its unit inside
 /// WEATHER's block and NOW's card, three figures and a minus included.
 #[test]
 fn every_temperature_fits_with_its_unit() {
@@ -1031,7 +1024,7 @@ fn every_temperature_fits_with_its_unit() {
     let mut bad = Vec::new();
     for (w, h) in PANELS {
         for scale in SCALES {
-            let mut wall = Wall::new(w, h, scale);
+            let mut screen = Screen::new(w, h, scale);
             for (unit, shown) in [
                 ("c", [-40.0, -8.0, 0.0, 44.0, 100.0, 130.0]),
                 ("f", [-40.0, -8.0, 0.0, 88.0, 100.0, 130.0]),
@@ -1040,12 +1033,12 @@ fn every_temperature_fits_with_its_unit() {
                 for v in shown {
                     let c = if unit == "f" { (v - 32.0) / 1.8 } else { v };
                     let data = set(&[weather(LONDON, now, false, &day_of(c, 3.0))]);
-                    for s in [Screen::Now, Screen::Weather] {
-                        let b = wall.draw(&l, &data, s, now);
+                    for s in [Page::Now, Page::Weather] {
+                        let b = screen.draw(&l, &data, s, now);
                         assert!(says(&b, &format!("{v}")), "{v}: {}", all(&b));
                         assert!(says(&b, if unit == "f" { "°F" } else { "°C" }));
                         bad.extend(
-                            clashes(&b, &wall.st)
+                            clashes(&b, &screen.st)
                                 .iter()
                                 .map(|e| format!("{w}x{h} {scale} {s:?} {v}{unit}: {e}")),
                         );
@@ -1078,7 +1071,7 @@ fn the_hourly_strip_labels_what_fits_and_one_peak() {
                 json!({"labelEvery": every}),
             );
             let data = set(&[weather(LONDON, now, false, &twice)]);
-            let b = draw(&l, &data, Screen::Custom(1), now);
+            let b = draw(&l, &data, Page::Custom(1), now);
             let strip: Vec<&TextBox> = b
                 .iter()
                 .filter(|t| t.y > 700.0 && t.region.is_some())

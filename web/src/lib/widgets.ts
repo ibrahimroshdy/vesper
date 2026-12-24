@@ -1,8 +1,8 @@
 /**
  * Everything the panel knows about widgets, read from the catalog (plan C2 to C4) and never
- * written per screen: which widget sits in which region, an option's value or its default, a
- * change to one option as a new layout, which widgets fit a region, which posters a screen can
- * wear, a region's values as chips, the inline check of a value, and custom screens.
+ * written per page: which widget sits in which region, an option's value or its default, a
+ * change to one option as a new layout, which widgets fit a region, which posters a page can
+ * wear, a region's values as chips, the inline check of a value, and custom pages.
  */
 import { calendarOf, hijriOn } from "./calendar";
 import { formatsOf } from "./datetime";
@@ -13,12 +13,12 @@ import type {
   Place,
   Poster,
   RegionDef,
-  ScreenTemplate,
+  PageTemplate,
   Size,
   WidgetDef,
   WidgetSpec,
 } from "../api/types";
-import { MAX_SCREEN_NAME, POSTERS, PRAYERS } from "../api/types";
+import { MAX_PAGE_NAME, POSTERS, PRAYERS } from "../api/types";
 
 export interface ResolvedRegion {
   region: RegionDef;
@@ -28,47 +28,47 @@ export interface ResolvedRegion {
   def: WidgetDef | undefined;
 }
 
-export interface ResolvedScreen {
+export interface ResolvedPage {
   id: string;
   name: string;
   custom: boolean;
   /** The layout chose a widget for at least one region (then the widgets alone decide the posters). */
   own: boolean;
-  template: ScreenTemplate;
+  template: PageTemplate;
   regions: ResolvedRegion[];
 }
 
-const screensOf = (l: Layout) => l.screens ?? {};
+const pagesOf = (l: Layout) => l.pages ?? {};
 const customOf = (l: Layout) => l.custom ?? [];
 
-/** A screen's name: a custom one's own name, a built-in one's from the catalog. */
-export function screenTitle(l: Layout, cat: Catalog | undefined, id: string): string {
+/** A page's name: a custom one's own name, a built-in one's from the catalog. */
+export function pageTitle(l: Layout, cat: Catalog | undefined, id: string): string {
   const c = customOf(l).find((x) => x.id === id);
   if (c) return c.name;
-  return cat?.screens.find((s) => s.id === id)?.name ?? id.toUpperCase();
+  return cat?.pages.find((s) => s.id === id)?.name ?? id.toUpperCase();
 }
 
-export function resolveScreen(l: Layout, cat: Catalog, id: string): ResolvedScreen | null {
+export function resolvePage(l: Layout, cat: Catalog, id: string): ResolvedPage | null {
   const custom = customOf(l).find((x) => x.id === id);
-  const builtin = cat.screens.find((s) => s.id === id);
+  const builtin = cat.pages.find((s) => s.id === id);
   const templateId = custom?.template ?? builtin?.template;
   const template = cat.templates.find((t) => t.id === templateId);
   if (!template) return null;
-  const own = screensOf(l)[id]?.regions ?? {};
+  const own = pagesOf(l)[id]?.regions ?? {};
   const regions = template.regions.map((region, i) => {
     const spec = own[region.id] ?? builtin?.regions[region.id] ?? { kind: "", options: {} };
     return { region, number: i + 1, spec, def: cat.widgets.find((w) => w.kind === spec.kind) };
   });
-  return { id, name: screenTitle(l, cat, id), custom: !!custom, own: Object.keys(own).length > 0, template, regions };
+  return { id, name: pageTitle(l, cat, id), custom: !!custom, own: Object.keys(own).length > 0, template, regions };
 }
 
 /**
- * A symbols option left unset reads the layout's list named after the screen (C1: MARKETS reads
+ * A symbols option left unset reads the layout's list named after the page (C1: MARKETS reads
  * `markets`, MONEY reads `money`), whatever key the option's `inherit` names.
  */
-export function listFallback(l: Layout, screen: string, o: OptionSpec): string[] | undefined {
+export function listFallback(l: Layout, page: string, o: OptionSpec): string[] | undefined {
   if (o.type !== "symbols") return undefined;
-  const v = (l as unknown as Record<string, unknown>)[screen];
+  const v = (l as unknown as Record<string, unknown>)[page];
   return Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : undefined;
 }
 
@@ -92,8 +92,8 @@ export function layoutAt(l: Layout, path: string): unknown {
 }
 
 /** What an option reads from the layout while it is unset ("Same as layout"). */
-export function inheritedValue(l: Layout, screen: string, o: OptionSpec): unknown {
-  const list = listFallback(l, screen, o);
+export function inheritedValue(l: Layout, page: string, o: OptionSpec): unknown {
+  const list = listFallback(l, page, o);
   if (list) return list;
   return o.inherit ? (layoutAt(l, o.inherit) ?? null) : undefined;
 }
@@ -110,58 +110,58 @@ export function optionValue(o: OptionSpec, spec: WidgetSpec, inherited?: unknown
   return inherited !== undefined ? inherited : null;
 }
 
-/** The value an option has on a screen: its own, else its default, else the layout's. */
-export function valueOn(l: Layout, screen: string, o: OptionSpec, spec: WidgetSpec): unknown {
-  return optionValue(o, spec, inheritedValue(l, screen, o));
+/** The value an option has on a page: its own, else its default, else the layout's. */
+export function valueOn(l: Layout, page: string, o: OptionSpec, spec: WidgetSpec): unknown {
+  return optionValue(o, spec, inheritedValue(l, page, o));
 }
 
 /** The city part of a zone id, for showing an inherited zone in words ("America/New_York" to "New York"). */
 export const zoneCity = (zone: string) => (zone.split("/").pop() ?? zone).replace(/_/g, " ");
 
-function regionOf(l: Layout, cat: Catalog, screen: string, region: string): ResolvedRegion {
-  const r = resolveScreen(l, cat, screen)?.regions.find((x) => x.region.id === region);
-  if (!r) throw new Error(`There is no region ${region} on ${screen}`);
+function regionOf(l: Layout, cat: Catalog, page: string, region: string): ResolvedRegion {
+  const r = resolvePage(l, cat, page)?.regions.find((x) => x.region.id === region);
+  if (!r) throw new Error(`There is no region ${region} on ${page}`);
   return r;
 }
 
-function writeRegion(l: Layout, screen: string, region: string, spec: WidgetSpec): Layout {
-  const screens = screensOf(l);
-  const cur = screens[screen]?.regions ?? {};
-  return { ...l, screens: { ...screens, [screen]: { regions: { ...cur, [region]: spec } } } };
+function writeRegion(l: Layout, page: string, region: string, spec: WidgetSpec): Layout {
+  const pages = pagesOf(l);
+  const cur = pages[page]?.regions ?? {};
+  return { ...l, pages: { ...pages, [page]: { regions: { ...cur, [region]: spec } } } };
 }
 
 /**
  * One option changed: a new layout, the old one untouched. `null` unsets it (back to its default,
  * or "Same as layout"). An unset board that reads the layout's own list writes that list.
  */
-export function withOption(l: Layout, cat: Catalog, screen: string, region: string, key: string, value: unknown): Layout {
-  const r = regionOf(l, cat, screen, region);
+export function withOption(l: Layout, cat: Catalog, page: string, region: string, key: string, value: unknown): Layout {
+  const r = regionOf(l, cat, page, region);
   const o = r.def?.options.find((x) => x.key === key);
-  if (o && value !== null && !isSet(o, r.spec) && listFallback(l, screen, o)) return { ...l, [screen]: value } as Layout;
+  if (o && value !== null && !isSet(o, r.spec) && listFallback(l, page, o)) return { ...l, [page]: value } as Layout;
   const { [key]: _old, ...rest } = r.spec.options ?? {};
-  return writeRegion(l, screen, region, { kind: r.spec.kind, options: value === null ? rest : { ...rest, [key]: value } });
+  return writeRegion(l, page, region, { kind: r.spec.kind, options: value === null ? rest : { ...rest, [key]: value } });
 }
 
 export const widgetsFitting = (cat: Catalog, size: Size) => cat.widgets.filter((w) => w.sizes.includes(size));
 
 /** Another widget in a region: only one that fits the region's size, with its defaults. */
-export function withWidget(l: Layout, cat: Catalog, screen: string, region: string, kind: string): Layout {
-  const r = regionOf(l, cat, screen, region);
+export function withWidget(l: Layout, cat: Catalog, page: string, region: string, kind: string): Layout {
+  const r = regionOf(l, cat, page, region);
   const def = cat.widgets.find((w) => w.kind === kind);
   if (!def || !def.sizes.includes(r.region.size)) throw new Error(`${kind} does not fit ${region}`);
-  return writeRegion(l, screen, region, { kind, options: {} });
+  return writeRegion(l, page, region, { kind, options: {} });
 }
 
-/** The posters every widget on the screen clears at its region's size (and today's screen list, when sent). */
-export function screenPosters(cat: Catalog, s: ResolvedScreen): Poster[] {
+/** The posters every widget on the page clears at its region's size (and today's page list, when sent). */
+export function pagePosters(cat: Catalog, s: ResolvedPage): Poster[] {
   let out: Poster[] = [...POSTERS];
   for (const r of s.regions) {
     if (!r.def) continue;
     const ok = r.def.fits[r.region.size] ?? [];
     out = out.filter((p) => ok.includes(p));
   }
-  // v0.1.25's per-screen list holds while the layout keeps the screen's own widgets.
-  const legacy = s.own ? undefined : cat.screenPosters?.[s.id];
+  // v0.1.25's per-page list holds while the layout keeps the page's own widgets.
+  const legacy = s.own ? undefined : cat.pagePosters?.[s.id];
   if (legacy) out = out.filter((p) => legacy.includes(p));
   return out;
 }
@@ -223,7 +223,7 @@ export function checkOption(o: OptionSpec, v: unknown): string | null {
 export interface ChipContext {
   layout: Layout;
   catalog: Catalog;
-  screen: string;
+  page: string;
   /** Symbol to its plain name ("^GSPC" to "S&P 500"), when known. */
   symbolName?: (s: string) => string;
 }
@@ -259,7 +259,7 @@ export const placeNames = (v: unknown): string[] =>
 export function valueChips(def: WidgetDef, spec: WidgetSpec, ctx: ChipContext): string[] {
   const out: string[] = [];
   for (const o of def.options) {
-    const v = valueOn(ctx.layout, ctx.screen, o, spec);
+    const v = valueOn(ctx.layout, ctx.page, o, spec);
     switch (o.type) {
       case "toggle":
         if (v === true) out.push(o.label);
@@ -319,13 +319,13 @@ export function valueChips(def: WidgetDef, spec: WidgetSpec, ctx: ChipContext): 
   return out.filter(Boolean);
 }
 
-/* ---------- custom screens ---------- */
+/* ---------- custom pages ---------- */
 
 export const DEFAULT_DWELL = 14;
 
-/** A new screen from a template: the next `custom-<n>`, at the end of the rotation, a widget in every region. */
-export function addCustomScreen(l: Layout, cat: Catalog, template: string, name: string): { layout: Layout; id: string } {
-  if (!name.trim() || [...name].length > MAX_SCREEN_NAME) throw new Error(`A screen's name is 1 to ${MAX_SCREEN_NAME} letters`);
+/** A new page from a template: the next `custom-<n>`, at the end of the rotation, a widget in every region. */
+export function addCustomPage(l: Layout, cat: Catalog, template: string, name: string): { layout: Layout; id: string } {
+  if (!name.trim() || [...name].length > MAX_PAGE_NAME) throw new Error(`A page's name is 1 to ${MAX_PAGE_NAME} letters`);
   const t = cat.templates.find((x) => x.id === template);
   if (!t) throw new Error(`There is no template ${template}`);
   const n = Math.max(0, ...customOf(l).map((c) => Number(c.id.replace(/^custom-/, "")) || 0)) + 1;
@@ -344,23 +344,23 @@ export function addCustomScreen(l: Layout, cat: Catalog, template: string, name:
     layout: {
       ...l,
       custom: [...customOf(l), { id, name, template }],
-      rotation: [...l.rotation, { screen: id, enabled: true, dwell: cat.dwell?.default ?? DEFAULT_DWELL, colour: null }],
-      screens: { ...screensOf(l), [id]: { regions } },
+      rotation: [...l.rotation, { page: id, enabled: true, dwell: cat.dwell?.default ?? DEFAULT_DWELL, colour: null }],
+      pages: { ...pagesOf(l), [id]: { regions } },
     },
   };
 }
 
-export function removeCustomScreen(l: Layout, id: string): Layout {
-  const { [id]: _gone, ...screens } = screensOf(l);
+export function removeCustomPage(l: Layout, id: string): Layout {
+  const { [id]: _gone, ...pages } = pagesOf(l);
   return {
     ...l,
     custom: customOf(l).filter((c) => c.id !== id),
-    rotation: l.rotation.filter((s) => s.screen !== id),
-    screens,
+    rotation: l.rotation.filter((s) => s.page !== id),
+    pages,
   };
 }
 
-/** Rename a custom screen (built-in names come from the catalog). */
-export function renameCustomScreen(l: Layout, id: string, name: string): Layout {
+/** Rename a custom page (built-in names come from the catalog). */
+export function renameCustomPage(l: Layout, id: string, name: string): Layout {
   return { ...l, custom: customOf(l).map((c) => (c.id === id ? { ...c, name } : c)) };
 }

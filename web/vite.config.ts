@@ -3,16 +3,16 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import { stampWorker } from "./src/lib/sw-build";
 
-/** The browser wall's page: the hub's own files (crates/vesper-server/src/wall_page), not the panel. */
-const WALL_PAGE: Record<string, { file: URL; type: string }> = {
-  "/display": { file: new URL("../crates/vesper-server/src/wall_page/index.html", import.meta.url), type: "text/html; charset=utf-8" },
-  "/display/wall.js": { file: new URL("../crates/vesper-server/src/wall_page/wall.js", import.meta.url), type: "text/javascript; charset=utf-8" },
+/** The browser screen's page: the hub's own files (crates/vesper-server/src/display_page), not the panel. */
+const DISPLAY_PAGE: Record<string, { file: URL; type: string }> = {
+  "/display": { file: new URL("../crates/vesper-server/src/display_page/index.html", import.meta.url), type: "text/html; charset=utf-8" },
+  "/display/display.js": { file: new URL("../crates/vesper-server/src/display_page/display.js", import.meta.url), type: "text/javascript; charset=utf-8" },
   "/display/manifest.webmanifest": {
-    file: new URL("../crates/vesper-server/src/wall_page/manifest.webmanifest", import.meta.url),
+    file: new URL("../crates/vesper-server/src/display_page/manifest.webmanifest", import.meta.url),
     type: "application/manifest+json",
   },
-  "/display/keep-awake.mp4": { file: new URL("../crates/vesper-server/src/wall_page/keep-awake.mp4", import.meta.url), type: "video/mp4" },
-  "/display/keep-awake.webm": { file: new URL("../crates/vesper-server/src/wall_page/keep-awake.webm", import.meta.url), type: "video/webm" },
+  "/display/keep-awake.mp4": { file: new URL("../crates/vesper-server/src/display_page/keep-awake.mp4", import.meta.url), type: "video/mp4" },
+  "/display/keep-awake.webm": { file: new URL("../crates/vesper-server/src/display_page/keep-awake.webm", import.meta.url), type: "video/webm" },
   "/display/icon-192.png": { file: new URL("../assets/brand/icon-192.png", import.meta.url), type: "image/png" },
 };
 
@@ -25,7 +25,7 @@ const NOTICES: Record<string, URL[]> = {
 /**
  * `VITE_MOCK=1`: the dev server answers /api from the in-memory mock hub (src/mock/hub.ts),
  * loaded through Vite's own module graph so it is the same TypeScript the tests run, and
- * /display with the hub's own wall page, as the hub serves it (its version the mock's), and
+ * /display with the hub's own screen page, as the hub serves it (its version the mock's), and
  * /licence.txt and /notices.txt from the repository's files. Without it, /api, /display and the
  * two text files go to a hub on :7900.
  */
@@ -43,7 +43,7 @@ function mockHub(): Plugin {
       });
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? "").split("?")[0]!;
-        const page = WALL_PAGE[path === "/display/" ? "/display" : path];
+        const page = DISPLAY_PAGE[path === "/display/" ? "/display" : path];
         if (!page) return next();
         const bytes = readFileSync(page.file);
         res.setHeader("content-type", page.type);

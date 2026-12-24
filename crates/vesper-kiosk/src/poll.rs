@@ -2,7 +2,7 @@
 //! server's widgets fresh. Rendering never waits on the network.
 
 use crate::http::{self, Url};
-pub use crate::hub::WallStatus;
+pub use crate::hub::ScreenStatus;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use vesper_core::scene::Link;
 use vesper_types::{Layout, WidgetSet};
 
-/// No answer for this long and the wall says OFFLINE (it keeps the last data on screen).
+/// No answer for this long and the screen says OFFLINE (it keeps the last data on screen).
 pub const OFFLINE_AFTER: f64 = 45.0;
 
 #[derive(Debug, Default)]
@@ -19,39 +19,39 @@ pub struct Shared {
     pub widgets: WidgetSet,
     /// Bumped when `widgets` or `layout` actually changed.
     pub rev: u64,
-    /// What the wall shows and how. The server's `/api/v1/config` sets its zones; the rest
+    /// What the screen shows and how. The server's `/api/v1/config` sets its zones; the rest
     /// comes from the kiosk's own flags (`Shared::with_layout`).
     pub layout: Layout,
     pub version: String,
     pub last_ok: Option<f64>,
     pub failures: u32,
-    /// Where the wall stands with its hub (`Direct` without `--hub`).
-    pub wall: WallStatus,
+    /// Where the screen stands with its hub (`Direct` without `--hub`).
+    pub screen: ScreenStatus,
     /// The hub's revision of the layout being drawn (sent back in the heartbeat).
     pub hub_rev: u64,
-    /// The screen id the wall is showing, set by the render loop (sent in the heartbeat).
+    /// The page id the screen is showing, set by the render loop (sent in the heartbeat).
     pub showing: std::borrow::Cow<'static, str>,
-    /// When the wall moved to that screen (unix seconds), once a frame has been drawn.
+    /// When the screen moved to that page (unix seconds), once a frame has been drawn.
     pub showing_since: Option<f64>,
     /// When the data read from the disk cache was written: the OFFLINE marker's time until the
     /// hub answers.
     pub cached_at: Option<f64>,
     /// What the display reports about the screen (set by the render loop, sent to the hub).
     pub display: Option<vesper_types::DisplayInfo>,
-    /// How the hub says to drive the screen (the defaults until a claimed wall hears).
+    /// How the hub says to drive the display (the defaults until a claimed screen hears).
     pub settings: vesper_types::DisplaySettings,
-    /// The render loop changed the screen (a new mode): send a heartbeat on the next round.
+    /// The render loop changed the page (a new mode): send a heartbeat on the next round.
     pub beat_now: bool,
-    /// While the panel fits the screen: until when to show the calibration card (unix seconds).
+    /// While the panel fits the display: until when to show the calibration card (unix seconds).
     pub calibrate_until: Option<f64>,
-    /// The calibration card's words for the mode on now, and 10 cm in pixels when the screen's
+    /// The calibration card's words for the mode on now, and 10 cm in pixels when the page's
     /// size is known (kept up to date by the render loop with `display`).
-    pub screen_label: String,
+    pub page_label: String,
     pub ruler_px: Option<u32>,
-    /// The photos the wall holds, decoded: at most the one up now and the next (W31).
+    /// The photos the screen holds, decoded: at most the one up now and the next (W31).
     pub photos: Vec<vesper_core::photo::Photo>,
     /// The photo visits the render loop needs ([`vesper_core::photo::ANY`] for a held photo
-    /// screen) and its photo field in pixels; the hub thread fetches what is missing.
+    /// page) and its photo field in pixels; the hub thread fetches what is missing.
     pub photo_want: Vec<i64>,
     pub photo_field: (u32, u32),
 }
@@ -59,13 +59,13 @@ pub struct Shared {
 impl Shared {
     /// Calibrating now: the hub asked for the card and its time has not run out.
     pub fn calibrating(&self, now: f64) -> bool {
-        matches!(self.wall, WallStatus::Claimed { .. })
+        matches!(self.screen, ScreenStatus::Claimed { .. })
             && self.calibrate_until.is_some_and(|t| now < t)
     }
 
     /// Note what the display reports, with the calibration card's words for it.
     pub fn set_display(&mut self, info: vesper_types::DisplayInfo, panel: (u32, u32)) {
-        self.screen_label = vesper_core::scene::calibration_mode(Some(&info), panel);
+        self.page_label = vesper_core::scene::calibration_mode(Some(&info), panel);
         self.ruler_px = vesper_core::scene::ruler_px(Some(&info));
         self.display = Some(info);
     }
@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(s.rev, 1);
     }
 
-    /// The clock widget is read every second and no screen draws from it: a poll where only it
+    /// The clock widget is read every second and no page draws from it: a poll where only it
     /// moved is no change (no new revision, no data file written), though it is kept.
     #[test]
     fn the_clock_alone_moving_is_no_change() {

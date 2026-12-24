@@ -10,7 +10,7 @@ timezone: Europe/London
 zones:
   # Your home zone: a new hub's first layout keeps its clock here.
   home: Europe/London
-  # Other cities' clocks for the WORLD screen. A new hub's first layout copies these; empty
+  # Other cities' clocks for the WORLD page. A new hub's first layout copies these; empty
   # leaves the strip empty (add cities in the panel, per layout).
   strip: [America/New_York, Asia/Tokyo, Australia/Sydney]
 
@@ -29,7 +29,7 @@ widgets:
     latitude: 51.5074
     longitude: -0.1278
     timezone: Europe/London
-  # The homelab screen's checks. Empty shows every check; add gatusUrl to read a Gatus
+  # The homelab page's checks. Empty shows every check; add gatusUrl to read a Gatus
   # instance's statuses (http(s) URL of its API).
   homelab:
     show: []
@@ -44,11 +44,11 @@ widgets:
   #   timezone: Europe/London
   #   method: 3                 # Aladhan's method id
   #
-  # A Prometheus for the homelab screen's machines, pods and alerts (read-only queries).
+  # A Prometheus for the homelab page's machines, pods and alerts (read-only queries).
   # cluster:
   #   prometheusUrl: http://<prometheus-host>:9090
   #
-  # Calendars: up to eight ICS feeds, each with the name and colour the wall shows. Addresses
+  # Calendars: up to eight ICS feeds, each with the name and colour the screen shows. Addresses
   # never leave the hub; `urlEnv` reads one from an environment variable instead of this file.
   # The panel can add calendars too, without this block (Settings, Calendars).
   # calendars:

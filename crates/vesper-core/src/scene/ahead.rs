@@ -2,7 +2,7 @@
 
 use super::agenda::{can_say, event_name};
 use super::now::cap;
-use super::{stack, Ctx, Row, Screen};
+use super::{stack, Ctx, Page, Row};
 use crate::font::{Anchor, Face};
 use crate::timez::{self, MONTHS};
 use crate::widgets::{Opts, Region, Scope, Widget};
@@ -164,7 +164,7 @@ fn day_month(date: &str) -> String {
 }
 
 /// The detail line under a calendar event's name: how long it lasts or when it ends, its feed's
-/// name when the wall has several feeds, and "Repeats" for a series the hub did not work out.
+/// name when the screen has several feeds, and "Repeats" for a series the hub did not work out.
 fn calendar_detail(
     cx: &Ctx,
     e: &CalendarItem,
@@ -369,10 +369,10 @@ impl Widget for Events {
             OptionSpec::count("countdown", "Countdown", 7, 1, 7).presets(&[1, 2, 7]),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         source_keys(o, l)
     }
-    fn shows_holidays(&self, o: &Opts, l: &Layout, _s: Screen) -> bool {
+    fn shows_holidays(&self, o: &Opts, l: &Layout, _s: Page) -> bool {
         lists_holidays(o, l)
     }
     fn has_data(&self, o: &Opts, s: Scope) -> bool {
@@ -407,10 +407,10 @@ impl Widget for Countdown {
             OptionSpec::text("label", "Label", 24),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         source_keys(o, l)
     }
-    fn shows_holidays(&self, o: &Opts, l: &Layout, _s: Screen) -> bool {
+    fn shows_holidays(&self, o: &Opts, l: &Layout, _s: Page) -> bool {
         lists_holidays(o, l)
     }
     fn has_data(&self, o: &Opts, s: Scope) -> bool {

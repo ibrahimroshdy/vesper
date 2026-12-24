@@ -1,11 +1,11 @@
 /**
- * Settings' About: Vesper's licence, the hub's notices, and where the wall's readings come from.
+ * Settings' About: Vesper's licence, the hub's notices, and where the screen's readings come from.
  * The licence and the notices are the hub's own pages (/licence.txt, /notices.txt), never the
  * panel's routes, so they open in a new tab and the service worker leaves them alone.
  */
 import { List, Row } from "./ui/list";
 
-/** Where the wall's numbers and pictures come from, said once on Settings. */
+/** Where the screen's numbers and pictures come from, said once on Settings. */
 export const SOURCES: { name: string; what: string }[] = [
   { name: "Open-Meteo", what: "The weather, and place search, with location data based on GeoNames" },
   { name: "Aladhan", what: "Prayer times and Hijri dates" },

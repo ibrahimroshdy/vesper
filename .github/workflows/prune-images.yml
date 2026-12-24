@@ -14,7 +14,7 @@
 # pointing at per-arch children, and those children appear in the package list
 # as untagged versions. Deleting one leaves the tag present but unpullable,
 # discovered at the next pod restart, not at delete time. So every kept tag's
-# children are protected explicitly. The walls do not pull images (they fetch the
+# children are protected explicitly. The screens do not pull images (they fetch the
 # kiosk binary from the hub), so only the hub's rollback depends on these.
 #
 # The built-in GITHUB_TOKEN suffices because this package is linked to this

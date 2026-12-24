@@ -9,7 +9,7 @@ import type { DisplayInfo, EnrolAnswer } from "../api/types";
 import { createHub, type Hub, MOCK_TV, mockFetch } from "./hub";
 import { defaultLayout, MOCK_PASSWORD } from "./seed";
 
-/** What the browser wall's page reports: its window in device pixels and its pixel ratio. */
+/** What the browser screen's page reports: its window in device pixels and its pixel ratio. */
 function browserDisplay(cssW: number, cssH: number, ratio: number): DisplayInfo {
   return { kind: "browser", mode: { width: cssW * ratio, height: cssH * ratio, refreshHz: 0 }, modes: [], pixelRatio: ratio };
 }
@@ -29,7 +29,7 @@ const err = (p: Promise<unknown>) => p.then(() => null).catch((e: HubError) => e
 
 /** The claim code from an enrolment that must still be waiting. */
 const codeOf = (a: EnrolAnswer): string => {
-  if (a.claimed) throw new Error("expected a waiting wall, got a claimed one");
+  if (a.claimed) throw new Error("expected a waiting screen, got a claimed one");
   return a.code;
 };
 
@@ -37,7 +37,7 @@ describe("sign-in", () => {
   it("401 without a session, 204 with one, 401 again after logout", async () => {
     const fresh = createClient(mockFetch(hub));
     expect(await fresh.me()).toBe(false);
-    expect((await err(fresh.walls({})))?.status).toBe(401);
+    expect((await err(fresh.screens({})))?.status).toBe(401);
     await fresh.login(MOCK_PASSWORD);
     expect(await fresh.me()).toBe(true);
     await fresh.logout();
@@ -70,7 +70,7 @@ describe("sign-in", () => {
   });
 });
 
-describe("walls: enrol, claim, heartbeat, forget", () => {
+describe("screens: enrol, claim, heartbeat, forget", () => {
   const profile = { width: 1280, height: 800, depth: "rgb" as const, refreshSecs: 1, animated: false };
 
   it("enrol is idempotent per key, and codes avoid I, O, 0 and 1", async () => {
@@ -90,45 +90,45 @@ describe("walls: enrol, claim, heartbeat, forget", () => {
 
   it("pending until claimed, then the layout; forget revokes the key", async () => {
     const code = codeOf(await c.enrol("k", { key: "k", profile, version: "browser" }));
-    expect(await c.wallState("k")).toEqual({ kind: "pending", code });
-    expect((await c.walls({})).pending.map((p) => p.code)).toContain(code);
+    expect(await c.screenState("k")).toEqual({ kind: "pending", code });
+    expect((await c.screens({})).pending.map((p) => p.code)).toContain(code);
 
-    const wall = await c.claim({ code, name: "Kitchen", layout: "living-room" });
-    expect(wall).toMatchObject({ slug: "kitchen", name: "Kitchen", layout: { slug: "living-room" } });
-    const st = await c.wallState("k");
+    const screen = await c.claim({ code, name: "Kitchen", layout: "living-room" });
+    expect(screen).toMatchObject({ slug: "kitchen", name: "Kitchen", layout: { slug: "living-room" } });
+    const st = await c.screenState("k");
     expect(st.kind).toBe("claimed");
-    if (st.kind === "claimed") expect(st.state.wall.name).toBe("Kitchen");
-    expect((await c.walls({})).pending).toEqual([]);
+    if (st.kind === "claimed") expect(st.state.screen.name).toBe("Kitchen");
+    expect((await c.screens({})).pending).toEqual([]);
 
-    await c.heartbeat("k", { version: "browser", screen: "sky", rev: 1, width: 1280, height: 800, uptimeSecs: 5 });
-    expect(await c.wall("kitchen")).toMatchObject({ online: true, screen: "sky", rev: 1 });
+    await c.heartbeat("k", { version: "browser", page: "sky", rev: 1, width: 1280, height: 800, uptimeSecs: 5 });
+    expect(await c.screen("kitchen")).toMatchObject({ online: true, page: "sky", rev: 1 });
     now += 91_000;
-    expect((await c.wall("kitchen")).online).toBe(false);
+    expect((await c.screen("kitchen")).online).toBe(false);
 
-    await c.forgetWall("kitchen");
-    expect(await c.wallState("k")).toEqual({ kind: "forgotten" });
+    await c.forgetScreen("kitchen");
+    expect(await c.screenState("k")).toEqual({ kind: "forgotten" });
   });
 
-  it("what a wall reads about its screen comes with it from enrolment and each heartbeat", async () => {
+  it("what a screen reads about its display comes with it from enrolment and each heartbeat", async () => {
     const display = browserDisplay(1440, 900, 2);
     const code = codeOf(await c.enrol("k", { key: "k", profile, version: "browser", display }));
-    expect((await c.walls({})).pending.find((p) => p.code === code)?.display).toEqual(display);
+    expect((await c.screens({})).pending.find((p) => p.code === code)?.display).toEqual(display);
     const w = await c.claim({ code, name: "Kitchen", layout: "living-room" });
     expect(w.display).toEqual(display);
     const bigger = browserDisplay(1920, 1080, 2);
-    await c.heartbeat("k", { version: "browser", screen: "sky", rev: 1, width: 3840, height: 2160, uptimeSecs: 5, display: bigger });
-    expect((await c.wall("kitchen")).display).toEqual(bigger);
-    await c.heartbeat("k", { version: "browser", screen: "sky", rev: 1, width: 3840, height: 2160, uptimeSecs: 6 });
-    expect((await c.wall("kitchen")).display, "an older wall's beat keeps the last report").toEqual(bigger);
+    await c.heartbeat("k", { version: "browser", page: "sky", rev: 1, width: 3840, height: 2160, uptimeSecs: 5, display: bigger });
+    expect((await c.screen("kitchen")).display).toEqual(bigger);
+    await c.heartbeat("k", { version: "browser", page: "sky", rev: 1, width: 3840, height: 2160, uptimeSecs: 6 });
+    expect((await c.screen("kitchen")).display, "an older screen's beat keeps the last report").toEqual(bigger);
   });
 
-  it("display settings merge key by key, are checked with dotted keys, and reach the wall", async () => {
+  it("display settings merge key by key, are checked with dotted keys, and reach the screen", async () => {
     const tv = { ...MOCK_TV };
     const code = codeOf(await c.enrol("k", { key: "k", profile, version: "0.5.0", display: tv }));
     await c.claim({ code, name: "Kitchen", layout: "living-room" });
-    expect((await c.wall("kitchen")).displaySettings).toEqual({ mode: null, rotate: 0, edges: { top: 0, right: 0, bottom: 0, left: 0 }, textScale: 100 });
-    await c.patchWall("kitchen", { display: { edges: { left: 2.5 }, textScale: 130 } });
-    const w = await c.patchWall("kitchen", { display: { rotate: 180, edges: { top: 1 } } });
+    expect((await c.screen("kitchen")).displaySettings).toEqual({ mode: null, rotate: 0, edges: { top: 0, right: 0, bottom: 0, left: 0 }, textScale: 100 });
+    await c.patchScreen("kitchen", { display: { edges: { left: 2.5 }, textScale: 130 } });
+    const w = await c.patchScreen("kitchen", { display: { rotate: 180, edges: { top: 1 } } });
     expect(w.displaySettings).toEqual({ mode: null, rotate: 180, edges: { top: 1, right: 0, bottom: 0, left: 2.5 }, textScale: 130 });
     for (const [display, key] of [
       [{ edges: { left: 10.5 } }, "display.edges.left"],
@@ -137,26 +137,26 @@ describe("walls: enrol, claim, heartbeat, forget", () => {
       [{ textScale: 120 }, "display.textScale"],
       [{ mode: { width: 2560, height: 1440, refreshHz: 60 } }, "display.mode"],
     ] as const) {
-      const e = await err(c.patchWall("kitchen", { name: "Renamed", display: display as never }));
+      const e = await err(c.patchScreen("kitchen", { name: "Renamed", display: display as never }));
       expect(e?.status).toBe(422);
       expect(e?.key, JSON.stringify(display)).toBe(key);
     }
-    expect((await c.wall("kitchen")).name).toBe("Kitchen");
-    const st = await c.wallState("k");
+    expect((await c.screen("kitchen")).name).toBe("Kitchen");
+    const st = await c.screenState("k");
     if (st.kind === "claimed") expect(st.state.displaySettings?.textScale).toBe(130);
   });
 
-  it("a browser wall's picture size is its own, off the wire at its default, as on the hub", async () => {
+  it("a browser screen's picture size is its own, off the wire at its default, as on the hub", async () => {
     const code = codeOf(await c.enrol("b", { key: "b", profile, version: "v0.1.0", display: browserDisplay(1920, 1080, 1) }));
     await c.claim({ code, name: "Hall", layout: "living-room" });
-    expect((await c.patchWall("hall", { display: { renderSize: "half" } })).displaySettings.renderSize).toBe("half");
-    expect((await c.patchWall("hall", { display: { renderSize: "match" } })).displaySettings).not.toHaveProperty("renderSize");
-    expect((await err(c.patchWall("hall", { display: { renderSize: "4k" as never } })))?.key).toBe("display.renderSize");
-    // A drawing wall draws its own pictures: "match" is all it takes.
+    expect((await c.patchScreen("hall", { display: { renderSize: "half" } })).displaySettings.renderSize).toBe("half");
+    expect((await c.patchScreen("hall", { display: { renderSize: "match" } })).displaySettings).not.toHaveProperty("renderSize");
+    expect((await err(c.patchScreen("hall", { display: { renderSize: "4k" as never } })))?.key).toBe("display.renderSize");
+    // A installed screen draws its own pictures: "match" is all it takes.
     const tv = codeOf(await c.enrol("k", { key: "k", profile, version: "0.5.0", display: { ...MOCK_TV } }));
     await c.claim({ code: tv, name: "Kitchen", layout: "living-room" });
-    expect((await err(c.patchWall("kitchen", { display: { renderSize: "half" } })))?.key).toBe("display.renderSize");
-    expect((await c.patchWall("kitchen", { display: { renderSize: "match" } })).displaySettings).not.toHaveProperty("renderSize");
+    expect((await err(c.patchScreen("kitchen", { display: { renderSize: "half" } })))?.key).toBe("display.renderSize");
+    expect((await c.patchScreen("kitchen", { display: { renderSize: "match" } })).displaySettings).not.toHaveProperty("renderSize");
   });
 
   it("calibration lasts five minutes or until it is ended", async () => {
@@ -164,12 +164,12 @@ describe("walls: enrol, claim, heartbeat, forget", () => {
     await c.claim({ code, name: "Kitchen", layout: "living-room" });
     const w = await c.calibrate("kitchen");
     expect(Date.parse(w.calibrateUntil!) - now).toBe(300_000);
-    const st = await c.wallState("k");
+    const st = await c.screenState("k");
     if (st.kind === "claimed") expect(st.state.calibrateUntil).toBe(w.calibrateUntil);
     expect((await c.stopCalibrate("kitchen")).calibrateUntil).toBeUndefined();
     await c.calibrate("kitchen");
     now += 301_000;
-    expect((await c.wall("kitchen")).calibrateUntil).toBeUndefined();
+    expect((await c.screen("kitchen")).calibrateUntil).toBeUndefined();
   });
 
   it("a wrong claim code is a 404 with plain words", async () => {
@@ -182,18 +182,18 @@ describe("walls: enrol, claim, heartbeat, forget", () => {
     const code = codeOf(await c.enrol("k", { key: "k", profile, version: "browser" }));
     await c.claim({ code, name: "Desk", layout: "living-room" });
     await c.identify("desk");
-    const st = await c.wallState("k");
+    const st = await c.screenState("k");
     expect(st.kind === "claimed" && st.state.identifyUntil).toBe(new Date(now + 10_000).toISOString());
   });
 
-  it("a waiting wall is sent its claim card as its frame, as the real hub does", async () => {
+  it("a waiting screen is sent its claim card as its frame, as the real hub does", async () => {
     const code = codeOf(await c.enrol("k", { key: "k", profile, version: "browser" }));
     const f = await c.frame("k", null);
     expect(f.changed).toBe(true);
     if (!f.changed) return;
     const svg = await f.blob.text();
     expect(svg).toContain(code);
-    expect(svg).toContain("CLAIM THIS WALL");
+    expect(svg).toContain("CLAIM THIS SCREEN");
     expect(svg).toContain("Mock");
     expect(await c.frame("k", f.etag)).toEqual({ changed: false });
   });
@@ -215,18 +215,18 @@ describe("walls: enrol, claim, heartbeat, forget", () => {
       const code = codeOf(await c.enrol(key, { key, profile, version: "browser" }));
       await c.claim({ code, name: n, layout: "living-room" });
     }
-    expect((await c.walls({ q: "kit" })).items.map((w) => w.name)).toEqual(["Kitchen"]);
-    expect((await c.walls({ status: "offline" })).items.map((w) => w.name).sort()).toEqual([
+    expect((await c.screens({ q: "kit" })).items.map((w) => w.name)).toEqual(["Kitchen"]);
+    expect((await c.screens({ status: "offline" })).items.map((w) => w.name).sort()).toEqual([
       "Desk",
       "Hall",
       "Kitchen",
     ]);
-    expect((await c.walls({ status: "online" })).items.map((w) => w.name)).toEqual(["Living room"]);
+    expect((await c.screens({ status: "online" })).items.map((w) => w.name)).toEqual(["Living room"]);
   });
 });
 
 describe("layouts and versions", () => {
-  it("a save writes a version, bumps the rev and says how many walls took it", async () => {
+  it("a save writes a version, bumps the rev and says how many screens took it", async () => {
     const d = await c.layout("living-room");
     expect(d.rev).toBe(1);
     const next = structuredClone(d.layout);
@@ -288,11 +288,11 @@ describe("layouts and versions", () => {
     const a = await c.createLayout({ name: "Kitchen" });
     const b = await c.createLayout({ name: "Kitchen" });
     expect([a.slug, b.slug]).toEqual(["kitchen", "kitchen-2"]);
-    const renamed = await c.renameLayout("kitchen", "Mum's wall");
-    expect(renamed).toMatchObject({ slug: "kitchen", name: "Mum's wall" });
+    const renamed = await c.renameLayout("kitchen", "Mum's screen");
+    expect(renamed).toMatchObject({ slug: "kitchen", name: "Mum's screen" });
   });
 
-  it("a layout a wall uses cannot be deleted", async () => {
+  it("a layout a screen uses cannot be deleted", async () => {
     expect((await err(c.deleteLayout("living-room")))?.status).toBe(409);
     await c.createLayout({ name: "Spare" });
     await c.deleteLayout("spare");
@@ -401,19 +401,19 @@ import { parseChanged } from "../lib/changed";
 import { checkOption, withOption, withWidget } from "../lib/widgets";
 
 describe("v2 catalog", () => {
-  it("has today's eight screens on templates, and the three new templates", async () => {
+  it("has today's eight pages on templates, and the three new templates", async () => {
     const cat = await c.catalog();
-    expect(cat.screens.map((s) => s.id)).toEqual(["now", "homelab", "world", "sky", "weather", "markets", "money", "ahead"]);
+    expect(cat.pages.map((s) => s.id)).toEqual(["now", "homelab", "world", "sky", "weather", "markets", "money", "ahead"]);
     for (const t of ["hero", "hero-3", "grid-2x2"]) expect(cat.templates.some((x) => x.id === t), t).toBe(true);
   });
-  it("every region sits on the 1280 by 800 canvas, and every screen's default widget fits its region", async () => {
+  it("every region sits on the 1280 by 800 canvas, and every page's default widget fits its region", async () => {
     const cat = await c.catalog();
     for (const t of cat.templates)
       for (const r of t.regions) {
         expect(SIZES).toContain(r.size);
         expect(r.x >= 0 && r.y >= 72 && r.x + r.w <= 1280 && r.y + r.h <= 744, `${t.id}.${r.id}`).toBe(true);
       }
-    for (const s of cat.screens) {
+    for (const s of cat.pages) {
       const t = cat.templates.find((x) => x.id === s.template)!;
       for (const r of t.regions) {
         const w = cat.widgets.find((x) => x.kind === s.regions[r.id]!.kind)!;
@@ -460,7 +460,7 @@ describe("v2 search", () => {
     expect((await c.searchSymbol("AAPL"))[0]).toMatchObject({ name: "Apple", quote: null });
     expect(await err(c.searchSymbol("", "bogus" as never))).toMatchObject({ status: 422, key: "group" });
   });
-  it("the wall's widgets route serves the homelab and cluster captures, a calendar and the photos, with no sign-in", async () => {
+  it("the screen's widgets route serves the homelab and cluster captures, a calendar and the photos, with no sign-in", async () => {
     const fresh = createClient(mockFetch(hub));
     const w = await fresh.widgets();
     expect(w.map((x) => x.id)).toEqual(["homelab", "cluster", "calendar", "photos"]);
@@ -476,25 +476,25 @@ describe("v2 changed areas", () => {
     const cat = await c.catalog();
     const d = await c.layout("living-room");
     const next = withOption(d.layout, cat, "weather", "tiles", "show", ["humidity", "wind", "hilo"]);
-    const r = await c.previewChanged("living-room", next, { screen: "weather", before: d.rev });
+    const r = await c.previewChanged("living-room", next, { page: "weather", before: d.rev });
     expect(r.changed).toEqual([{ x: 672, y: 88, w: 588, h: 440 }]);
-    const same = await c.previewChanged("living-room", d.layout, { screen: "weather", before: d.rev });
+    const same = await c.previewChanged("living-room", d.layout, { page: "weather", before: d.rev });
     expect(same.changed).toEqual([]);
   });
   it("a new colour changes the whole picture", async () => {
     const d = await c.layout("living-room");
     const next = structuredClone(d.layout);
-    next.rotation.find((s) => s.screen === "weather")!.colour = "pink";
-    const r = await c.previewChanged("living-room", next, { screen: "weather", before: d.rev });
+    next.rotation.find((s) => s.page === "weather")!.colour = "pink";
+    const r = await c.previewChanged("living-room", next, { page: "weather", before: d.rev });
     expect(r.changed).toEqual([{ x: 0, y: 0, w: 1280, h: 800 }]);
   });
-  it("a version's changes against the one before it, with the screen and the previous id", async () => {
+  it("a version's changes against the one before it, with the page and the previous id", async () => {
     const cat = await c.catalog();
     const d = await c.layout("living-room");
     await c.saveLayout("living-room", { layout: withWidget(d.layout, cat, "weather", "tiles", "date"), baseRev: d.rev });
     const list = await c.versions({ layout: "living-room" });
     const ans = await c.versionChanged(list.items[0]!.id);
-    expect(ans).toEqual({ rects: [{ x: 672, y: 88, w: 588, h: 440 }], screen: "weather", before: list.items[1]!.id });
+    expect(ans).toEqual({ rects: [{ x: 672, y: 88, w: 588, h: 440 }], page: "weather", before: list.items[1]!.id });
     expect(list.items[0]!.summary).toBe("WEATHER: Date in place of Tiles");
     const first = await c.versionChanged(list.items[1]!.id);
     expect(first).toMatchObject({ rects: [], before: null });
@@ -508,45 +508,45 @@ describe("v2 validation", () => {
   it("a v1 layout is still accepted, and reads back with the v2 defaults", async () => {
     const d = await c.layout("living-room");
     const v1 = structuredClone(d.layout) as unknown as Record<string, unknown>;
-    for (const k of ["units", "home", "screens", "custom"]) delete v1[k];
+    for (const k of ["units", "home", "pages", "custom"]) delete v1[k];
     await c.saveLayout("living-room", { layout: v1 as never, baseRev: d.rev });
     const back = await c.layout("living-room");
-    expect(back.layout).toMatchObject({ units: { wind: "kmh", rain: "mm" }, home: null, screens: {}, custom: [] });
+    expect(back.layout).toMatchObject({ units: { wind: "kmh", rain: "mm" }, home: null, pages: {}, custom: [] });
   });
   it("a bad option names its dotted key", async () => {
     const d = await c.layout("living-room");
     const bad = structuredClone(d.layout);
-    bad.screens = { weather: { regions: { tiles: { kind: "weather-tiles", options: { show: ["humidity", "wind", "snow"] } } } } };
+    bad.pages = { weather: { regions: { tiles: { kind: "weather-tiles", options: { show: ["humidity", "wind", "snow"] } } } } };
     expect(await err(c.saveLayout("living-room", { layout: bad, baseRev: d.rev }))).toMatchObject({
       status: 422,
-      key: "layout.screens.weather.regions.tiles.options.show[2]",
+      key: "layout.pages.weather.regions.tiles.options.show[2]",
     });
   });
   it("a widget that does not fit its region is refused at its kind", async () => {
     const d = await c.layout("living-room");
     const bad = structuredClone(d.layout);
-    bad.screens = { weather: { regions: { hours: { kind: "clock", options: {} } } } };
+    bad.pages = { weather: { regions: { hours: { kind: "clock", options: {} } } } };
     expect(await err(c.saveLayout("living-room", { layout: bad, baseRev: d.rev }))).toMatchObject({
-      key: "layout.screens.weather.regions.hours.kind",
+      key: "layout.pages.weather.regions.hours.kind",
     });
   });
-  it("a weather widget has no place of its own: the layout's place is the wall's (W1)", async () => {
+  it("a weather widget has no place of its own: the layout's place is the screen's (W1)", async () => {
     const d = await c.layout("living-room");
     const bad = structuredClone(d.layout);
     const london = { name: "London", country: "United Kingdom", admin: "England", lat: 51.5, lon: -0.1, zone: "Europe/London" };
-    bad.screens = { weather: { regions: { now: { kind: "weather-now", options: { place: london } } } } };
+    bad.pages = { weather: { regions: { now: { kind: "weather-now", options: { place: london } } } } };
     expect(await err(c.saveLayout("living-room", { layout: bad, baseRev: d.rev }))).toMatchObject({
       status: 422,
-      key: "layout.screens.weather.regions.now.options.place",
+      key: "layout.pages.weather.regions.now.options.place",
     });
     const good = { ...structuredClone(d.layout), home: london, zones: { ...d.layout.zones, home: london.zone } };
     expect(await err(c.saveLayout("living-room", { layout: good, baseRev: d.rev }))).toBeNull();
   });
-  it("a custom screen in the rotation must be one of the layout's own", async () => {
+  it("a custom page in the rotation must be one of the layout's own", async () => {
     const d = await c.layout("living-room");
     const bad = structuredClone(d.layout);
-    bad.rotation.push({ screen: "custom-1", enabled: true, dwell: 14, colour: null });
-    expect(await err(c.saveLayout("living-room", { layout: bad, baseRev: d.rev }))).toMatchObject({ key: "layout.rotation[8].screen" });
+    bad.rotation.push({ page: "custom-1", enabled: true, dwell: 14, colour: null });
+    expect(await err(c.saveLayout("living-room", { layout: bad, baseRev: d.rev }))).toMatchObject({ key: "layout.rotation[8].page" });
     bad.custom = [{ id: "custom-1", name: "Kitchen", template: "hero-3" }];
     expect(await err(c.saveLayout("living-room", { layout: bad, baseRev: d.rev }))).toBeNull();
   });
@@ -560,7 +560,7 @@ describe("health", () => {
 
 describe("messages (D39), as the hub keeps them", () => {
   const profile = { width: 1280, height: 800, depth: "rgb" as const, refreshSecs: 1, animated: false };
-  async function wall(key: string, name: string) {
+  async function screen(key: string, name: string) {
     const code = codeOf(await c.enrol(key, { key, profile, version: "browser" }));
     return c.claim({ code, name, layout: "living-room" });
   }
@@ -572,7 +572,7 @@ describe("messages (D39), as the hub keeps them", () => {
 
   it("send, list newest first, end one, end all", async () => {
     const a = await c.sendMessage({ text: "  Dinner's\nready ", title: "Kitchen" });
-    expect(a).toMatchObject({ text: "Dinner's ready", title: "Kitchen", everyWall: true, sender: "panel" });
+    expect(a).toMatchObject({ text: "Dinner's ready", title: "Kitchen", everyScreen: true, sender: "panel" });
     expect(Date.parse(a.until) - Date.parse(a.since)).toBe(60_000);
     now += 1_000;
     const b = await c.sendMessage({ text: "Bins out", seconds: 300 });
@@ -586,7 +586,7 @@ describe("messages (D39), as the hub keeps them", () => {
   });
 
   it("every limit is a 422 naming the field, as on the hub", async () => {
-    await wall("k", "Kitchen");
+    await screen("k", "Kitchen");
     const cases: [Parameters<typeof c.sendMessage>[0], string][] = [
       [{ text: "  " }, "text"],
       [{ text: "a".repeat(141) }, "text"],
@@ -595,19 +595,19 @@ describe("messages (D39), as the hub keeps them", () => {
       [{ text: "Hi", title: "T".repeat(33) }, "title"],
       [{ text: "Hi", seconds: 4 }, "seconds"],
       [{ text: "Hi", seconds: 43_201 }, "seconds"],
-      [{ text: "Hi", walls: ["kitchen", "garage"] }, "walls[1]"],
+      [{ text: "Hi", screens: ["kitchen", "garage"] }, "screens[1]"],
     ];
     for (const [body, key] of cases) {
       const e = await err(c.sendMessage(body));
       expect(e?.status, JSON.stringify(body)).toBe(422);
       expect(e?.key, JSON.stringify(body)).toBe(key);
     }
-    expect((await err(c.sendMessage({ text: "Hi", walls: ["garage"] })))?.message).toContain('"garage"');
+    expect((await err(c.sendMessage({ text: "Hi", screens: ["garage"] })))?.message).toContain('"garage"');
     expect((await err(c.sendMessage({ text: "Door \u{1F6AA}" })))?.message).toContain("\u{1F6AA}");
-    // At the limits it goes; a wall by name, slug or id.
+    // At the limits it goes; a screen by name, slug or id.
     await c.sendMessage({ text: "a".repeat(140), title: "T".repeat(32), seconds: 5 });
-    const w = (await c.walls({})).items.find((x) => x.slug === "kitchen")!;
-    for (const t of ["Kitchen", "kitchen", w.id]) expect((await c.sendMessage({ text: "Hi", walls: [t] })).walls).toEqual([{ slug: "kitchen", name: "Kitchen" }]);
+    const w = (await c.screens({})).items.find((x) => x.slug === "kitchen")!;
+    for (const t of ["Kitchen", "kitchen", w.id]) expect((await c.sendMessage({ text: "Hi", screens: [t] })).screens).toEqual([{ slug: "kitchen", name: "Kitchen" }]);
   });
 
   it("past twenty, the oldest ends and the answer says which", async () => {
@@ -622,24 +622,24 @@ describe("messages (D39), as the hub keeps them", () => {
     expect(await c.messages()).toHaveLength(20);
   });
 
-  it("a wall gets only its messages, ends them on time, and counts the time held", async () => {
-    await wall("k1", "Kitchen");
-    await wall("k2", "Hall");
-    await c.sendMessage({ text: "Hall only", walls: ["hall"], seconds: 30 });
+  it("a screen gets only its messages, ends them on time, and counts the time held", async () => {
+    await screen("k1", "Kitchen");
+    await screen("k2", "Hall");
+    await c.sendMessage({ text: "Hall only", screens: ["hall"], seconds: 30 });
     expect((await widgetsOf("k2"))?.payload.items.map((i) => i.text)).toEqual(["Hall only"]);
     expect((await widgetsOf("k1"))?.payload.items).toEqual([]);
-    const hall = await c.wall("hall");
+    const hall = await c.screen("hall");
     expect(hall.hold?.since).toBeTruthy();
     expect(hall.hold?.until).toBeTruthy();
     now += 30_000;
     expect(await c.messages()).toEqual([]);
     expect((await widgetsOf("k2"))?.payload).toMatchObject({ items: [], heldSecs: 30 });
-    expect((await c.wall("hall")).hold).toEqual({ secs: 30 });
-    expect((await c.wall("kitchen")).hold).toEqual({ secs: 0 });
+    expect((await c.screen("hall")).hold).toEqual({ secs: 30 });
+    expect((await c.screen("kitchen")).hold).toEqual({ secs: 0 });
   });
 
   it("the frame and the mirror show the newest with +N more, and the tag changes", async () => {
-    await wall("k", "Desk");
+    await screen("k", "Desk");
     const before = await c.frame("k", null);
     const tag = before.changed ? before.etag : null;
     await c.sendMessage({ text: "First" });
@@ -653,7 +653,7 @@ describe("messages (D39), as the hub keeps them", () => {
     expect(svg).not.toContain(">First<");
     const mirror = await (await c.mirror("desk")).text();
     expect(mirror).toContain("Second");
-    // One screen's picture is that screen, never the message.
+    // One page's picture is that page, never the message.
     expect(await (await c.mirror("desk", "now")).text()).not.toContain("Second");
     await c.endMessages();
     const after = await c.frame("k", f.changed ? f.etag : null);
@@ -661,15 +661,15 @@ describe("messages (D39), as the hub keeps them", () => {
     expect(after.changed ? await after.blob.text() : "").not.toContain("Second");
   });
 
-  it("forgetting a wall takes the messages that named only it", async () => {
-    await wall("k1", "Kitchen");
-    await wall("k2", "Hall");
-    await c.sendMessage({ text: "Kitchen only", walls: ["kitchen"] });
-    await c.sendMessage({ text: "Both", walls: ["kitchen", "hall"] });
-    await c.forgetWall("kitchen");
+  it("forgetting a screen takes the messages that named only it", async () => {
+    await screen("k1", "Kitchen");
+    await screen("k2", "Hall");
+    await c.sendMessage({ text: "Kitchen only", screens: ["kitchen"] });
+    await c.sendMessage({ text: "Both", screens: ["kitchen", "hall"] });
+    await c.forgetScreen("kitchen");
     const left = await c.messages();
     expect(left.map((m) => m.text)).toEqual(["Both"]);
-    expect(left[0]!.walls).toEqual([{ slug: "hall", name: "Hall" }]);
+    expect(left[0]!.screens).toEqual([{ slug: "hall", name: "Hall" }]);
   });
 
   it("without a session, nothing", async () => {

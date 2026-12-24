@@ -13,7 +13,7 @@ use chrono_tz::Tz;
 use vesper_types::{EventItem, EventsPayload};
 
 /// Days past `checkAfter` during which the list is still treated as current. The only grace
-/// rule: the wall flags the list for a review when the payload says `unverified`.
+/// rule: the screen flags the list for a review when the payload says `unverified`.
 pub const VERIFIED_GRACE_DAYS: i64 = 30;
 /// How often the list is built again: nothing is fetched, but `today`, the window and
 /// `unverified` follow the clock.

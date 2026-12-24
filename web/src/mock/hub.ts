@@ -4,7 +4,7 @@
  * semantics: every change writes a version, restore writes a new one, the built-in template
  * stays, a stale baseRev is a 409, an invalid layout a 422 with its key, login is throttled.
  *
- * Pictures are SVG drawn by mock/frame.ts, not the wall's PNG; see that file.
+ * Pictures are SVG drawn by mock/frame.ts, not the screen's PNG; see that file.
  * Not part of the shipped panel: nothing under src/ outside mock/ imports it.
  */
 import { parse as parseYaml, stringify as toYaml } from "yaml";
@@ -21,13 +21,13 @@ import type {
   LayoutRef,
   NewLayoutBody,
   NewTemplateBody,
-  PendingWall,
+  PendingScreen,
   Profile,
   SaveLayoutBody,
   SnapshotItem,
   TemplateItem,
   VersionItem,
-  WallSummary,
+  ScreenSummary,
 } from "../api/types";
 import {
   CALENDAR_NAME_MAX,
@@ -47,8 +47,8 @@ import { sameName } from "../lib/calendars";
 import { CHANGED_HEADER, formatChanged } from "../lib/changed";
 import { summary as diffSummary } from "../lib/diff";
 import { catalog } from "./catalog";
-import { changedRects, type FrameMessage, renderClaimFrame, renderFrame, renderWallFrame, screenAt } from "./frame";
-import { DEFAULT_SETTINGS, modeLabel, screenSize } from "../lib/screen-fit";
+import { changedRects, type FrameMessage, renderClaimFrame, renderFrame, renderScreenFrame, pageAt } from "./frame";
+import { DEFAULT_SETTINGS, modeLabel, displaySize } from "../lib/display-fit";
 import { searchCountries, searchPlaces, searchSymbols, WIDGET_DATA } from "./search";
 import { defaultLayout, MOCK_CALDAV_PASSWORD, MOCK_PASSWORD } from "./seed";
 import { normalize, validate } from "./validate";
@@ -68,7 +68,7 @@ export interface MockResponse {
   body: string | null;
 }
 
-interface Wall {
+interface Screen {
   id: number;
   slug: string;
   name: string;
@@ -80,12 +80,12 @@ interface Wall {
   heartbeat: Heartbeat | null;
   identifyUntil: number | null;
   address: string | null;
-  /** What it last read about its screen. */
+  /** What it last read about its display. */
   display: DisplayInfo | null;
-  /** How the owner set it to drive the screen, and until when it shows the calibration card. */
+  /** How the owner set it to drive the display, and until when it shows the calibration card. */
   settings: DisplaySettings;
   calibrateUntil: number | null;
-  /** A pretend wall that is always online and on the current rev. */
+  /** A pretend screen that is always online and on the current rev. */
   simulated?: boolean;
 }
 interface Pending {
@@ -97,7 +97,7 @@ interface Pending {
   display: DisplayInfo | null;
 }
 
-/** A TV on HDMI, as a Pi reads it: the demo walls' screen. */
+/** A TV on HDMI, as a Pi reads it: the demo screens' display. */
 export const MOCK_TV: DisplayInfo = {
   kind: "drm",
   connector: "HDMI-A-1",
@@ -142,14 +142,14 @@ interface Template {
   builtin: boolean;
   createdAt: number;
 }
-/** A message as the mock keeps it (the hub's `messages` and `message_walls` rows). */
+/** A message as the mock keeps it (the hub's `messages` and `message_screens` rows). */
 interface Message {
   id: number;
   text: string;
   title?: string;
-  everyWall: boolean;
-  /** Wall ids, when it names walls. */
-  walls: number[];
+  everyScreen: boolean;
+  /** Screen ids, when it names screens. */
+  screens: number[];
   sender: "panel" | "token";
   since: number;
   /** Ends here; ending early moves it to now. */
@@ -183,7 +183,7 @@ export function slugify(name: string): string {
     .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return s || "wall";
+  return s || "screen";
 }
 
 function uniqueSlug(name: string, taken: (s: string) => boolean): string {
@@ -232,7 +232,7 @@ export function createHub(opts: HubOptions = {}) {
   let serial = 0;
   const id = () => ++serial;
 
-  let walls: Wall[] = [];
+  let screens: Screen[] = [];
   let pending: Pending[] = [];
   let layouts: LayoutRow[] = [];
   let versions: Version[] = [];
@@ -244,14 +244,14 @@ export function createHub(opts: HubOptions = {}) {
   /** Calendars added from the panel (D48), and the accounts they come from. */
   let calFeeds: MockCalFeed[] = [];
   let calAccounts: MockCalAccount[] = [];
-  /** Per wall id: seconds its rotation stood still under ended messages, and up to when (W24). */
+  /** Per screen id: seconds its rotation stood still under ended messages, and up to when (W24). */
   let held = new Map<number, { secs: number; through: number }>();
 
   const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
   function seed(kind: Seed) {
     serial = 0;
-    walls = [];
+    screens = [];
     pending = [];
     layouts = [];
     versions = [];
@@ -272,8 +272,8 @@ export function createHub(opts: HubOptions = {}) {
       createdAt: t0,
     });
     if (kind === "empty") return;
-    const living = addLayout("Living room", defaultLayout(), "Started from the wall's config", t0);
-    walls.push({
+    const living = addLayout("Living room", defaultLayout(), "Started from the screen's config", t0);
+    screens.push({
       id: id(),
       slug: "living-room",
       name: "Living room",
@@ -292,10 +292,10 @@ export function createHub(opts: HubOptions = {}) {
     });
     if (kind !== "demo") return;
     const kitchenLayout = defaultLayout();
-    kitchenLayout.rotation = kitchenLayout.rotation.filter((s) => s.screen !== "homelab");
+    kitchenLayout.rotation = kitchenLayout.rotation.filter((s) => s.page !== "homelab");
     kitchenLayout.theme = "day";
     const kitchen = addLayout("Kitchen", kitchenLayout, "Copied from Living room", t0 - 86_400_000);
-    walls.push({
+    screens.push({
       id: id(),
       slug: "kitchen",
       name: "Kitchen",
@@ -306,7 +306,7 @@ export function createHub(opts: HubOptions = {}) {
       lastSeenAt: t0 - 3 * 3_600_000,
       heartbeat: {
         version: "v0.5.2",
-        screen: "sky",
+        page: "sky",
         rev: 1,
         width: 1280,
         height: 800,
@@ -366,17 +366,17 @@ export function createHub(opts: HubOptions = {}) {
   };
   const layoutById = (lid: number) => layouts.find((l) => l.id === lid)!;
   const ref = (row: LayoutRow): LayoutRef => ({ slug: row.slug, name: row.name });
-  const wallsUsing = (row: LayoutRow) => walls.filter((w) => w.layoutId === row.id);
+  const screensUsing = (row: LayoutRow) => screens.filter((w) => w.layoutId === row.id);
 
   function touchSimulated() {
     const now = clock();
-    for (const w of walls)
+    for (const w of screens)
       if (w.simulated) {
         const l = layoutById(w.layoutId);
         w.lastSeenAt = now;
         w.heartbeat = {
           version: "v0.5.2",
-          screen: screenAt(current(l).layout, now).screen,
+          page: pageAt(current(l).layout, now).page,
           rev: l.rev,
           width: w.profile.width,
           height: w.profile.height,
@@ -387,15 +387,15 @@ export function createHub(opts: HubOptions = {}) {
 
   /* ----- messages (W23 to W26), as store/messages.rs keeps them ----- */
 
-  const covers = (m: Message, w: Wall) => m.everyWall || m.walls.includes(w.id);
-  const upFor = (w: Wall, now = clock()) =>
+  const covers = (m: Message, w: Screen) => m.everyScreen || m.screens.includes(w.id);
+  const upFor = (w: Screen, now = clock()) =>
     messages.filter((m) => m.until > now && covers(m, w)).sort((a, b) => b.since - a.since || b.id - a.id);
 
   /**
-   * A wall's hold: the times its messages were up, from when it last counted, merged into runs.
+   * A screen's hold: the times its messages were up, from when it last counted, merged into runs.
    * A run that has ended is counted in; the run up now is `since` to `until`.
    */
-  function holdOf(w: Wall): Hold {
+  function holdOf(w: Screen): Hold {
     const now = clock();
     const h = held.get(w.id) ?? { secs: 0, through: w.claimedAt };
     const spans = messages
@@ -419,8 +419,8 @@ export function createHub(opts: HubOptions = {}) {
     return up ? { secs: h.secs, since: iso(up[0])!, until: iso(up[1])! } : { secs: h.secs };
   }
 
-  /** What the wall draws over its screen: the newest message up and how many others. */
-  function frameMessage(w: Wall): FrameMessage | undefined {
+  /** What the screen draws over its screen: the newest message up and how many others. */
+  function frameMessage(w: Screen): FrameMessage | undefined {
     const up = upFor(w);
     return up[0] ? { text: up[0].text, title: up[0].title, more: up.length - 1 } : undefined;
   }
@@ -429,9 +429,9 @@ export function createHub(opts: HubOptions = {}) {
     id: m.id,
     text: m.text,
     ...(m.title ? { title: m.title } : {}),
-    everyWall: m.everyWall,
-    walls: m.walls.flatMap((id) => {
-      const w = walls.find((x) => x.id === id);
+    everyScreen: m.everyScreen,
+    screens: m.screens.flatMap((id) => {
+      const w = screens.find((x) => x.id === id);
       return w ? [{ slug: w.slug, name: w.name }] : [];
     }),
     sender: m.sender,
@@ -440,7 +440,7 @@ export function createHub(opts: HubOptions = {}) {
   });
 
   /**
-   * What the mock lets through. The hub checks every character against the wall's fonts
+   * What the mock lets through. The hub checks every character against the screen's fonts
    * (vesper-core `font::missing`); the mock knows no fonts, so it refuses what is plainly not
    * Latin text: pictographs, control and invisible characters, other scripts. The hub decides.
    */
@@ -452,13 +452,13 @@ export function createHub(opts: HubOptions = {}) {
     const bad = undrawable(s).map(named);
     if (!bad.length) return;
     const list = bad.length === 1 ? bad[0] : `${bad.slice(0, -1).join(", ")} or ${bad[bad.length - 1]}`;
-    throw new Fail(422, `the wall's font cannot draw ${list} in ${what}: it has Western European letters, digits and punctuation`, key);
+    throw new Fail(422, `the screen's font cannot draw ${list} in ${what}: it has Western European letters, digits and punctuation`, key);
   }
   const squeeze = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
 
   function sendMessage(b: Record<string, unknown>): MessageInfo {
     for (const k of Object.keys(b))
-      if (!["text", "title", "walls", "seconds"].includes(k)) throw new Fail(422, `unknown field \`${k}\``, k);
+      if (!["text", "title", "screens", "seconds"].includes(k)) throw new Fail(422, `unknown field \`${k}\``, k);
     if (typeof b.text !== "string") throw new Fail(422, "write the message", "text");
     const text = squeeze(b.text);
     if (!text) throw new Fail(422, "write the message", "text");
@@ -476,21 +476,21 @@ export function createHub(opts: HubOptions = {}) {
     const secs = b.seconds === undefined ? 60 : b.seconds;
     if (typeof secs !== "number" || !Number.isInteger(secs) || secs < MESSAGE_SECS_MIN || secs > MESSAGE_SECS_MAX)
       throw new Fail(422, `from ${MESSAGE_SECS_MIN} seconds to 12 hours (${MESSAGE_SECS_MAX})`, "seconds");
-    if (b.walls !== undefined && !Array.isArray(b.walls)) throw new Fail(422, "a list of walls", "walls");
-    const named = ((b.walls as unknown[] | undefined) ?? []).map((t, i) => {
+    if (b.screens !== undefined && !Array.isArray(b.screens)) throw new Fail(422, "a list of screens", "screens");
+    const named = ((b.screens as unknown[] | undefined) ?? []).map((t, i) => {
       const w =
         typeof t === "number"
-          ? walls.find((x) => x.id === t)
+          ? screens.find((x) => x.id === t)
           : typeof t === "string"
-            ? (walls.find((x) => x.slug === t) ?? walls.find((x) => x.name.toLowerCase() === t.toLowerCase()))
+            ? (screens.find((x) => x.slug === t) ?? screens.find((x) => x.name.toLowerCase() === t.toLowerCase()))
             : undefined;
-      if (typeof t !== "number" && typeof t !== "string") throw new Fail(422, "a wall's name or id", `walls[${i}]`);
-      if (!w) throw new Fail(422, `no wall called ${typeof t === "string" ? JSON.stringify(t) : t}`, `walls[${i}]`);
+      if (typeof t !== "number" && typeof t !== "string") throw new Fail(422, "a screen's name or id", `screens[${i}]`);
+      if (!w) throw new Fail(422, `no screen called ${typeof t === "string" ? JSON.stringify(t) : t}`, `screens[${i}]`);
       return w.id;
     });
     const now = clock();
-    // Every wall counts its hold before the set changes.
-    for (const w of walls) holdOf(w);
+    // Every screen counts its hold before the set changes.
+    for (const w of screens) holdOf(w);
     const up = messages.filter((m) => m.until > now).sort((a, b) => a.since - b.since || a.id - b.id);
     const ended = up.slice(0, Math.max(0, up.length - (MESSAGE_ACTIVE_MAX - 1)));
     for (const m of ended) m.until = now;
@@ -498,8 +498,8 @@ export function createHub(opts: HubOptions = {}) {
       id: id(),
       text,
       ...(title ? { title } : {}),
-      everyWall: named.length === 0,
-      walls: [...new Set(named)],
+      everyScreen: named.length === 0,
+      screens: [...new Set(named)],
       sender: "panel",
       since: now,
       until: now + secs * 1000,
@@ -508,7 +508,7 @@ export function createHub(opts: HubOptions = {}) {
     return { ...messageInfo(m), ...(ended.length ? { ended: ended.map((e) => e.id) } : {}) };
   }
 
-  function summaryOf(w: Wall): WallSummary {
+  function summaryOf(w: Screen): ScreenSummary {
     const l = layoutById(w.layoutId);
     const online = w.lastSeenAt !== null && clock() - w.lastSeenAt <= ONLINE_MS;
     const rev = w.heartbeat?.rev ?? null;
@@ -519,7 +519,7 @@ export function createHub(opts: HubOptions = {}) {
       layout: ref(l),
       online,
       lastSeenAt: iso(w.lastSeenAt),
-      screen: w.heartbeat?.screen || null,
+      page: w.heartbeat?.page || null,
       rev,
       layoutRev: l.rev,
       // As the hub: online, on another revision, a minute after the change.
@@ -534,8 +534,8 @@ export function createHub(opts: HubOptions = {}) {
     };
   }
 
-  /** `display` from a PATCH over the wall's settings, checked as the hub checks it. */
-  function mergeDisplay(w: Wall, d: unknown): DisplaySettings {
+  /** `display` from a PATCH over the screen's settings, checked as the hub checks it. */
+  function mergeDisplay(w: Screen, d: unknown): DisplaySettings {
     if (!d || typeof d !== "object" || Array.isArray(d)) throw new Fail(422, "An object of settings", "display");
     const out = structuredClone(w.settings);
     for (const [k, v] of Object.entries(d as Record<string, unknown>)) {
@@ -544,7 +544,7 @@ export function createHub(opts: HubOptions = {}) {
         else {
           const m = v as DisplaySettings["mode"];
           const offered = w.display?.modes ?? [];
-          if (!offered.length) throw new Fail(422, "This screen reports no modes to choose from", "display.mode");
+          if (!offered.length) throw new Fail(422, "This page reports no modes to choose from", "display.mode");
           if (!m || !offered.some((o) => o.width === m.width && o.height === m.height && o.refreshHz === m.refreshHz))
             throw new Fail(422, "Not a mode this screen offers", "display.mode");
           out.mode = { width: m.width, height: m.height, refreshHz: m.refreshHz };
@@ -559,7 +559,7 @@ export function createHub(opts: HubOptions = {}) {
         if (v !== "match" && v !== "half" && v !== "1280x720" && v !== "1920x1080")
           throw new Fail(422, "match, half, 1280x720 or 1920x1080", "display.renderSize");
         if (v !== "match" && w.display?.kind !== "browser")
-          throw new Fail(422, "only a browser wall is drawn at a chosen size; this one draws its own pictures", "display.renderSize");
+          throw new Fail(422, "only a browser screen is drawn at a chosen size; this one draws its own pictures", "display.renderSize");
         // Off the wire at its default, as the hub writes it.
         if (v === "match") delete out.renderSize;
         else out.renderSize = v;
@@ -634,7 +634,7 @@ export function createHub(opts: HubOptions = {}) {
   function saveTo(row: LayoutRow, layout: Layout, summary?: string) {
     const before = current(row).layout;
     const v = writeVersion(row, layout, summary || diffSummary(before, layout, catalog(clock())));
-    return { rev: row.rev, versionId: v.id, appliedTo: wallsUsing(row).length };
+    return { rev: row.rev, versionId: v.id, appliedTo: screensUsing(row).length };
   }
 
   function sourceLayout(from: { template?: number; layout?: string; version?: number } | undefined) {
@@ -762,14 +762,14 @@ export function createHub(opts: HubOptions = {}) {
     return s;
   }
 
-  function wallByKey(req: MockRequest): Wall | Pending {
+  function screenByKey(req: MockRequest): Screen | Pending {
     const auth = req.headers.authorization ?? "";
     const key = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    const w = walls.find((x) => x.key === key);
+    const w = screens.find((x) => x.key === key);
     if (w) return w;
     const p = pending.find((x) => x.key === key);
     if (p) return p;
-    throw new Fail(401, "This wall is not known here");
+    throw new Fail(401, "This screen is not known here");
   }
 
   const ok = (body: unknown, status = 200): MockResponse => ({
@@ -1019,26 +1019,26 @@ export function createHub(opts: HubOptions = {}) {
       return empty();
     }
 
-    /* ----- wall-facing ----- */
+    /* ----- screen-facing ----- */
     if (m === "POST" && path === "/api/v1/enrol") {
       const b = body() as EnrolBody;
       const auth = req.headers.authorization ?? "";
       const key = auth.startsWith("Bearer ") ? auth.slice(7) : b.key;
-      if (!key) throw new Fail(400, "A wall needs a key");
-      // A claimed key enrolling again (a browser wall reloaded) is told so, as the real hub does.
-      if (walls.some((w) => w.key === key)) return ok({ claimed: true });
+      if (!key) throw new Fail(400, "A screen needs a key");
+      // A claimed key enrolling again (a browser screen reloaded) is told so, as the real hub does.
+      if (screens.some((w) => w.key === key)) return ok({ claimed: true });
       const have = pending.find((p) => p.key === key);
       if (have) return ok({ code: have.code });
       const code = newCode();
       pending.push({ key, code, profile: b.profile, version: b.version, firstSeenAt: clock(), display: b.display ?? null });
       return ok({ code });
     }
-    if (m === "GET" && path === "/api/v1/wall") {
-      const w = wallByKey(req);
+    if (m === "GET" && path === "/api/v1/screen") {
+      const w = screenByKey(req);
       if (!("slug" in w)) return ok({ state: "pending", code: w.code }, 403);
       const l = layoutById(w.layoutId);
       return ok({
-        wall: { id: w.id, slug: w.slug, name: w.name },
+        screen: { id: w.id, slug: w.slug, name: w.name },
         layout: current(l).layout,
         rev: l.rev,
         ...(w.identifyUntil && w.identifyUntil > clock()
@@ -1048,17 +1048,17 @@ export function createHub(opts: HubOptions = {}) {
         ...(w.calibrateUntil && w.calibrateUntil > clock() ? { calibrateUntil: iso(w.calibrateUntil) } : {}),
       });
     }
-    if (m === "POST" && path === "/api/v1/wall/heartbeat") {
-      const w = wallByKey(req);
-      if (!("slug" in w)) throw new Fail(403, "Claim this wall first");
+    if (m === "POST" && path === "/api/v1/screen/heartbeat") {
+      const w = screenByKey(req);
+      if (!("slug" in w)) throw new Fail(403, "Claim this screen first");
       w.heartbeat = body() as Heartbeat;
       if (w.heartbeat.display) w.display = w.heartbeat.display;
       w.lastSeenAt = clock();
       w.address = req.ip ?? w.address;
       return empty();
     }
-    if (m === "GET" && path === "/api/v1/wall/frame") {
-      const w = wallByKey(req);
+    if (m === "GET" && path === "/api/v1/screen/frame") {
+      const w = screenByKey(req);
       if (!("slug" in w)) {
         // Waiting: its claim card, as the real hub sends a pending key (changes once a minute).
         const minute = Math.floor(clock() / 60_000);
@@ -1081,11 +1081,11 @@ export function createHub(opts: HubOptions = {}) {
     // The hub's health: no sign-in. The mock is no release, so it says v0.0.0.
     if (m === "GET" && path === "/api/v1/health") return ok({ ok: true, version: "v0.0.0", sha: "mock" });
 
-    // The wall's data route: no sign-in, as on the real server. A claimed wall's key adds its
+    // The screen's data route: no sign-in, as on the real server. A claimed screen's key adds its
     // messages (W25), sent every time, empty too.
     if (m === "GET" && path === "/api/v1/widgets") {
       const auth = req.headers.authorization ?? "";
-      const w = auth.startsWith("Bearer ") ? walls.find((x) => x.key === auth.slice(7)) : undefined;
+      const w = auth.startsWith("Bearer ") ? screens.find((x) => x.key === auth.slice(7)) : undefined;
       if (!w) return ok(WIDGET_DATA);
       const hold = holdOf(w);
       const up = upFor(w);
@@ -1156,7 +1156,7 @@ export function createHub(opts: HubOptions = {}) {
       }
       if (m === "DELETE") {
         const now = clock();
-        for (const w of walls) holdOf(w);
+        for (const w of screens) holdOf(w);
         const up = messages.filter((x) => x.until > now);
         for (const x of up) x.until = now;
         return ok({ ended: up.length });
@@ -1166,7 +1166,7 @@ export function createHub(opts: HubOptions = {}) {
       const now = clock();
       const msg = messages.find((x) => String(x.id) === decodeURIComponent(g![1]!) && x.until > now);
       if (!msg) throw new Fail(404, `no message ${decodeURIComponent(g![1]!)} is up`);
-      for (const w of walls) holdOf(w);
+      for (const w of screens) holdOf(w);
       msg.until = now;
       return empty();
     }
@@ -1187,16 +1187,16 @@ export function createHub(opts: HubOptions = {}) {
       return empty();
     }
 
-    /* ----- walls ----- */
-    if (m === "GET" && path === "/api/v1/walls") {
+    /* ----- screens ----- */
+    if (m === "GET" && path === "/api/v1/screens") {
       touchSimulated();
       const status = q.get("status");
-      const all = walls
+      const all = screens
         .map(summaryOf)
         .filter((w) => matches(q.get("q"), w.name, w.slug, w.layout.name))
         .filter((w) => !status || (status === "online") === w.online)
         .sort((a, b) => a.name.localeCompare(b.name));
-      const pend: PendingWall[] = pending.map((p) => ({
+      const pend: PendingScreen[] = pending.map((p) => ({
         code: p.code,
         profile: p.profile,
         firstSeenAt: iso(p.firstSeenAt)!,
@@ -1204,15 +1204,15 @@ export function createHub(opts: HubOptions = {}) {
       }));
       return ok({ ...page(all, q), pending: pend });
     }
-    if (m === "POST" && path === "/api/v1/walls/claim") {
+    if (m === "POST" && path === "/api/v1/screens/claim") {
       const b = body() as ClaimBody;
       const p = pending.find((x) => x.code === String(b.code ?? "").trim().toUpperCase());
-      if (!p) throw new Fail(404, "No wall is showing that code", "code");
-      if (!b.name?.trim()) throw new Fail(422, "Give the wall a name", "name");
+      if (!p) throw new Fail(404, "No screen is showing that code", "code");
+      if (!b.name?.trim()) throw new Fail(422, "Give the screen a name", "name");
       const l = layoutBySlug(b.layout);
-      const w: Wall = {
+      const w: Screen = {
         id: id(),
-        slug: uniqueSlug(b.name, (s) => walls.some((x) => x.slug === s)),
+        slug: uniqueSlug(b.name, (s) => screens.some((x) => x.slug === s)),
         name: b.name.trim(),
         key: p.key,
         layoutId: l.id,
@@ -1226,15 +1226,15 @@ export function createHub(opts: HubOptions = {}) {
         settings: structuredClone(DEFAULT_SETTINGS),
         calibrateUntil: null,
       };
-      walls.push(w);
+      screens.push(w);
       pending = pending.filter((x) => x !== p);
       return ok(summaryOf(w), 201);
     }
-    if (at(/^\/api\/v1\/walls\/([^/]+)(\/[a-z.]+)?$/)) {
+    if (at(/^\/api\/v1\/screens\/([^/]+)(\/[a-z.]+)?$/)) {
       touchSimulated();
       const slug = decodeURIComponent(g![1]!);
-      const w = walls.find((x) => x.slug === slug);
-      if (!w) throw new Fail(404, "There is no wall with that name");
+      const w = screens.find((x) => x.slug === slug);
+      if (!w) throw new Fail(404, "There is no screen with that name");
       const tail = g![2];
       if (!tail && m === "GET") return ok(summaryOf(w));
       if (!tail && m === "PATCH") {
@@ -1242,13 +1242,13 @@ export function createHub(opts: HubOptions = {}) {
         // Settings first: a bad one changes nothing, as on the hub.
         const settings = b.display === undefined ? null : mergeDisplay(w, b.display);
         if (b.name !== undefined) {
-          if (!b.name.trim()) throw new Fail(422, "Give the wall a name", "name");
+          if (!b.name.trim()) throw new Fail(422, "Give the screen a name", "name");
           w.name = b.name.trim();
         }
         if (b.layout !== undefined) w.layoutId = layoutBySlug(b.layout).id;
         if (settings) {
           w.settings = settings;
-          // A pretend wall takes a new mode at once, as a real one does within a poll.
+          // A pretend screen takes a new mode at once, as a real one does within a poll.
           if (w.display && settings.mode !== undefined) w.display = { ...w.display, mode: settings.mode ?? w.display.preferred ?? w.display.mode };
         }
         return ok(summaryOf(w));
@@ -1262,10 +1262,10 @@ export function createHub(opts: HubOptions = {}) {
         return ok(summaryOf(w));
       }
       if (!tail && m === "DELETE") {
-        walls = walls.filter((x) => x !== w);
-        // Its messages go with it; one that named only this wall goes altogether.
-        for (const x of messages) x.walls = x.walls.filter((i) => i !== w.id);
-        messages = messages.filter((x) => x.everyWall || x.walls.length);
+        screens = screens.filter((x) => x !== w);
+        // Its messages go with it; one that named only this screen goes altogether.
+        for (const x of messages) x.screens = x.screens.filter((i) => i !== w.id);
+        messages = messages.filter((x) => x.everyScreen || x.screens.length);
         held.delete(w.id);
         return empty();
       }
@@ -1276,19 +1276,19 @@ export function createHub(opts: HubOptions = {}) {
       if (tail === "/mirror.png" && m === "GET") {
         const l = layoutById(w.layoutId);
         const inner = renderFrame(current(l).layout, clock(), {
-          screen: q.get("screen") || undefined,
+          page: q.get("page") || undefined,
           label: w.identifyUntil && w.identifyUntil > clock() ? w.name : "Mock",
-          // The mirror shows what the wall shows; a picture of one screen shows the screen.
-          message: q.get("screen") ? undefined : frameMessage(w),
+          // The mirror shows what the screen shows; a picture of one page shows the page.
+          message: q.get("page") ? undefined : frameMessage(w),
         });
-        const size = screenSize(summaryOf(w));
+        const size = displaySize(summaryOf(w));
         const fitW = Math.min(1280, size.width);
         const fitH = Math.round((size.height * fitW) / size.width);
         const calibrate =
           w.calibrateUntil && w.calibrateUntil > clock()
             ? { mode: w.display?.mode ? modeLabel(w.display.mode) : `${size.width} x ${size.height}`, textScale: w.settings.textScale }
             : undefined;
-        return svg(renderWallFrame(inner, { width: fitW, height: fitH, edges: w.settings.edges, calibrate }));
+        return svg(renderScreenFrame(inner, { width: fitW, height: fitH, edges: w.settings.edges, calibrate }));
       }
     }
 
@@ -1301,7 +1301,7 @@ export function createHub(opts: HubOptions = {}) {
           slug: l.slug,
           name: l.name,
           rev: l.rev,
-          walls: wallsUsing(l).map((w) => w.name),
+          screens: screensUsing(l).map((w) => w.name),
           updatedAt: iso(l.updatedAt),
         }));
       return ok(page(all, q));
@@ -1313,10 +1313,10 @@ export function createHub(opts: HubOptions = {}) {
       const row = addLayout(b.name.trim(), src, "Created");
       return ok(detail(row), 201);
     }
-    // The mock's homelab is always well, so every screen that is on comes round once.
+    // The mock's homelab is always well, so every page that is on comes round once.
     if (m === "GET" && at(/^\/api\/v1\/layouts\/([^/]+)\/turns$/)) {
       const row = layoutBySlug(decodeURIComponent(g![1]!));
-      return ok({ turns: detail(row).layout.rotation.filter((s) => s.enabled).map((s) => s.screen) });
+      return ok({ turns: detail(row).layout.rotation.filter((s) => s.enabled).map((s) => s.page) });
     }
     if (at(/^\/api\/v1\/layouts\/([^/]+)(\/preview\.png)?$/)) {
       const row = layoutBySlug(decodeURIComponent(g![1]!));
@@ -1324,24 +1324,24 @@ export function createHub(opts: HubOptions = {}) {
         if (m !== "POST") throw new Fail(405, "Post the draft layout");
         const draft = checkLayout(body());
         const atMs = q.get("at") ? Date.parse(q.get("at")!) : clock();
-        const screen = q.get("screen") || screenAt(draft, atMs).screen;
+        const page = q.get("page") || pageAt(draft, atMs).page;
         const headers: Record<string, string> = {};
         // C6: the changed rectangles against the layout's version `before`, in design units.
         const before = q.get("before");
         if (before) {
           const v = versions.find((x) => x.layoutId === row.id && x.rev === Number(before));
           if (!v) throw new Fail(404, `There is no rev ${before} of this layout`, "before");
-          headers[CHANGED_HEADER] = formatChanged(changedRects(v.layout, draft, screen));
+          headers[CHANGED_HEADER] = formatChanged(changedRects(v.layout, draft, page));
         }
-        const frame = renderFrame(draft, atMs, { screen, label: "Preview" });
-        // `?wall=`: drawn at that wall's shape, its edges in.
-        const forWall = q.get("wall") ? walls.find((x) => x.slug === q.get("wall")) : undefined;
-        if (q.get("wall") && !forWall) throw new Fail(404, "There is no wall with that name", "wall");
-        if (forWall) {
-          const size = screenSize(summaryOf(forWall));
+        const frame = renderFrame(draft, atMs, { page, label: "Preview" });
+        // `?screen=`: drawn at that screen's shape, its edges in.
+        const forScreen = q.get("screen") ? screens.find((x) => x.slug === q.get("screen")) : undefined;
+        if (q.get("screen") && !forScreen) throw new Fail(404, "There is no screen with that name", "screen");
+        if (forScreen) {
+          const size = displaySize(summaryOf(forScreen));
           const fitW = Math.min(1280, size.width);
           const fitH = Math.round((size.height * fitW) / size.width);
-          return svg(renderWallFrame(frame, { width: fitW, height: fitH, edges: forWall.settings.edges }), headers);
+          return svg(renderScreenFrame(frame, { width: fitW, height: fitH, edges: forScreen.settings.edges }), headers);
         }
         return svg(frame, headers);
       }
@@ -1363,7 +1363,7 @@ export function createHub(opts: HubOptions = {}) {
         return ok(detail(row));
       }
       if (m === "DELETE") {
-        const using = wallsUsing(row);
+        const using = screensUsing(row);
         if (using.length)
           throw new Fail(
             409,
@@ -1395,22 +1395,22 @@ export function createHub(opts: HubOptions = {}) {
       const tail = g![2];
       if (!tail && m === "GET") return ok({ ...versionItem(v), content: v.layout });
       if (tail === "/preview.png" && m === "GET")
-        return svg(renderFrame(v.layout, v.createdAt, { screen: q.get("screen") || undefined, label: `Rev ${v.rev}` }));
+        return svg(renderFrame(v.layout, v.createdAt, { page: q.get("page") || undefined, label: `Rev ${v.rev}` }));
       if (tail === "/changed" && m === "GET") {
-        // C6, plus `screen` and `before` (Not fixed by the plan, see api/types ChangedAnswer).
+        // C6, plus `page` and `before` (Not fixed by the plan, see api/types ChangedAnswer).
         const prev = versions.find((x) => x.layoutId === v.layoutId && x.rev === v.rev - 1) ?? null;
-        const asked = q.get("screen");
-        let screen = asked;
-        if (!screen && prev) {
-          const ids = [...new Set([...prev.layout.rotation, ...v.layout.rotation].map((s) => s.screen))];
-          screen = ids.find((id) => changedRects(prev.layout, v.layout, id).length > 0) ?? null;
-          // A move in the rotation changes no picture: show the screen that moved.
-          screen ??= v.layout.rotation.find((s, i) => prev.layout.rotation[i]?.screen !== s.screen)?.screen ?? null;
+        const asked = q.get("page");
+        let page = asked;
+        if (!page && prev) {
+          const ids = [...new Set([...prev.layout.rotation, ...v.layout.rotation].map((s) => s.page))];
+          page = ids.find((id) => changedRects(prev.layout, v.layout, id).length > 0) ?? null;
+          // A move in the rotation changes no picture: show the page that moved.
+          page ??= v.layout.rotation.find((s, i) => prev.layout.rotation[i]?.page !== s.page)?.page ?? null;
         }
-        screen ??= v.layout.rotation.find((s) => s.enabled)?.screen ?? "now";
+        page ??= v.layout.rotation.find((s) => s.enabled)?.page ?? "now";
         return ok({
-          rects: prev ? changedRects(prev.layout, v.layout, screen) : [],
-          screen,
+          rects: prev ? changedRects(prev.layout, v.layout, page) : [],
+          page,
           before: prev?.id ?? null,
         });
       }
@@ -1469,7 +1469,7 @@ export function createHub(opts: HubOptions = {}) {
       const t = templates.find((x) => x.id === Number(g![1]));
       if (!t) throw new Fail(404, "There is no such template");
       if (g![2] === "/preview.png" && m === "GET")
-        return svg(renderFrame(t.layout, clock(), { screen: q.get("screen") || undefined, label: t.name }));
+        return svg(renderFrame(t.layout, clock(), { page: q.get("page") || undefined, label: t.name }));
       if (g![2] && m === "POST") {
         const row = layoutBySlug(String((body() as { layout?: string }).layout ?? ""));
         return ok(saveTo(row, t.layout, `Applied template ${t.name}`));
@@ -1521,7 +1521,7 @@ export function createHub(opts: HubOptions = {}) {
       name: row.name,
       rev: row.rev,
       layout: current(row).layout,
-      walls: wallsUsing(row).map((w) => w.name),
+      screens: screensUsing(row).map((w) => w.name),
       updatedAt: iso(row.updatedAt)!,
     };
   }

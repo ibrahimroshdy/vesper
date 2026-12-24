@@ -1,6 +1,6 @@
-//! The cards a wall shows instead of its screens while it talks to the hub: the six-character
+//! The cards a screen shows instead of its pages while it talks to the hub: the six-character
 //! code to claim it, its own name when the panel asks "which one is this", and a calm note while it
-//! looks for a hub it has never reached. Same frame as the screens (the black top bar, the clock
+//! looks for a hub it has never reached. Same frame as the pages (the black top bar, the clock
 //! ticking), one flat colour field below it, huge type, nothing under 22 design units.
 //!
 //! `plan` lays a card out as lines of text with the colours they sit on; `draw` paints exactly
@@ -49,7 +49,7 @@ const QUIET: u32 = 4;
 const COL_X: f32 = 48.0;
 const COL_W: f32 = QR_RIGHT - QR_BOX - 40.0 - COL_X;
 
-/// What a wall can show instead of its screens.
+/// What a screen can show instead of its pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Card<'a> {
     /// Waiting to be claimed: the code to type in the panel, and the panel's address as the owner
@@ -58,12 +58,12 @@ pub enum Card<'a> {
         code: &'a str,
         panel: Option<&'a str>,
     },
-    /// The panel asked this wall to show its name.
+    /// The panel asked this screen to show its name.
     Identify { name: &'a str },
     /// Never claimed, and the hub does not answer yet.
     Seeking { hub: &'a str },
     /// The panel is fitting this screen: corner brackets at the edges of the safe area, the
-    /// mode ("1920 x 1080, 60 Hz"), a line at the wall's text size, and a 10 cm ruler when the
+    /// mode ("1920 x 1080, 60 Hz"), a line at the screen's text size, and a 10 cm ruler when the
     /// screen's width in millimetres is known (`ruler_px` long, device pixels).
     Calibrate {
         mode: &'a str,
@@ -73,7 +73,7 @@ pub enum Card<'a> {
 }
 
 /// The words the calibration card names a screen's mode in: its mode ("1920 x 1080, 60 Hz"),
-/// else the pixels the wall draws.
+/// else the pixels the screen draws.
 pub fn calibration_mode(info: Option<&vesper_types::DisplayInfo>, panel: (u32, u32)) -> String {
     match info.and_then(|i| i.mode) {
         Some(m) => m.label(),
@@ -107,8 +107,8 @@ pub struct CardLine {
     pub bg: Rgb,
 }
 
-/// The panel's claim link for a code: opens the Walls page of the panel at `panel` with the claim
-/// sheet up and the code typed in (`/walls?claim=CODE`, the panel's `useUrlDetail("claim")`).
+/// The panel's claim link for a code: opens the Screens page of the panel at `panel` with the claim
+/// sheet up and the code typed in (`/screens?claim=CODE`, the panel's `useUrlDetail("claim")`).
 pub fn claim_url(panel: &str, code: &str) -> String {
     let mut q = String::new();
     for b in code.bytes() {
@@ -119,7 +119,7 @@ pub fn claim_url(panel: &str, code: &str) -> String {
         }
     }
     let base = panel.trim().trim_end_matches('/');
-    format!("{base}/walls?claim={q}")
+    format!("{base}/screens?claim={q}")
 }
 
 /// Where and how the claim QR is drawn on a panel of `pw` by `ph` pixels: device pixels, whole
@@ -137,7 +137,7 @@ pub struct ClaimQr {
     /// The square and the modules. Always the daylight paper and black, whatever the hour: a
     /// phone camera reads dark modules on a light ground, and the night palette's dim cream on
     /// brown is too low in contrast (and inverted QRs are not read by every scanner). Scanning
-    /// beats the night palette here; the square is small, so the wall still dims around it.
+    /// beats the night palette here; the square is small, so the screen still dims around it.
     pub light: Rgb,
     pub dark: Rgb,
     /// Dark modules, row by row, `count * count`, quiet zone included.
@@ -193,7 +193,7 @@ const TEXT_W: f32 = 1160.0;
 /// The field starts under the top bar.
 const FIELD_Y: f32 = 72.0;
 
-/// The card's field colour and the colour of its text, both from the palette pairs the wall's
+/// The card's field colour and the colour of its text, both from the palette pairs the screen's
 /// contrast tests already hold at every hour.
 fn colours(card: Card, p: &Palette) -> (Rgb, Rgb) {
     match card {
@@ -250,13 +250,13 @@ pub fn plan(card: Card, p: &Palette, fonts: &mut Fonts) -> Vec<CardLine> {
         Card::Claim { code, panel } => {
             let code = ascii_fold(code);
             out.push(left(
-                "CLAIM THIS WALL".into(),
+                "CLAIM THIS SCREEN".into(),
                 Face::Black,
                 44.0,
                 4.0,
                 150.0,
             ));
-            // The code across the wall above the QR, as big as fits; its top sits at 172 (the
+            // The code across the screen above the QR, as big as fits; its top sits at 172 (the
             // cap height is about 0.73 of the size), so it ends above the QR at any size.
             let size = fit(fonts, Face::Black, 12.0, &code, 200.0, CODE_MIN, TEXT_W);
             out.push(left(code, Face::Black, size, 12.0, 172.0 + 0.73 * size));
@@ -293,7 +293,7 @@ pub fn plan(card: Card, p: &Palette, fonts: &mut Fonts) -> Vec<CardLine> {
         }
         Card::Identify { name } => {
             let name = ascii_fold(name);
-            out.push(line("THIS WALL IS".into(), Face::Black, 44.0, 4.0, 180.0));
+            out.push(line("THIS SCREEN IS".into(), Face::Black, 44.0, 4.0, 180.0));
             // As big as the name allows, wrapping onto up to four lines in 230..740.
             let (top, height) = (230.0, 510.0);
             let mut size = 240.0;
@@ -325,7 +325,7 @@ pub fn plan(card: Card, p: &Palette, fonts: &mut Fonts) -> Vec<CardLine> {
             ));
             let size = fit(fonts, Face::Bold, 0.0, mode, 40.0, 24.0, TEXT_W);
             out.push(line(mode.to_string(), Face::Bold, size, 0.0, 320.0));
-            // The wall's body text at its text size: what reading it from the sofa looks like.
+            // The screen's body text at its text size: what reading it from the sofa looks like.
             let sample = 34.0 * text_scale.clamp(100, 130) as f32 / 100.0;
             out.push(line(
                 "This is how big text is".into(),
@@ -360,7 +360,7 @@ pub fn plan(card: Card, p: &Palette, fonts: &mut Fonts) -> Vec<CardLine> {
                 y += size * 1.15;
             }
             out.push(line(
-                "The wall starts as soon as it answers".into(),
+                "The screen starts as soon as it answers".into(),
                 Face::Medium,
                 34.0,
                 0.0,
@@ -381,7 +381,7 @@ fn fit(fonts: &mut Fonts, face: Face, track: f32, s: &str, max: f32, min: f32, w
 }
 
 /// Break `s` into lines no wider than `TEXT_W` at `size`: on spaces, and inside a word only when
-/// the word alone is wider than the wall. Nothing is dropped.
+/// the word alone is wider than the screen. Nothing is dropped.
 fn wrap(fonts: &mut Fonts, face: Face, size: f32, s: &str) -> Vec<String> {
     wrap_in(fonts, face, size, s, TEXT_W)
 }
@@ -404,7 +404,7 @@ fn wrap_in(fonts: &mut Fonts, face: Face, size: f32, s: &str, width: f32) -> Vec
         if !cur.is_empty() {
             lines.push(std::mem::take(&mut cur));
         }
-        // A word wider than the wall: break it by characters.
+        // A word wider than the screen: break it by characters.
         for ch in word.chars() {
             let mut next = cur.clone();
             next.push(ch);

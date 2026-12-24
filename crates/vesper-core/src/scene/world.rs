@@ -1,7 +1,7 @@
 //! WORLD's widgets: the planet on the blue field with the real night laid over it, and a block
 //! for every city: yellow where the sun is up, black where it is not.
 
-use super::{names, stack, Ctx, Row, Screen};
+use super::{names, stack, Ctx, Page, Row};
 use crate::astro;
 use crate::font::{Anchor, Face};
 use crate::geo;
@@ -74,7 +74,7 @@ impl Proj {
 /// The most cities a map labels or a strip holds.
 const MAX_CITIES: usize = 5;
 
-/// A city on the wall: (map label, block label, latitude and longitude when known, zone).
+/// A city on the screen: (map label, block label, latitude and longitude when known, zone).
 struct City {
     map_label: String,
     block_label: String,
@@ -136,7 +136,7 @@ impl Widget for WorldMap {
             OptionSpec::toggle("night", "Night", true),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         Vec::new()
     }
     fn has_data(&self, _o: &Opts, _s: Scope) -> bool {
@@ -289,7 +289,7 @@ impl Widget for CityClocks {
             OptionSpec::toggle("relative", "Time diff", true),
         ]
     }
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         Vec::new()
     }
     fn has_data(&self, _o: &Opts, _s: Scope) -> bool {

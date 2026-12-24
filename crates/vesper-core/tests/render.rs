@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use vesper_core::scene::{
-    rotation, schedule, Link, Model, Renderer, Screen, DEFAULT_DWELL, SETTLE_SECS, SLIDE_SECS,
+    rotation, schedule, Link, Model, Page, Renderer, DEFAULT_DWELL, SETTLE_SECS, SLIDE_SECS,
 };
 use vesper_types::{Layout, WidgetSet};
 
@@ -37,13 +37,13 @@ fn model<'a>(now: f64, cfg: &'a Layout, w: &'a WidgetSet) -> Model<'a> {
     m
 }
 
-/// A moment `phase` seconds into the turn of a given screen in the live rotation.
-fn at(screen: Screen, phase: f64, w: &WidgetSet) -> f64 {
+/// A moment `phase` seconds into the turn of a given page in the live rotation.
+fn at(page: Page, phase: f64, w: &WidgetSet) -> f64 {
     let list = rotation(w, &Layout::default());
     let i = list
         .iter()
-        .position(|s| *s == screen)
-        .expect("screen in rotation") as i64;
+        .position(|s| *s == page)
+        .expect("page in rotation") as i64;
     let mut slot = (t("2026-10-22T09:30:00Z") / DEFAULT_DWELL).floor() as i64;
     while slot.rem_euclid(list.len() as i64) != i {
         slot += 1;
@@ -57,7 +57,7 @@ fn rendering_is_deterministic() {
     let mut a = Renderer::new(1680, 1050);
     let mut b = Renderer::new(1680, 1050);
     let mut m = model(t("2026-10-22T09:30:00Z"), &cfg, &w);
-    m.pin = Some(Screen::Now);
+    m.pin = Some(Page::Now);
     a.render(&m);
     b.render(&m);
     assert!(a.rgba() == b.rgba());
@@ -68,15 +68,15 @@ fn rendering_is_deterministic() {
 #[test]
 fn partial_second_update_equals_a_full_redraw() {
     let (cfg, w) = (Layout::default(), live());
-    for screen in Screen::ALL {
-        let start = at(screen, 6.0, &w) + 0.0;
+    for page in Page::ALL {
+        let start = at(page, 6.0, &w) + 0.0;
         // Stay inside one minute so only the per-second layer may change.
         let start = (start / 60.0).floor() * 60.0 + 20.0 - (start % DEFAULT_DWELL).min(0.0);
         let mut inc = Renderer::new(1280, 800);
         let mut first_full = true;
         for s in 0..4 {
-            let now = at(screen, 6.0 + s as f64, &w);
-            if (now / 60.0).floor() != (at(screen, 6.0, &w) / 60.0).floor() {
+            let now = at(page, 6.0 + s as f64, &w);
+            if (now / 60.0).floor() != (at(page, 6.0, &w) / 60.0).floor() {
                 break;
             }
             let d = inc.render(&model(now, &cfg, &w));
@@ -85,14 +85,14 @@ fn partial_second_update_equals_a_full_redraw() {
             } else {
                 assert!(
                     !d.full || first_full,
-                    "{screen:?}: second {s} should be a partial update"
+                    "{page:?}: second {s} should be a partial update"
                 );
             }
             let mut fresh = Renderer::new(1280, 800);
             fresh.render(&model(now, &cfg, &w));
             assert!(
                 inc.rgba() == fresh.rgba(),
-                "{screen:?}: pixels differ at +{s}s"
+                "{page:?}: pixels differ at +{s}s"
             );
         }
         let _ = start;
@@ -110,14 +110,14 @@ fn the_schedule_rotates_and_slides_then_settles() {
     let s1 = schedule(&model(base + SLIDE_SECS + SETTLE_SECS / 2.0, &cfg, &w));
     assert!(s1.slide.is_none() && s1.enter > 0.3 && s1.enter < 0.8);
     let s2 = schedule(&model(base + 8.0, &cfg, &w));
-    assert!(s2.slide.is_none() && s2.enter == 1.0 && s2.screen == s0.screen);
+    assert!(s2.slide.is_none() && s2.enter == 1.0 && s2.page == s0.page);
     let next = schedule(&model(base + DEFAULT_DWELL + 1.0, &cfg, &w));
-    assert_ne!(next.screen, s0.screen);
-    assert_eq!(next.prev, s0.screen);
+    assert_ne!(next.page, s0.page);
+    assert_eq!(next.prev, s0.page);
 }
 
 #[test]
-fn every_screen_slides_into_the_next_without_panicking() {
+fn every_page_slides_into_the_next_without_panicking() {
     let (cfg, w) = (Layout::default(), live());
     let mut r = Renderer::new(1280, 800);
     let base = (t("2026-10-22T09:30:00Z") / DEFAULT_DWELL).floor() * DEFAULT_DWELL;
@@ -130,34 +130,34 @@ fn every_screen_slides_into_the_next_without_panicking() {
 }
 
 #[test]
-fn a_pinned_screen_never_rotates() {
+fn a_pinned_page_never_rotates() {
     let (cfg, w) = (Layout::default(), live());
     let mut m = model(t("2026-10-22T09:30:00Z"), &cfg, &w);
-    m.pin = Some(Screen::Weather);
+    m.pin = Some(Page::Weather);
     for off in [0.0, 5.0, 30.0, 300.0] {
         m.now += off;
         let s = schedule(&m);
-        assert_eq!((s.screen, s.slide, s.enter), (Screen::Weather, None, 1.0));
+        assert_eq!((s.page, s.slide, s.enter), (Page::Weather, None, 1.0));
     }
 }
 
 #[test]
-fn a_bad_homelab_brings_the_homelab_screen_round_more_often() {
+fn a_bad_homelab_brings_the_homelab_page_round_more_often() {
     let mut w = live();
     let base = rotation(&w, &Layout::default());
-    assert_eq!(base.iter().filter(|s| **s == Screen::Homelab).count(), 1);
+    assert_eq!(base.iter().filter(|s| **s == Page::Homelab).count(), 1);
     // One Gatus check goes down.
     let mut hl = w.homelab.clone().unwrap();
     hl.payload.checks[0].status = "DOWN".into();
     w.homelab = Some(hl);
     let bad = rotation(&w, &Layout::default());
     assert!(
-        bad.iter().filter(|s| **s == Screen::Homelab).count() > 1,
+        bad.iter().filter(|s| **s == Page::Homelab).count() > 1,
         "{bad:?}"
     );
     assert!(
         bad.windows(2).all(|p| p[0] != p[1]),
-        "no screen twice in a row: {bad:?}"
+        "no page twice in a row: {bad:?}"
     );
 }
 
@@ -168,12 +168,12 @@ fn every_size_and_state_renders_without_panicking() {
     let empty = WidgetSet::default();
     for (pw, ph) in [(1680, 1050), (1280, 720), (800, 480)] {
         let mut r = Renderer::new(pw, ph);
-        for screen in Screen::ALL {
+        for page in Page::ALL {
             for hour in [3, 12] {
                 let now = t("2026-10-22T00:00:00Z") + hour as f64 * 3600.0 + 17.0;
                 for set in [&w, &empty] {
                     let mut m = model(now, &cfg, set);
-                    m.pin = Some(screen);
+                    m.pin = Some(page);
                     r.render(&m);
                     m.link = Link::Offline {
                         last_ok: Some(now - 600.0),
@@ -186,23 +186,23 @@ fn every_size_and_state_renders_without_panicking() {
     }
 }
 
-/// Low-vision rule: nothing the wall draws is smaller than 22 design units (~29 px on the panel).
+/// Low-vision rule: nothing the screen draws is smaller than 22 design units (~29 px on the panel).
 #[test]
-fn no_text_on_any_screen_is_smaller_than_22() {
+fn no_text_on_any_page_is_smaller_than_22() {
     let cfg = Layout::default();
     let w = live();
     let empty = WidgetSet::default();
     let mut r = Renderer::new(1680, 1050);
-    for screen in Screen::ALL {
+    for page in Page::ALL {
         for set in [&w, &empty] {
             for link in [Link::Live, Link::Offline { last_ok: None }] {
                 r.reset_min_text();
                 let mut m = model(t("2026-10-22T09:30:30Z"), &cfg, set);
-                m.pin = Some(screen);
+                m.pin = Some(page);
                 m.link = link;
                 r.render(&m);
                 let min = r.min_text_size();
-                assert!(min >= 22.0, "{screen:?} draws text at {min}");
+                assert!(min >= 22.0, "{page:?} draws text at {min}");
             }
         }
     }
@@ -212,7 +212,7 @@ fn mean_brightness(hour: u32) -> f64 {
     let (cfg, w) = (Layout::default(), live());
     let now = t("2026-10-22T00:00:00Z") + hour as f64 * 3600.0;
     let mut m = model(now, &cfg, &w);
-    m.pin = Some(Screen::Now);
+    m.pin = Some(Page::Now);
     let mut r = Renderer::new(640, 400);
     r.render(&m);
     let px = r.rgba();
@@ -222,9 +222,9 @@ fn mean_brightness(hour: u32) -> f64 {
         / (px.len() / 4) as f64
 }
 
-/// The wall follows the sun at the local time: bright by day, genuinely dark and warm at night.
+/// The screen follows the sun at the local time: bright by day, genuinely dark and warm at night.
 #[test]
-fn the_wall_is_dark_at_night_and_bright_by_day() {
+fn the_screen_is_dark_at_night_and_bright_by_day() {
     let (noon_cairo, midnight_cairo) = (mean_brightness(9), mean_brightness(21));
     assert!(noon_cairo > 100.0, "daytime mean {noon_cairo}");
     assert!(
@@ -246,7 +246,7 @@ fn a_frame_without_seconds_shows_the_minute_and_stays_still_for_it() {
     r.set_seconds(false);
     r.record_text(true);
     let mut m = model(base, &cfg, &w);
-    m.pin = Some(Screen::Now);
+    m.pin = Some(Page::Now);
     r.render(&m);
     let texts = r.drawn_text().to_vec();
     let a = r.rgba().to_vec();
@@ -266,7 +266,7 @@ fn a_frame_without_seconds_shows_the_minute_and_stays_still_for_it() {
     assert!(r3.drawn_text().iter().any(|s| s.matches(':').count() == 2));
 }
 
-// ---- The claim, identify and looking-for-the-hub cards (a wall that talks to the hub) ----
+// ---- The claim, identify and looking-for-the-hub cards (a screen that talks to the hub) ----
 
 use vesper_core::palette::{Palette, Rgb};
 use vesper_core::scene::{card_plan, Card, OPEN_PANEL};
@@ -300,7 +300,7 @@ fn cards() -> Vec<Card<'static>> {
         },
         Card::Identify { name: "Kitchen" },
         Card::Identify {
-            name: "The big wall in the living room by the window, the one Mum looks at",
+            name: "The big screen in the living room by the window, the one Mum looks at",
         },
         Card::Identify {
             name: "Averyveryveryveryveryveryveryveryverylongnamewithnospacesatallanywhere",
@@ -373,7 +373,7 @@ fn the_claim_code_is_huge_and_the_panel_is_named() {
     assert!(code.size >= 120.0, "code at {}", code.size);
     assert!(plan
         .iter()
-        .any(|l| l.text.eq_ignore_ascii_case("Claim this wall")));
+        .any(|l| l.text.eq_ignore_ascii_case("Claim this screen")));
     assert!(plan.iter().any(|l| l.text == PANEL_ADDRESS));
     assert!(plan.iter().all(|l| l.size >= 22.0), "{plan:?}");
     // What is planned is what is drawn.
@@ -426,7 +426,7 @@ fn without_the_panel_address_the_claim_card_shows_the_code_and_no_qr() {
 fn a_long_panel_address_wraps_beside_the_qr_and_is_never_cut() {
     let mut fonts = vesper_core::font::Fonts::new();
     let pal = Palette::signal();
-    let long = "https://the-wall-dashboard.living-room.some-long-family-name.example.com";
+    let long = "https://the-screen-dashboard.living-room.some-long-family-name.example.com";
     let plan = card_plan(
         Card::Claim {
             code: "KQ7DXM",
@@ -468,7 +468,7 @@ fn the_identify_card_shows_the_whole_name_however_long() {
             .iter()
             .all(|l| !l.text.contains('\u{2026}') && !l.text.contains("...")));
         assert!(plan.iter().all(|l| l.size >= 22.0));
-        // Each line fits across the wall.
+        // Each line fits across the screen.
         for l in &plan {
             let w = fonts.measure(l.face, l.size, l.track, &l.text);
             assert!(w <= 1240.0, "{:?} is {w} wide", l.text);
@@ -478,7 +478,7 @@ fn the_identify_card_shows_the_whole_name_however_long() {
     let name = short.iter().find(|l| l.text == "Kitchen").unwrap();
     assert!(
         name.size >= 160.0,
-        "a short name fills the wall: {}",
+        "a short name fills the screen: {}",
         name.size
     );
 }
@@ -496,7 +496,7 @@ fn the_seeking_card_names_the_hub() {
     );
 }
 
-/// Before the hub answers the wall knows neither its zone nor, on a Pi, the right time.
+/// Before the hub answers the screen knows neither its zone nor, on a Pi, the right time.
 #[test]
 fn the_seeking_card_has_no_clock() {
     let (cfg, w) = (Layout::default(), WidgetSet::default());
@@ -571,18 +571,18 @@ fn a_card_keeps_partial_updates_equal_to_full_redraws() {
     }
 }
 
-/// A card wins over a pinned screen and over the no-signal card, and never rotates.
+/// A card wins over a pinned page and over the no-signal card, and never rotates.
 #[test]
-fn a_card_holds_the_wall_still() {
+fn a_card_holds_the_screen_still() {
     let (cfg, w) = (Layout::default(), live());
     let mut m = model(t("2026-10-22T09:30:00Z"), &cfg, &w);
     m.card = Some(claim("KQ7DXM"));
-    m.pin = Some(Screen::Weather);
+    m.pin = Some(Page::Weather);
     let first = schedule(&m);
     for off in [0.5, 7.0, 30.0, 300.0] {
         m.now += off;
         let s = schedule(&m);
-        assert_eq!((s.screen, s.slide, s.enter), (first.screen, None, 1.0));
+        assert_eq!((s.page, s.slide, s.enter), (first.page, None, 1.0));
     }
     let mut r = Renderer::new(1280, 800);
     r.record_text(true);
@@ -598,10 +598,10 @@ fn a_card_holds_the_wall_still() {
 
 use vesper_core::scene::{claim_qr, claim_url, QR_MIN};
 
-const CLAIM_URL: &str = "https://vesper.example.com/walls?claim=KQ7DXM";
+const CLAIM_URL: &str = "https://vesper.example.com/screens?claim=KQ7DXM";
 
 /// Read every QR code in a frame, from its pixels (luma), with a decoder that knows nothing of
-/// how the wall drew it.
+/// how the screen drew it.
 fn scan(r: &Renderer) -> Vec<String> {
     let (w, h) = r.size();
     let px = r.rgba();
@@ -620,12 +620,12 @@ fn the_claim_url_opens_the_claim_sheet_with_the_code() {
     assert_eq!(claim_url(PANEL, "KQ7DXM"), CLAIM_URL);
     assert_eq!(
         claim_url("https://vesper.example.com/", "A B&C"),
-        "https://vesper.example.com/walls?claim=A%20B%26C"
+        "https://vesper.example.com/screens?claim=A%20B%26C"
     );
     // The panel at a path or on a port, as the owner typed it.
     assert_eq!(
         claim_url("http://192.168.1.20:7900/vesper/", "KQ7DXM"),
-        "http://192.168.1.20:7900/vesper/walls?claim=KQ7DXM"
+        "http://192.168.1.20:7900/vesper/screens?claim=KQ7DXM"
     );
     assert_eq!(
         vesper_core::scene::panel_address("http://192.168.1.20:7900/"),
@@ -703,8 +703,8 @@ fn the_claim_qr_is_dark_on_light_with_a_quiet_zone_at_every_hour() {
     }
 }
 
-/// Code, QR, "Claim this wall" and the panel address all fit: the code across the top, the
-/// words left of the QR under it, nothing overlapping the QR, nothing off the wall, the code
+/// Code, QR, "Claim this screen" and the panel address all fit: the code across the top, the
+/// words left of the QR under it, nothing overlapping the QR, nothing off the screen, the code
 /// still huge (120 units even for six Ws, at every panel size).
 #[test]
 fn the_claim_card_fits_text_beside_the_qr() {
@@ -731,7 +731,7 @@ fn the_claim_card_fits_text_beside_the_qr() {
                     assert_eq!(l.anchor, vesper_core::font::Anchor::Left, "{l:?}");
                     assert!(
                         l.x >= 20.0 && l.x + w <= 1260.0,
-                        "{:?} off the wall",
+                        "{:?} off the screen",
                         l.text
                     );
                     // The line's box: cap height above the baseline, a Q's tail below it.
@@ -753,7 +753,7 @@ fn the_claim_card_fits_text_beside_the_qr() {
 
 /// A TV 1210 mm wide at 1920 x 1080 shows 10 cm as 159 pixels; the card says its mode, puts a
 /// bracket in each corner of the safe area (the panel less its edges), prints the sample line at
-/// the wall's text size and draws the ruler that long.
+/// the screen's text size and draws the ruler that long.
 #[test]
 fn the_calibration_card_marks_the_safe_area_and_measures_ten_centimetres() {
     use vesper_core::panel::{Fit, Panel};

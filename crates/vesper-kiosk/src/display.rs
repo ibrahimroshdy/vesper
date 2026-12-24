@@ -10,7 +10,7 @@ pub trait Display {
     fn size(&self) -> (u32, u32);
     /// Present `rgba` (tightly packed, `size()` pixels). `damage` says what changed.
     fn present(&mut self, rgba: &[u8], damage: &Damage) -> io::Result<()>;
-    /// What the wall knows about its screen, for the hub.
+    /// What the screen knows about its display, for the hub.
     fn info(&self) -> DisplayInfo {
         let (w, h) = self.size();
         DisplayInfo {
@@ -18,7 +18,7 @@ pub trait Display {
             ..DisplayInfo::default()
         }
     }
-    /// Switch to `want` (`None`: the screen's preferred mode). A display that cannot choose its
+    /// Switch to `want` (`None`: the display's preferred mode). A display that cannot choose its
     /// mode keeps the one it has. When the mode asked for cannot be set, the display falls back
     /// to the preferred one and says so in `info().fallback`. Returns whether the size changed.
     fn set_mode(&mut self, _want: Option<DisplayMode>) -> io::Result<bool> {

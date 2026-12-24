@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { WallSummary } from "../api/types";
-import { dayKey, dayLabel, profileLine, revLine, revMismatch, wallLine, when } from "./format";
+import type { ScreenSummary } from "../api/types";
+import { dayKey, dayLabel, profileLine, revLine, revMismatch, screenLine, when } from "./format";
 
 // Tests run in Africa/Cairo (vitest.config.ts): UTC+2 in November.
 const now = Date.parse("2026-11-11T12:00:00Z");
 
-const wall = (over: Partial<WallSummary>): WallSummary => ({
+const screen = (over: Partial<ScreenSummary>): ScreenSummary => ({
   id: 1,
   slug: "kitchen",
   name: "Kitchen",
   layout: { slug: "living-room", name: "Living room" },
   online: true,
   lastSeenAt: "2026-11-11T11:59:40Z",
-  screen: "markets",
+  page: "markets",
   rev: 3,
   layoutRev: 3,
   version: "v0.5.2",
@@ -37,41 +37,41 @@ describe("formats", () => {
     expect(dayLabel("2026-11-10", now)).toBe("Yesterday");
     expect(dayLabel("2026-11-04", now)).toBe("Wednesday 4 Nov");
   });
-  it("a wall in one line of words", () => {
-    // The screen it last said is up to a minute old; the countdown on its picture says the one now.
-    expect(wallLine(wall({}), now)).toBe("Online, v0.5.2");
-    expect(wallLine(wall({ online: false, lastSeenAt: "2026-11-11T12:02:00Z" }), now)).toBe(
+  it("a screen in one line of words", () => {
+    // The page it last said is up to a minute old; the countdown on its picture says the one now.
+    expect(screenLine(screen({}), now)).toBe("Online, v0.5.2");
+    expect(screenLine(screen({ online: false, lastSeenAt: "2026-11-11T12:02:00Z" }), now)).toBe(
       "Offline since 14:02",
     );
-    expect(wallLine(wall({ online: false, lastSeenAt: null }), now)).toBe("Not seen yet");
+    expect(screenLine(screen({ online: false, lastSeenAt: null }), now)).toBe("Not seen yet");
   });
-  it("says a wall is behind only when the hub says so, in words", () => {
-    expect(revMismatch(wall({}))).toBeNull();
-    // Just changed: the wall catches up within a poll, so a different number alone is no warning.
-    expect(revMismatch(wall({ rev: 41, layoutRev: 42, behind: false }))).toBeNull();
-    expect(revMismatch(wall({ rev: 41, layoutRev: 42 }))).toBeNull();
-    const said = revMismatch(wall({ rev: 41, layoutRev: 42, behind: true }));
+  it("says a screen is behind only when the hub says so, in words", () => {
+    expect(revMismatch(screen({}))).toBeNull();
+    // Just changed: the screen catches up within a poll, so a different number alone is no warning.
+    expect(revMismatch(screen({ rev: 41, layoutRev: 42, behind: false }))).toBeNull();
+    expect(revMismatch(screen({ rev: 41, layoutRev: 42 }))).toBeNull();
+    const said = revMismatch(screen({ rev: 41, layoutRev: 42, behind: true }));
     expect(said).toBe("Not showing the latest change yet");
     expect(said).not.toMatch(/rev/i);
   });
   it("the layout's state in words, never a revision number", () => {
-    expect(revLine(wall({ rev: 3, layoutRev: 3 }))).toBe("Showing the latest change");
-    expect(revLine(wall({ rev: null, layoutRev: 3 }))).toBe("Has not said what it shows yet");
-    expect(revLine(wall({ rev: 2, layoutRev: 3, behind: false }))).toBe("Catching up with the latest change");
-    expect(revLine(wall({ rev: 2, layoutRev: 3, behind: true }))).toBe("Not showing the latest change yet");
+    expect(revLine(screen({ rev: 3, layoutRev: 3 }))).toBe("Showing the latest change");
+    expect(revLine(screen({ rev: null, layoutRev: 3 }))).toBe("Has not said what it shows yet");
+    expect(revLine(screen({ rev: 2, layoutRev: 3, behind: false }))).toBe("Catching up with the latest change");
+    expect(revLine(screen({ rev: 2, layoutRev: 3, behind: true }))).toBe("Not showing the latest change yet");
   });
-  it("an offline wall shows nothing now, so its line says what it has, or takes later", () => {
-    expect(revLine(wall({ online: false, rev: 3, layoutRev: 3 }))).toBe("It has the latest change");
-    expect(revLine(wall({ online: false, rev: 2, layoutRev: 3 }))).toBe("It takes the latest change when it is back");
+  it("an offline screen shows nothing now, so its line says what it has, or takes later", () => {
+    expect(revLine(screen({ online: false, rev: 3, layoutRev: 3 }))).toBe("It has the latest change");
+    expect(revLine(screen({ online: false, rev: 2, layoutRev: 3 }))).toBe("It takes the latest change when it is back");
   });
   it("a display profile in words", () => {
-    expect(profileLine(wall({}).profile)).toBe("1280 by 800, full colour, a frame a second");
+    expect(profileLine(screen({}).profile)).toBe("1280 by 800, full colour, a frame a second");
     expect(
       profileLine({ width: 800, height: 480, depth: "bw", refreshSecs: 60, animated: false }),
     ).toBe("800 by 480, black and white, a frame every 60 s");
   });
   it("no middle dots", () => {
-    expect(wallLine(wall({}), now)).not.toContain("\u00b7");
+    expect(screenLine(screen({}), now)).not.toContain("\u00b7");
   });
 });
 

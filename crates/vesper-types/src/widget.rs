@@ -556,7 +556,7 @@ impl Spot {
 }
 
 /// One upstream fetch, named by everything that changes its answer (C5). A widget says which it
-/// needs; the hub fetches the union of every wall's keys, each once.
+/// needs; the hub fetches the union of every screen's keys, each once.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "camelCase")]
 pub enum DataKey {
@@ -579,7 +579,7 @@ pub enum DataKey {
         symbol: String,
     },
     /// The hub's calendars (its config's and its panel's), all of them in one read (a widget
-    /// picks feeds by name on the wall). Their URLs may carry a token, so they never travel in a
+    /// picks feeds by name on the screen). Their URLs may carry a token, so they never travel in a
     /// layout or a key.
     Calendar,
     /// The curated events list.
@@ -588,7 +588,7 @@ pub enum DataKey {
     Checks,
     /// Nodes, pods and alerts from Prometheus.
     Cluster,
-    /// The wall's own board (its Pi).
+    /// The screen's own board (its Pi).
     Host,
     /// One country's public holidays (ISO 3166-1 alpha-2), this year and next.
     Holidays {

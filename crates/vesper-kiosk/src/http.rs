@@ -1,5 +1,5 @@
 //! A deliberately tiny HTTP/1.1 client over plain TCP (GET, and POST with a JSON body), for the
-//! one trusted peer the kiosk talks to: the Vesper server or hub on localhost or the LAN. A wall
+//! one trusted peer the kiosk talks to: the Vesper server or hub on localhost or the LAN. A screen
 //! that belongs to a hub sends its key as `Authorization: Bearer`. No TLS: pointing the kiosk at
 //! an https URL is an error, not a silent downgrade.
 
@@ -64,7 +64,7 @@ pub fn get(base: &Url, path: &str, timeout: Duration) -> Result<Vec<u8>, String>
     ok_body(r)
 }
 
-/// GET with the wall's key; any status comes back (a hub says "pending" with a 403).
+/// GET with the screen's key; any status comes back (a hub says "pending" with a 403).
 pub fn get_auth(
     base: &Url,
     path: &str,
@@ -74,7 +74,7 @@ pub fn get_auth(
     request(base, "GET", path, bearer, None, timeout)
 }
 
-/// POST a JSON body, with the wall's key when there is one; any status comes back.
+/// POST a JSON body, with the screen's key when there is one; any status comes back.
 pub fn post_json(
     base: &Url,
     path: &str,
@@ -87,7 +87,7 @@ pub fn post_json(
 }
 
 /// One request on a fresh connection (`Connection: close`), over in `timeout` at most from
-/// first to last byte: a peer that answers a byte at a time cannot hold the wall's hub thread
+/// first to last byte: a peer that answers a byte at a time cannot hold the screen's hub thread
 /// past it.
 pub fn request(
     base: &Url,
@@ -393,11 +393,11 @@ pub(crate) mod tests {
         let (url, rx) = serve_once(
             b"HTTP/1.1 403 Forbidden\r\nContent-Length: 35\r\n\r\n{\"state\":\"pending\",\"code\":\"KQ7DXM\"}",
         );
-        let r = get_auth(&url, "/api/v1/wall", Some("k"), Duration::from_secs(2)).unwrap();
+        let r = get_auth(&url, "/api/v1/screen", Some("k"), Duration::from_secs(2)).unwrap();
         assert_eq!(r.status, 403);
         assert_eq!(r.body, br#"{"state":"pending","code":"KQ7DXM"}"#);
         let req = rx.recv().unwrap();
-        assert!(req.starts_with("GET /api/v1/wall HTTP/1.1\r\n"), "{req}");
+        assert!(req.starts_with("GET /api/v1/screen HTTP/1.1\r\n"), "{req}");
         assert!(req.contains("\r\nAuthorization: Bearer k\r\n"), "{req}");
         assert!(!req.contains("Content-Length"), "{req}");
     }
@@ -407,7 +407,7 @@ pub(crate) mod tests {
         let (url, rx) = serve_once(b"HTTP/1.1 204 No Content\r\n\r\n");
         let r = post_json(
             &url,
-            "/api/v1/wall/heartbeat",
+            "/api/v1/screen/heartbeat",
             None,
             &serde_json::json!({}),
             Duration::from_secs(2),

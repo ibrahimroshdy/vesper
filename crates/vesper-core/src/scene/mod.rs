@@ -1,6 +1,6 @@
-//! The wall. A rotating set of full-screen views (NOW, HOMELAB, WORLD, SKY, WEATHER, MARKETS, MONEY, AHEAD)
-//! behind a quiet top bar (clock with seconds) and a tab bar below. Which screen shows, and how far through the slide between two screens we
-//! are, is a pure function of the clock (`schedule`), so the wall is deterministic and testable.
+//! The screen. A rotating set of full-screen views (NOW, HOMELAB, WORLD, SKY, WEATHER, MARKETS, MONEY, AHEAD)
+//! behind a quiet top bar (clock with seconds) and a tab bar below. Which page shows, and how far through the slide between two pages we
+//! are, is a pure function of the clock (`schedule`), so the screen is deterministic and testable.
 //!
 //! Designed for low vision: a light palette at every hour, nothing under 22 design units, heavy
 //! weights, big numerals, large status blocks.
@@ -52,7 +52,7 @@ pub enum Link {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Screen {
+pub enum Page {
     Now,
     Homelab,
     World,
@@ -61,11 +61,11 @@ pub enum Screen {
     Markets,
     Money,
     Ahead,
-    /// A screen made on the phone, `custom-<n>` (`vesper_types::CustomScreen`).
+    /// A page made on the phone, `custom-<n>` (`vesper_types::CustomPage`).
     Custom(u16),
 }
 
-/// Every widget the wall can draw, in catalog order.
+/// Every widget the screen can draw, in catalog order.
 pub(crate) static WIDGETS: &[&dyn Widget] = &[
     &now::Clock,
     &now::Date,
@@ -92,76 +92,76 @@ pub(crate) static WIDGETS: &[&dyn Widget] = &[
     &chrome::TopBar,
 ];
 
-impl Screen {
-    pub const ALL: [Screen; 8] = [
-        Screen::Now,
-        Screen::Homelab,
-        Screen::World,
-        Screen::Sky,
-        Screen::Weather,
-        Screen::Markets,
-        Screen::Money,
-        Screen::Ahead,
+impl Page {
+    pub const ALL: [Page; 8] = [
+        Page::Now,
+        Page::Homelab,
+        Page::World,
+        Page::Sky,
+        Page::Weather,
+        Page::Markets,
+        Page::Money,
+        Page::Ahead,
     ];
 
-    /// A built-in screen's tab name; a custom screen's is in its layout (`title`).
+    /// A built-in page's tab name; a custom page's is in its layout (`title`).
     pub fn name(self) -> &'static str {
         match self {
-            Screen::Now => "NOW",
-            Screen::Homelab => "HOMELAB",
-            Screen::World => "WORLD",
-            Screen::Sky => "SKY",
-            Screen::Weather => "WEATHER",
-            Screen::Markets => "MARKETS",
-            Screen::Money => "MONEY",
-            Screen::Ahead => "AHEAD",
-            Screen::Custom(_) => "CUSTOM",
+            Page::Now => "NOW",
+            Page::Homelab => "HOMELAB",
+            Page::World => "WORLD",
+            Page::Sky => "SKY",
+            Page::Weather => "WEATHER",
+            Page::Markets => "MARKETS",
+            Page::Money => "MONEY",
+            Page::Ahead => "AHEAD",
+            Page::Custom(_) => "CUSTOM",
         }
     }
 
-    /// The tab name in this layout: a custom screen's own name, in capitals.
+    /// The tab name in this layout: a custom page's own name, in capitals.
     pub fn title(self, layout: &Layout) -> String {
         match self {
-            Screen::Custom(_) => layout
-                .custom_screen(&self.id())
+            Page::Custom(_) => layout
+                .custom_page(&self.id())
                 .map(|c| c.name.trim().to_uppercase())
                 .unwrap_or_else(|| self.id().to_uppercase()),
             s => s.name().to_string(),
         }
     }
 
-    /// A built-in screen by name, any case (`--screen sky`), or a custom id (`custom-2`).
-    pub fn parse(s: &str) -> Option<Screen> {
-        Screen::ALL
+    /// A built-in page by name, any case (`--page sky`), or a custom id (`custom-2`).
+    pub fn parse(s: &str) -> Option<Page> {
+        Page::ALL
             .into_iter()
             .find(|x| x.name().eq_ignore_ascii_case(s))
-            .or_else(|| vesper_types::custom_number(s).map(Screen::Custom))
+            .or_else(|| vesper_types::custom_number(s).map(Page::Custom))
     }
 
-    /// The wire id a layout names it by: `"now"`, `"homelab"`, ... (`vesper_types::SCREENS`),
+    /// The wire id a layout names it by: `"now"`, `"homelab"`, ... (`vesper_types::PAGES`),
     /// or `"custom-<n>"`.
     pub fn id(self) -> Cow<'static, str> {
         Cow::Borrowed(match self {
-            Screen::Now => "now",
-            Screen::Homelab => "homelab",
-            Screen::World => "world",
-            Screen::Sky => "sky",
-            Screen::Weather => "weather",
-            Screen::Markets => "markets",
-            Screen::Money => "money",
-            Screen::Ahead => "ahead",
-            Screen::Custom(n) => {
+            Page::Now => "now",
+            Page::Homelab => "homelab",
+            Page::World => "world",
+            Page::Sky => "sky",
+            Page::Weather => "weather",
+            Page::Markets => "markets",
+            Page::Money => "money",
+            Page::Ahead => "ahead",
+            Page::Custom(n) => {
                 return Cow::Owned(format!("{}{n}", vesper_types::CUSTOM_PREFIX));
             }
         })
     }
 
-    /// The screen a layout's id names, exactly.
-    pub fn from_id(id: &str) -> Option<Screen> {
-        Screen::ALL
+    /// The page a layout's id names, exactly.
+    pub fn from_id(id: &str) -> Option<Page> {
+        Page::ALL
             .into_iter()
             .find(|x| x.id() == id)
-            .or_else(|| vesper_types::custom_number(id).map(Screen::Custom))
+            .or_else(|| vesper_types::custom_number(id).map(Page::Custom))
     }
 }
 
@@ -172,25 +172,25 @@ pub struct Model<'a> {
     /// Bumped by the caller whenever `widgets` changes, so unchanged data is not re-laid-out.
     /// Bump it too when `layout` changes.
     pub rev: u64,
-    /// What to show and how: rotation, dwell per screen, colours, theme, formats, zones.
+    /// What to show and how: rotation, dwell per page, colours, theme, formats, zones.
     pub layout: &'a Layout,
     pub widgets: &'a WidgetSet,
     pub link: Link,
     /// The running version, drawn small and quiet after "VESPER" in the top bar; `None` draws
     /// nothing (tests and the golden frames).
     pub version: Option<&'a str>,
-    /// Where the kiosk is looking for data (shown only on the offline screen).
+    /// Where the kiosk is looking for data (shown only on the offline page).
     pub endpoint: &'a str,
-    /// The wall's name, for a top bar that shows it; `None` (a layout's own picture) shows the
+    /// The screen's name, for a top bar that shows it; `None` (a layout's own picture) shows the
     /// mark instead.
-    pub wall: Option<&'a str>,
-    /// Hold one screen (previews, `/frame.png?screen=`), no rotation.
-    pub pin: Option<Screen>,
-    /// Show this card instead of the screens (a wall talking to the hub: its claim code, its
+    pub screen: Option<&'a str>,
+    /// Hold one page (previews, `/frame.png?page=`), no rotation.
+    pub pin: Option<Page>,
+    /// Show this card instead of the pages (a screen talking to the hub: its claim code, its
     /// name, or that it is looking for the hub). Wins over `pin`; the clock keeps ticking.
     pub card: Option<Card<'a>>,
-    /// The photos the photo screens draw, one per visit (`photo::Photo::visit`, the rotation
-    /// slot); empty when the wall has none (the photo widget then says so).
+    /// The photos the photo pages draw, one per visit (`photo::Photo::visit`, the rotation
+    /// slot); empty when the screen has none (the photo widget then says so).
     pub photos: &'a [crate::photo::Photo],
 }
 
@@ -205,7 +205,7 @@ impl<'a> Model<'a> {
             link: Link::Live,
             version: None,
             endpoint: "",
-            wall: None,
+            screen: None,
             pin: None,
             card: None,
             photos: &[],
@@ -222,20 +222,20 @@ impl<'a> Model<'a> {
     }
 }
 
-/// Seconds a screen stays up when its layout does not say.
+/// Seconds a page stays up when its layout does not say.
 pub const DEFAULT_DWELL: f64 = DEFAULT_DWELL_SECS as f64;
-/// The slide between two screens, then the settle (bars grow, numbers count up).
+/// The slide between two pages, then the settle (bars grow, numbers count up).
 pub const SLIDE_SECS: f64 = 0.9;
 pub const SETTLE_SECS: f64 = 1.2;
 
 /// Where the rotation is at a given instant.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Schedule {
-    pub screen: Screen,
-    pub prev: Screen,
-    /// Seconds into this screen's dwell.
+    pub page: Page,
+    pub prev: Page,
+    /// Seconds into this page's dwell.
     pub phase: f64,
-    /// How long this screen stays up, seconds.
+    /// How long this page stays up, seconds.
     pub dwell: f64,
     /// 0..1 progress of the slide in, `None` once it is done.
     pub slide: Option<f64>,
@@ -244,55 +244,55 @@ pub struct Schedule {
     pub index: i64,
 }
 
-/// Whether a screen has anything to show: one of its widgets does. NOW, WORLD and SKY always
+/// Whether a page has anything to show: one of its widgets does. NOW, WORLD and SKY always
 /// do (the clock and the sky); a MARKETS or MONEY board the layout gives no tickers has nothing.
 /// Nor has HOMELAB with no Prometheus and no Gatus: the hub's own machine, the one reading every
 /// hub has, does not make a homelab. It still shows when that machine is too hot.
-fn has_content(s: Screen, w: &WidgetSet, layout: &Layout) -> bool {
+fn has_content(s: Page, w: &WidgetSet, layout: &Layout) -> bool {
     let scope = Scope {
         layout,
         widgets: w,
-        screen: s,
+        page: s,
     };
-    let hub_alone = s == Screen::Homelab && homelab::hub_alone(w);
+    let hub_alone = s == Page::Homelab && homelab::hub_alone(w);
     widgets::placements(layout, s).iter().any(|p| {
         p.widget.has_data(&p.opts, scope)
             && !(hub_alone && matches!(p.widget.kind(), "machines" | "needs-a-look"))
     })
 }
 
-/// The screens in rotation: the layout's enabled screens in its order, skipping those with
-/// nothing to show (if that leaves none, its first enabled screen stays, so the wall is never
-/// blank). While the homelab has a problem it comes round after every other screen. Every
-/// reading counts as news here; a wall goes by `turns`.
-pub fn rotation(w: &WidgetSet, layout: &Layout) -> Vec<Screen> {
+/// The pages in rotation: the layout's enabled pages in its order, skipping those with
+/// nothing to show (if that leaves none, its first enabled page stays, so the screen is never
+/// blank). While the homelab has a problem it comes round after every other page. Every
+/// reading counts as news here; a screen goes by `turns`.
+pub fn rotation(w: &WidgetSet, layout: &Layout) -> Vec<Page> {
     turns(&Model::new(0.0, layout, w))
 }
 
 /// `rotation` at `m.now`: a problem last heard of too long ago no longer brings HOMELAB round.
-pub fn turns(m: &Model) -> Vec<Screen> {
+pub fn turns(m: &Model) -> Vec<Page> {
     let (w, layout) = (m.widgets, m.layout);
-    let enabled: Vec<Screen> = layout
+    let enabled: Vec<Page> = layout
         .rotation
         .iter()
         .filter(|s| s.enabled)
-        .filter_map(|s| Screen::from_id(&s.screen))
-        .filter(|s| !matches!(s, Screen::Custom(_)) || layout.custom_screen(&s.id()).is_some())
+        .filter_map(|s| Page::from_id(&s.page))
+        .filter(|s| !matches!(s, Page::Custom(_)) || layout.custom_page(&s.id()).is_some())
         .collect();
-    let mut base: Vec<Screen> = enabled
+    let mut base: Vec<Page> = enabled
         .iter()
         .copied()
         .filter(|s| has_content(*s, w, layout))
         .collect();
     if base.is_empty() {
-        base.push(enabled.first().copied().unwrap_or(Screen::Now));
+        base.push(enabled.first().copied().unwrap_or(Page::Now));
     }
-    if homelab::status(m).level == homelab::Level::Bad && base.contains(&Screen::Homelab) {
+    if homelab::status(m).level == homelab::Level::Bad && base.contains(&Page::Homelab) {
         let mut out = Vec::new();
         for s in base {
             out.push(s);
-            if s != Screen::Homelab {
-                out.push(Screen::Homelab);
+            if s != Page::Homelab {
+                out.push(Page::Homelab);
             }
         }
         out.dedup();
@@ -305,8 +305,8 @@ pub fn turns(m: &Model) -> Vec<Screen> {
     base
 }
 
-/// Seconds a screen stays up in this layout.
-pub fn dwell_of(layout: &Layout, s: Screen) -> f64 {
+/// Seconds a page stays up in this layout.
+pub fn dwell_of(layout: &Layout, s: Page) -> f64 {
     layout
         .slot(&s.id())
         .map(|x| x.dwell.max(1) as f64)
@@ -319,7 +319,7 @@ pub(crate) fn offline_empty(m: &Model) -> bool {
 }
 
 /// The instant `w` was read, when nothing has been read since for over `after` seconds: the hub
-/// marked it stale, or the wall cannot reach the hub.
+/// marked it stale, or the screen cannot reach the hub.
 pub(crate) fn old_at<P>(m: &Model, w: &vesper_types::WidgetData<P>, after: f64) -> Option<f64> {
     let out = w.stale || matches!(m.link, Link::Offline { .. });
     timez::parse_iso(&w.updated_at).filter(|t| out && m.now - t > after)
@@ -333,19 +333,19 @@ pub(crate) fn prayer_age(p: &vesper_types::PrayerPayload, today: &Local) -> Opti
     Some((today - of).num_days())
 }
 
-/// Which screen shows at `m.now`, how far into its dwell, and the slide. Each screen stays for
+/// Which page shows at `m.now`, how far into its dwell, and the slide. Each page stays for
 /// its own dwell; the rotation repeats every sum of them, counted on the rotation's clock
-/// (`message::rotation_now`: the wall's own, less the time messages held it).
+/// (`message::rotation_now`: the screen's own, less the time messages held it).
 pub fn schedule(m: &Model) -> Schedule {
     let held = if m.card.is_some() {
-        Some(Screen::Now)
+        Some(Page::Now)
     } else {
-        m.pin.or_else(|| offline_empty(m).then_some(Screen::Now))
+        m.pin.or_else(|| offline_empty(m).then_some(Page::Now))
     };
     if let Some(s) = held {
         let dwell = dwell_of(m.layout, s);
         return Schedule {
-            screen: s,
+            page: s,
             prev: s,
             phase: dwell,
             dwell,
@@ -357,10 +357,10 @@ pub fn schedule(m: &Model) -> Schedule {
     let list = turns(m);
     let dwells: Vec<f64> = list.iter().map(|s| dwell_of(m.layout, *s)).collect();
     let n = list.len() as i64;
-    // The rotation's own clock: the wall's, less the time it stood still under messages (W24).
+    // The rotation's own clock: the screen's, less the time it stood still under messages (W24).
     let now = message::rotation_now(m.widgets, m.now);
     let (slot, phase) = if dwells.iter().all(|d| *d == dwells[0]) {
-        // Every screen the same: the plain division (and the same floating point as ever).
+        // Every page the same: the plain division (and the same floating point as ever).
         let d = dwells[0];
         let slot = (now / d).floor() as i64;
         (slot, now - slot as f64 * d)
@@ -376,7 +376,7 @@ pub fn schedule(m: &Model) -> Schedule {
         (turn as i64 * n + i as i64, t)
     };
     let i = slot.rem_euclid(n);
-    let screen = list[i as usize];
+    let page = list[i as usize];
     let prev = list[(i - 1).rem_euclid(n) as usize];
     let dwell = dwells[i as usize];
     let slide = (phase < SLIDE_SECS).then(|| phase / SLIDE_SECS);
@@ -386,7 +386,7 @@ pub fn schedule(m: &Model) -> Schedule {
         ((phase - SLIDE_SECS) / SETTLE_SECS).clamp(0.0, 1.0) as f32
     };
     Schedule {
-        screen,
+        page,
         prev,
         phase,
         dwell,
@@ -396,9 +396,9 @@ pub fn schedule(m: &Model) -> Schedule {
     }
 }
 
-/// Whether `screen` shows a photo (one of its widgets is the photo).
-pub fn shows_photo(layout: &Layout, screen: Screen) -> bool {
-    widgets::placements(layout, screen)
+/// Whether `page` shows a photo (one of its widgets is the photo).
+pub fn shows_photo(layout: &Layout, page: Page) -> bool {
+    widgets::placements(layout, page)
         .iter()
         .any(|p| p.widget.kind() == "photo")
 }
@@ -406,22 +406,22 @@ pub fn shows_photo(layout: &Layout, screen: Screen) -> bool {
 /// The photos a picture of `m` needs, by visit (W31).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PhotoVisits {
-    /// What this picture draws: the screen up now when it shows a photo, and the one sliding
-    /// out while it slides in. [`crate::photo::ANY`] when the screen is held (named, or under a
-    /// card) on a photo screen: it shows whichever photo is current.
+    /// What this picture draws: the page up now when it shows a photo, and the one sliding
+    /// out while it slides in. [`crate::photo::ANY`] when the page is held (named, or under a
+    /// card) on a photo page: it shows whichever photo is current.
     pub drawn: Vec<i64>,
-    /// The next visit to a photo screen after this one (to fetch ahead); `None` while held.
+    /// The next visit to a photo page after this one (to fetch ahead); `None` while held.
     pub next: Option<i64>,
 }
 
-/// The visits `m` draws and the next one, from the same schedule the renderer keeps (a wall,
-/// its mirror and a frame wall on one layout ask for the same visits at the same moment).
+/// The visits `m` draws and the next one, from the same schedule the renderer keeps (a screen,
+/// its mirror and a picture frame on one layout ask for the same visits at the same moment).
 pub fn photo_visits(m: &Model) -> PhotoVisits {
     let s = schedule(m);
     let held = m.card.is_some() || m.pin.is_some() || offline_empty(m);
     if held {
         return PhotoVisits {
-            drawn: if m.card.is_none() && shows_photo(m.layout, s.screen) {
+            drawn: if m.card.is_none() && shows_photo(m.layout, s.page) {
                 vec![crate::photo::ANY]
             } else {
                 Vec::new()
@@ -436,7 +436,7 @@ pub fn photo_visits(m: &Model) -> PhotoVisits {
     if s.slide.is_some() && shows_photo(m.layout, s.prev) {
         drawn.push(s.index - 1);
     }
-    if shows_photo(m.layout, s.screen) {
+    if shows_photo(m.layout, s.page) {
         drawn.push(s.index);
     }
     let next = (1..=n)
@@ -468,21 +468,21 @@ pub struct Damage {
 pub struct Renderer {
     /// The frame the display shows.
     cv: Canvas,
-    /// The current screen at rest, without the per-second layer.
+    /// The current page at rest, without the per-second layer.
     base: Canvas,
-    /// Scratch pixmaps for the slide: the screen leaving and the screen arriving.
+    /// Scratch pixmaps for the slide: the page leaving and the page arriving.
     from_pm: Canvas,
     to_pm: Canvas,
     fonts: Fonts,
-    key: Option<(Screen, i64, u64, u8, Theme, u64, u64)>,
+    key: Option<(Page, i64, u64, u8, Theme, u64, u64)>,
     /// The widgets of the last full draw where they went: a part that follows another moves with
     /// what that one drew, and the seconds go with it.
     placed: Vec<Placed>,
-    /// (slot, minute, rev) the two slide pictures were drawn for: the slot of the screen ARRIVING.
+    /// (slot, minute, rev) the two slide pictures were drawn for: the slot of the page ARRIVING.
     slide_key: Option<(i64, i64, u64)>,
     pal: Option<Palette>,
     anim_until: f64,
-    /// Flat colour of the screen arriving in a slide (the gap behind the leaving one).
+    /// Flat colour of the page arriving in a slide (the gap behind the leaving one).
     slide_bg: Rgb,
     /// How long the last full-screen draw took. On slow hardware (a Pi) the entrance animation
     /// would be a slideshow, so it is skipped when this is over `SLOW_DRAW_MS`.
@@ -490,7 +490,7 @@ pub struct Renderer {
     /// Draw the seconds (the top-bar clock's and NOW's). Off for still displays (e-paper):
     /// the frame then changes once a minute.
     seconds: bool,
-    /// The text scale the screens are drawn at (cards are always drawn at 1.0).
+    /// The text scale the pages are drawn at (cards are always drawn at 1.0).
     scale: f32,
 }
 
@@ -509,12 +509,12 @@ pub struct Ctx<'a> {
     pub(crate) home: Local,
     /// Where home is (latitude, longitude); `None` when the layout does not say.
     pub(crate) spot: Option<(f64, f64)>,
-    /// 0..1 entrance animation of the screen being drawn.
+    /// 0..1 entrance animation of the page being drawn.
     pub(crate) enter: f32,
     pub(crate) sch: Schedule,
     /// How many animated elements have asked for their staggered progress so far.
     pub(crate) prog_n: u32,
-    /// The screen's field colour (what is drawn straight onto the field must read on it).
+    /// The page's field colour (what is drawn straight onto the field must read on it).
     pub(crate) field: Rgb,
 }
 
@@ -579,7 +579,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// When `w` was read ("14:05", "Mon 14:05", "15 Oct"), if it is too old to pass for now: the
-    /// hub could not read it again, or the wall cannot reach the hub, for over `after` seconds.
+    /// hub could not read it again, or the screen cannot reach the hub, for over `after` seconds.
     pub(crate) fn old_since<P>(
         &self,
         w: &vesper_types::WidgetData<P>,
@@ -627,7 +627,7 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The weather to draw for `place`: `Err(Some(name))` when what the wall holds is another
+    /// The weather to draw for `place`: `Err(Some(name))` when what the screen holds is another
     /// place's, `Err(None)` when it holds none. Never the wrong city's weather.
     pub(crate) fn weather_at(
         &self,
@@ -656,7 +656,7 @@ impl<'a> Ctx<'a> {
         let there = timez::local(self.m.now, timez::zone(&w.payload.timezone));
         match place {
             Some(p) if w.payload.timezone != p.zone => Err(Some(p.name.clone())),
-            // A wall's clock a little behind the hub's holds tomorrow's for a moment.
+            // A screen's clock a little behind the hub's holds tomorrow's for a moment.
             _ if matches!(prayer_age(&w.payload, &there), Some(-1..=1)) => Ok(w),
             _ => Err(None),
         }
@@ -720,25 +720,25 @@ impl<'a> Ctx<'a> {
     }
 }
 
-/// A screen's widgets in their regions, in template order. A region that follows another
-/// (`Region::after`) starts below what that one drew. A screen that says what it shows when it
-/// has nothing (WEATHER, and every custom screen) does so in one block when none of its widgets
+/// A page's widgets in their regions, in template order. A region that follows another
+/// (`Region::after`) starts below what that one drew. A page that says what it shows when it
+/// has nothing (WEATHER, and every custom page) does so in one block when none of its widgets
 /// has data. Returns the widgets with the regions they drew in, for the per-second layer.
 pub(crate) fn draw_widgets(cx: &mut Ctx, mut placed: Vec<Placed>) -> Vec<Placed> {
     let scope = Scope {
         layout: cx.m.layout,
         widgets: cx.m.widgets,
-        screen: cx.sch.screen,
+        page: cx.sch.page,
     };
-    let empty = match cx.sch.screen {
+    let empty = match cx.sch.page {
         // A widget that says what it lacks in its own words (the photo: "No photos to show").
-        Screen::Custom(_) => Some(
+        Page::Custom(_) => Some(
             placed
                 .iter()
                 .find_map(|p| p.widget.empty())
                 .unwrap_or("Nothing to show yet"),
         ),
-        Screen::Weather if cx.spot.is_none() => Some(NO_PLACE),
+        Page::Weather if cx.spot.is_none() => Some(NO_PLACE),
         s => widgets::builtin(&s.id()).and_then(|b| b.empty),
     };
     if let Some(text) = empty {
@@ -1026,9 +1026,9 @@ fn top_clock(dw: f32) -> (f32, f32, f32, f32) {
     (dw - 440.0, 6.0, 420.0, 60.0)
 }
 
-/// A screen's widgets on this canvas.
-fn placed_on(m: &Model, screen: Screen, cv: &Canvas) -> Vec<Placed> {
-    widgets::placements_on(m.layout, screen, cv.dw, cv.dh)
+/// A page's widgets on this canvas.
+fn placed_on(m: &Model, page: Page, cv: &Canvas) -> Vec<Placed> {
+    widgets::placements_on(m.layout, page, cv.dw, cv.dh)
 }
 
 impl Renderer {
@@ -1036,8 +1036,8 @@ impl Renderer {
         Self::with_scale(w, h, 1.0)
     }
 
-    /// A renderer whose screens draw `scale` times bigger (`gfx::Stage`; 1.15 and 1.3 are the
-    /// wall's "bigger for far away" sizes).
+    /// A renderer whose pages draw `scale` times bigger (`gfx::Stage`; 1.15 and 1.3 are the
+    /// screen's "bigger for far away" sizes).
     pub fn with_scale(w: u32, h: u32, scale: f32) -> Self {
         Self {
             cv: Canvas::with_scale(w, h, scale),
@@ -1069,7 +1069,7 @@ impl Renderer {
         self.pal = None;
     }
 
-    /// Draw the screens at another text scale from the next frame.
+    /// Draw the pages at another text scale from the next frame.
     pub fn set_scale(&mut self, scale: f32) {
         if self.scale != scale {
             self.scale = scale;
@@ -1083,7 +1083,7 @@ impl Renderer {
         self.scale
     }
 
-    /// Put every canvas at the scale this frame draws at: the screens' own, or 1.0 for a card
+    /// Put every canvas at the scale this frame draws at: the pages' own, or 1.0 for a card
     /// (claim, identify and seeking cards are laid out at 100%; they are huge already).
     fn use_scale(&mut self, m: &Model) {
         let s = if m.card.is_some() { 1.0 } else { self.scale };
@@ -1116,7 +1116,7 @@ impl Renderer {
         now < self.anim_until
     }
 
-    /// The pixels of a photo screen's field on this renderer: the size the wall asks the hub to
+    /// The pixels of a photo page's field on this renderer: the size the screen asks the hub to
     /// prepare its photos at ([`crate::photo::field_px`]).
     pub fn photo_field(&self) -> (u32, u32) {
         crate::photo::field_px(self.cv.pm.width(), self.cv.pm.height(), self.scale)
@@ -1143,7 +1143,7 @@ impl Renderer {
         self.to_pm.min_text = f32::MAX;
     }
 
-    /// Keep every string the next renders draw onto the frame (tests: what did the wall print).
+    /// Keep every string the next renders draw onto the frame (tests: what did the screen print).
     pub fn record_text(&mut self, on: bool) {
         self.cv.texts = on.then(Vec::new);
         self.cv.boxes = on.then(Vec::new);
@@ -1159,7 +1159,7 @@ impl Renderer {
         self.cv.boxes.as_deref().unwrap_or(&[])
     }
 
-    /// Draw one widget alone in `region`, on a canvas cleared to `field`, at `m.now` (the screen
+    /// Draw one widget alone in `region`, on a canvas cleared to `field`, at `m.now` (the page
     /// it thinks it is on is `m.pin`, else NOW). No bars, no rotation: for previews of a
     /// single widget, and for tests that it stays inside its region.
     pub fn render_widget(
@@ -1179,11 +1179,11 @@ impl Renderer {
         }
         let (pal, tz, spot) = frame_env(m);
         let minute_now = (m.now / 60.0).floor() * 60.0;
-        let screen = m.pin.unwrap_or(Screen::Now);
-        let dwell = dwell_of(m.layout, screen);
+        let page = m.pin.unwrap_or(Page::Now);
+        let dwell = dwell_of(m.layout, page);
         let sch = Schedule {
-            screen,
-            prev: screen,
+            page,
+            prev: page,
             phase: dwell,
             dwell,
             slide: None,
@@ -1226,7 +1226,7 @@ impl Renderer {
         let (pal, tz, spot) = frame_env(m);
         let minute_now = (m.now / 60.0).floor() * 60.0;
         let animate_entrance = self.last_draw_ms < SLOW_DRAW_MS;
-        // A message covers the screens: nothing under it slides or settles, and the screen
+        // A message covers the pages: nothing under it slides or settles, and the page
         // pictures kept for the next slide are drawn again once it ends.
         let shown = m.card.is_none() && message::showing(m.widgets, m.now).is_some();
         let sch = if shown {
@@ -1256,9 +1256,9 @@ impl Renderer {
             if self.slide_key != Some(sk) {
                 // Not prepared in advance (first slide after start, or the minute rolled over).
                 let t0 = std::time::Instant::now();
-                // The screen leaving was the slot before: its photo is that visit's.
+                // The page leaving was the slot before: its photo is that visit's.
                 let from = Schedule {
-                    screen: sch.prev,
+                    page: sch.prev,
                     enter: 1.0,
                     index: sch.index - 1,
                     ..sch
@@ -1267,7 +1267,7 @@ impl Renderer {
                     enter: if animate_entrance { 0.0 } else { 1.0 },
                     ..sch
                 };
-                Self::draw_screen(
+                Self::draw_page(
                     &mut self.from_pm,
                     &mut self.fonts,
                     m,
@@ -1278,7 +1278,7 @@ impl Renderer {
                     minute_now,
                     false,
                 );
-                Self::draw_screen(
+                Self::draw_page(
                     &mut self.to_pm,
                     &mut self.fonts,
                     m,
@@ -1292,7 +1292,7 @@ impl Renderer {
                 self.last_draw_ms = t0.elapsed().as_secs_f64() * 1000.0 / 2.0;
                 self.slide_key = Some(sk);
             }
-            self.slide_bg = screen_bg(sch.screen, m, &pal);
+            self.slide_bg = page_bg(sch.page, m, &pal);
             self.compose_slide(ease_in_out(p), pal);
             self.draw_seconds(m, pal, tz, spot, sch);
             self.key = None;
@@ -1307,7 +1307,7 @@ impl Renderer {
                 ..sch
             };
             let t0 = std::time::Instant::now();
-            self.placed = Self::draw_screen(
+            self.placed = Self::draw_page(
                 &mut self.cv,
                 &mut self.fonts,
                 m,
@@ -1328,7 +1328,7 @@ impl Renderer {
         }
 
         let key = (
-            sch.screen,
+            sch.page,
             (m.now / 60.0).floor() as i64,
             m.rev,
             matches!(m.link, Link::Offline { .. }) as u8,
@@ -1342,7 +1342,7 @@ impl Renderer {
         );
         if self.key != Some(key) || self.pal.is_none() {
             let t0 = std::time::Instant::now();
-            self.placed = Self::draw_screen(
+            self.placed = Self::draw_page(
                 &mut self.cv,
                 &mut self.fonts,
                 m,
@@ -1381,7 +1381,7 @@ impl Renderer {
                 enter: 1.0,
                 sch,
                 prog_n: 0,
-                field: screen_bg(sch.screen, m, &pal),
+                field: page_bg(sch.page, m, &pal),
             };
             for p in &self.placed {
                 boxes.extend(p.widget.seconds_box(&mut cx, &p.region, &p.opts));
@@ -1398,8 +1398,8 @@ impl Renderer {
         Damage { full: false, rects }
     }
 
-    /// While a screen sits at rest, draw the next one (and keep a copy of this one) so the slide
-    /// between them is only a composition. Done once per screen, mid-dwell, where a slow frame is
+    /// While a page sits at rest, draw the next one (and keep a copy of this one) so the slide
+    /// between them is only a composition. Done once per page, mid-dwell, where a slow frame is
     /// invisible. Skipped when pinned.
     #[allow(clippy::too_many_arguments)]
     fn prepare_next(
@@ -1425,15 +1425,15 @@ impl Renderer {
         let next = list[((slot + 1).rem_euclid(n)) as usize];
         let t0 = std::time::Instant::now();
         let to = Schedule {
-            screen: next,
-            prev: sch.screen,
+            page: next,
+            prev: sch.page,
             phase: 0.0,
             dwell: dwell_of(m.layout, next),
             slide: Some(0.0),
             enter: if animate { 0.0 } else { 1.0 },
             index: slot + 1,
         };
-        Self::draw_screen(
+        Self::draw_page(
             &mut self.to_pm,
             &mut self.fonts,
             m,
@@ -1449,10 +1449,10 @@ impl Renderer {
         self.slide_key = Some(sk);
     }
 
-    /// One screen plus the frame around it, into `cv`. The base layer is a function of the
+    /// One page plus the frame around it, into `cv`. The base layer is a function of the
     /// minute, so a partial per-second update equals a full redraw (tested).
     #[allow(clippy::too_many_arguments)]
-    fn draw_screen(
+    fn draw_page(
         cv: &mut Canvas,
         fonts: &mut Fonts,
         m: &Model,
@@ -1475,7 +1475,7 @@ impl Renderer {
         };
         let field = match shown {
             Some(_) => pal.message().0,
-            None => screen_bg(sch.screen, m, &pal),
+            None => page_bg(sch.page, m, &pal),
         };
         cv.clear(field);
         let mut cx = Ctx {
@@ -1506,7 +1506,7 @@ impl Renderer {
             chrome::offline(&mut cx);
             Vec::new()
         } else {
-            let placed = placed_on(m, sch.screen, cx.cv);
+            let placed = placed_on(m, sch.page, cx.cv);
             draw_widgets(&mut cx, placed)
         };
         chrome::bottom(&mut cx);
@@ -1533,9 +1533,9 @@ impl Renderer {
             enter: 1.0,
             sch,
             prog_n: 0,
-            field: screen_bg(sch.screen, m, &pal),
+            field: page_bg(sch.page, m, &pal),
         };
-        // The calibration card has no top bar, so no clock; a wall still looking for its hub knows
+        // The calibration card has no top bar, so no clock; a screen still looking for its hub knows
         // neither the zone nor, on a machine with no clock of its own, the time.
         if matches!(m.card, Some(Card::Calibrate { .. } | Card::Seeking { .. })) {
             return;
@@ -1560,7 +1560,7 @@ impl Renderer {
         }
     }
 
-    /// The slide: the arriving screen pushes in from the right over the leaving one, which drifts
+    /// The slide: the arriving page pushes in from the right over the leaving one, which drifts
     /// left more slowly (parallax). An accent edge leads it. The top bar and tabs stay put.
     fn compose_slide(&mut self, e: f64, pal: Palette) {
         let (w, h) = (self.cv.width(), self.cv.height());
@@ -1569,8 +1569,8 @@ impl Renderer {
         let y1 = ((chrome::bar_y(self.cv.dh) * u) as usize).min(h);
         // Start from the arriving frame (gives the top bar and tabs), then redraw the band.
         self.cv.pm.data_mut().copy_from_slice(self.to_pm.pm.data());
-        let ox = ((1.0 - e) * w as f64) as usize; // arriving screen's left edge
-        let drift = (e * 0.35 * w as f64) as usize; // leaving screen slides left this far
+        let ox = ((1.0 - e) * w as f64) as usize; // arriving page's left edge
+        let drift = (e * 0.35 * w as f64) as usize; // leaving page slides left this far
         let gr = self.slide_bg;
         let g = [gr.0, gr.1, gr.2, 255];
         let stride = w * 4;
@@ -1582,11 +1582,11 @@ impl Renderer {
             for px in row.chunks_exact_mut(4) {
                 px.copy_from_slice(&g);
             }
-            // Leaving screen: columns [drift, w) land at [0, w - drift).
+            // Leaving page: columns [drift, w) land at [0, w - drift).
             let n = w - drift;
             row[..n * 4]
                 .copy_from_slice(&from[y * stride + drift * 4..y * stride + (drift + n) * 4]);
-            // Arriving screen: its columns [0, w - ox) land at [ox, w).
+            // Arriving page: its columns [0, w - ox) land at [ox, w).
             if ox < w {
                 let n = w - ox;
                 row[ox * 4..].copy_from_slice(&to[y * stride..y * stride + n * 4]);
@@ -1627,11 +1627,11 @@ impl Renderer {
     }
 }
 
-/// The flat colour field of each screen: a poster per screen, unless the layout gives the screen
-/// another. The Homelab screen is the status: green when everything is fine, amber when something
+/// The flat colour field of each page: a poster per page, unless the layout gives the page
+/// another. The Homelab page is the status: green when everything is fine, amber when something
 /// needs a look, red when something is down (a layout cannot recolour it).
-pub(crate) fn screen_bg(screen: Screen, m: &Model, p: &Palette) -> Rgb {
-    if screen == Screen::Homelab {
+pub(crate) fn page_bg(page: Page, m: &Model, p: &Palette) -> Rgb {
+    if page == Page::Homelab {
         return match homelab::status(m).level {
             homelab::Level::Ok => p.green,
             homelab::Level::Warn => p.amber,
@@ -1639,32 +1639,32 @@ pub(crate) fn screen_bg(screen: Screen, m: &Model, p: &Palette) -> Rgb {
             homelab::Level::Unknown => p.paper,
         };
     }
-    match m.layout.slot(&screen.id()).and_then(|s| s.colour) {
+    match m.layout.slot(&page.id()).and_then(|s| s.colour) {
         Some(c) => p.poster(c),
-        None => own_field(screen, p),
+        None => own_field(page, p),
     }
 }
 
-/// A screen's own field colour (the Homelab's is its status; paper stands in here).
-fn own_field(screen: Screen, p: &Palette) -> Rgb {
-    match screen {
-        Screen::Now | Screen::Homelab | Screen::Custom(_) => p.paper,
-        Screen::World => p.blue,
-        Screen::Sky => p.yellow,
-        Screen::Weather => p.sky,
-        Screen::Markets => p.land,
-        Screen::Money => p.accent,
-        Screen::Ahead => p.pink,
+/// A page's own field colour (the Homelab's is its status; paper stands in here).
+fn own_field(page: Page, p: &Palette) -> Rgb {
+    match page {
+        Page::Now | Page::Homelab | Page::Custom(_) => p.paper,
+        Page::World => p.blue,
+        Page::Sky => p.yellow,
+        Page::Weather => p.sky,
+        Page::Markets => p.land,
+        Page::Money => p.accent,
+        Page::Ahead => p.pink,
     }
 }
 
-/// Whether `poster` can be the field of a built-in `screen` as the default layout fills it:
+/// Whether `poster` can be the field of a built-in `page` as the default layout fills it:
 /// everything its widgets draw straight onto the field clears its floor on that colour at every
-/// solar elevation (so at every hour and every theme). The Homelab screen takes none: its field
+/// solar elevation (so at every hour and every theme). The Homelab page takes none: its field
 /// is its status. `vesper_types::Poster::fits` carries the same answers as a table, and a test
-/// keeps the two equal. For a layout's own widget choices, `widgets::screen_fits`.
-pub fn poster_fits(screen: Screen, poster: Poster) -> bool {
-    widgets::screen_fits(&Layout::default(), screen, poster)
+/// keeps the two equal. For a layout's own widget choices, `widgets::page_fits`.
+pub fn poster_fits(page: Page, poster: Poster) -> bool {
+    widgets::page_fits(&Layout::default(), page, poster)
 }
 
 #[cfg(test)]

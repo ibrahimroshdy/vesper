@@ -1,6 +1,6 @@
 /**
- * The mock hub's widget catalog (plan C2 to C4): screen templates with their regions, the
- * widgets of the spec's A3 table with typed options, and today's eight screens as templates
+ * The mock hub's widget catalog (plan C2 to C4): page templates with their regions, the
+ * widgets of the spec's A3 table with typed options, and today's eight pages as templates
  * pre-filled with widgets. Invented for the panel to be built against: the real catalog comes
  * from vesper-core's registry, measured from the scene code, and the region rectangles, option
  * ids and `fits` lists here are the mock's own. The panel reads whatever the hub serves.
@@ -8,17 +8,17 @@
 import type {
   OptionSpec,
   Poster,
-  ScreenDef,
-  ScreenTemplate,
+  PageDef,
+  PageTemplate,
   Size,
   WidgetDef,
   WidgetSpec,
 } from "../api/types";
 import { POSTERS } from "../api/types";
 
-/* ---------- templates (design units, the wall's 1280 by 800; content sits under the 72 bar) ---------- */
+/* ---------- templates (design units, the screen's 1280 by 800; content sits under the 72 bar) ---------- */
 
-export const TEMPLATES: ScreenTemplate[] = [
+export const TEMPLATES: PageTemplate[] = [
   {
     id: "now",
     name: "Now",
@@ -356,11 +356,11 @@ export const WIDGETS: WidgetDef[] = [
   w("photo", "Photo", "photo", ["full"], [toggle("caption", "Date taken", false)]),
 ];
 
-/* ---------- today's screens ---------- */
+/* ---------- today's pages ---------- */
 
 const spec = (kind: string, options: Record<string, unknown> = {}): WidgetSpec => ({ kind, options });
 
-export const BUILTIN_SCREENS: ScreenDef[] = [
+export const BUILTIN_PAGES: PageDef[] = [
   {
     id: "now",
     name: "NOW",
@@ -423,7 +423,7 @@ export function catalog(now: number): Catalog {
     new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", ...o }).format(now);
   return {
     templates: TEMPLATES,
-    screens: BUILTIN_SCREENS,
+    pages: BUILTIN_PAGES,
     widgets: [...WIDGETS, TOP_BAR_DEF],
     posters: POSTERS.map((p) => ({ id: p, day: DAY[p]!, night: NIGHT[p]! })),
     markerColours: MARKERS,

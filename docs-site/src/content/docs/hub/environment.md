@@ -1,6 +1,6 @@
 ---
 title: Environment
-description: Every environment variable the vesper binary reads, for the hub and for a wall.
+description: Every environment variable the vesper binary reads, for the hub and for a screen.
 ---
 
 Every variable the `vesper` binary reads. A test (`docs-site/tests/env.test.mjs`) reads the
@@ -10,16 +10,16 @@ Rust sources and fails when one is missing here, or when a row names one the cod
 
 | Variable | Default | What it does |
 |---|---|---|
-| `DATA_DIR` | `/data` in the image; unset from source | Turns the hub on: `vesper.db` lives here, created and seeded with **Living room** from the config on first start. Unset or empty: the plain widget API, `/` is the live wall |
-| `VESPER_PASSWORD_HASH` | unset | The owner's password as an argon2id PHC string, from `vesper hash-password`. Unset: sign-in answers 503, walls still work. Not argon2, or cut short: the hub refuses to start, naming the variable ([sign-in](/docs/hub/sign-in/)) |
-| `VESPER_WALL_URL` | unset | How walls reach the hub, `http://<lan-address>:<port>` (`http://192.168.1.10:7900`). Filled into `/install`. Unset: `/install` is a script that says to set it and exits 1, and the panel's **Add a wall** says how to set it instead of showing the command. An `https://` address, or one without `http://`, counts as unset, with a warning in the log: walls speak plain HTTP ([reverse proxy](/docs/hub/reverse-proxy/#why-walls-skip-the-proxy)) |
-| `VESPER_PANEL_URL` | unset | The panel's address as you type it in a browser, `https://vesper.example.com`. Waiting walls get it with their code: the claim card prints it and carries a QR that opens the claim sheet there. Unset: `VESPER_WALL_URL`, where the panel is too, unless that is plain HTTP and `VESPER_COOKIE_SECURE` is `1`; without either the card shows the code and "Open your Vesper panel", no address and no QR. Not an `http://` or `https://` address, or over 100 characters: the hub refuses to start, naming the variable ([claim](/docs/walls/claim/)) |
+| `DATA_DIR` | `/data` in the image; unset from source | Turns the hub on: `vesper.db` lives here, created and seeded with **Living room** from the config on first start. Unset or empty: the plain widget API, `/` is the live screen |
+| `VESPER_PASSWORD_HASH` | unset | The owner's password as an argon2id PHC string, from `vesper hash-password`. Unset: sign-in answers 503, screens still work. Not argon2, or cut short: the hub refuses to start, naming the variable ([sign-in](/docs/hub/sign-in/)) |
+| `VESPER_HUB_URL` | unset | How screens reach the hub, `http://<lan-address>:<port>` (`http://192.168.1.10:7900`). Filled into `/install`. Unset: `/install` is a script that says to set it and exits 1, and the panel's **Add a screen** says how to set it instead of showing the command. An `https://` address, or one without `http://`, counts as unset, with a warning in the log: screens speak plain HTTP ([reverse proxy](/docs/hub/reverse-proxy/#why-screens-skip-the-proxy)) |
+| `VESPER_PANEL_URL` | unset | The panel's address as you type it in a browser, `https://vesper.example.com`. Waiting screens get it with their code: the claim card prints it and carries a QR that opens the claim sheet there. Unset: `VESPER_HUB_URL`, where the panel is too, unless that is plain HTTP and `VESPER_COOKIE_SECURE` is `1`; without either the card shows the code and "Open your Vesper panel", no address and no QR. Not an `http://` or `https://` address, or over 100 characters: the hub refuses to start, naming the variable ([claim](/docs/screens/claim/)) |
 | `BACKUP_DIR` | `/backups` in the image; unset from source | Where the nightly copy goes (03:15 local): `vesper-YYYY-MM-DD.db` and `.yaml`, 14 of each. Unset or empty: no backups ([backups](/docs/hub/backups/)) |
 | `VESPER_MESSAGE_TOKEN` | unset | The token that may send, list and end [messages](/docs/hub/messages/) as `Authorization: Bearer <token>`, and nothing else. Make one with `openssl rand -hex 32`. Unset or empty: only the panel sends messages. Shorter than 32 characters or not visible ASCII: the hub refuses to start, naming the variable, never the value |
 | `VESPER_SECRET_KEY` | unset | The key that encrypts the links and passwords of the [calendars added in the panel](/docs/feeds/calendar/#what-is-stored): exactly 64 hex characters, from `openssl rand -hex 32`. Unset or empty: the hub makes one in `DATA_DIR/secret.key` (mode 0600) the first time it needs it. Anything else: the hub refuses to start, naming the variable, never the value. Set it, change it or remove it later and the calendars saved with the other key must be added or signed in to again |
 | `VESPER_COOKIE_SECURE` | unset | `1` adds `Secure` to the session cookie, and refuses a sign-in over plain HTTP, where the browser would drop it. Set it when the panel is behind TLS ([reverse proxy](/docs/hub/reverse-proxy/#the-cookie)) |
 | `VESPER_TRUSTED_PROXIES` | unset | The proxies in front of the hub whose `X-Forwarded-For` names the client, addresses or ranges separated by commas (`10.42.0.0/16, 127.0.0.1`). Anyone else's header is ignored, so a client talking to the hub directly cannot choose the address the sign-in throttle counts. Unset: every address is the TCP peer's. A bad entry: the hub refuses to start, naming the variable ([sign-in](/docs/hub/sign-in/)) |
-| `VESPER_KIOSK_DIR` | `/opt/vesper/kiosk` | Where `/kiosk/vesper?arch=` finds `<arch>/vesper` for new and updating walls |
+| `VESPER_KIOSK_DIR` | `/opt/vesper/kiosk` | Where `/kiosk/vesper?arch=` finds `<arch>/vesper` for new and updating screens |
 | `CONFIG_PATH` | `config/dashboard.example.yaml`; `/config/dashboard.yaml` in the image | The config file ([config](/docs/hub/config/)). `--config PATH` wins |
 | `PORT` | `8080` | The port. `--port N` wins |
 | `HOST` | `0.0.0.0` | The address to bind. `127.0.0.1` keeps a test hub on this machine |
@@ -37,19 +37,19 @@ start, naming the config key, never the value. The Immich API key for
 
 | Variable | Default | What it does |
 |---|---|---|
-| `APP_VERSION` | baked in at build time, else `vX.Y.Z-dev` from `Cargo.toml` | The release label (`vX.Y.Z`): `/api/v1/health`, `/metrics`, `vesper version`, the wall's top bar. CI passes it as a build argument |
+| `APP_VERSION` | baked in at build time, else `vX.Y.Z-dev` from `Cargo.toml` | The release label (`vX.Y.Z`): `/api/v1/health`, `/metrics`, `vesper version`, the screen's top bar. CI passes it as a build argument |
 | `GIT_SHA` | `dev` | The commit, in `/api/v1/health` and `/metrics` |
 
-## A wall (`vesper kiosk`)
+## A screen (`vesper kiosk`)
 
 The installer writes these as flags in the service; the variables are the fallback.
 
 | Variable | Flag | What it does |
 |---|---|---|
-| `VESPER_HUB` | `--hub URL` | The hub's wall address. Makes the wall belong to the hub: enrol, claim code, then its layout. `http://` only |
+| `VESPER_HUB` | `--hub URL` | The hub's screen address. Makes the screen belong to the hub: enrol, claim code, then its layout. `http://` only |
 | `VESPER_STATE` | `--state DIR` | Its key, last layout and last data. Default `/var/lib/vesper` |
-| `VESPER_THEME` | `--theme` | Pin `day`, `night` or `deep`; `auto` follows the sun. A layout's own theme wins on a hub wall |
-| `VESPER_ENDPOINT` | `--endpoint URL` | A wall without a hub: the plain widget API to poll. Default `http://localhost:7900` |
+| `VESPER_THEME` | `--theme` | Pin `day`, `night` or `deep`; `auto` follows the sun. A layout's own theme wins on a hub screen |
+| `VESPER_ENDPOINT` | `--endpoint URL` | A screen without a hub: the plain widget API to poll. Default `http://localhost:7900` |
 
 ## For development
 

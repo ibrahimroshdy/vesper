@@ -1,4 +1,4 @@
-//! The wall's runtime: poll the server (or, with `--hub`, enrol with the hub and sync with it),
+//! The screen's runtime: poll the server (or, with `--hub`, enrol with the hub and sync with it),
 //! render with `vesper-core`, push pixels to the display. No browser, no X, no async runtime — two threads and a
 //! framebuffer.
 

@@ -30,7 +30,7 @@ import type {
   MessageInfo,
   NewLayoutBody,
   NewTemplateBody,
-  PatchWallBody,
+  PatchScreenBody,
   Page,
   RestoreAnswer,
   SaveAnswer,
@@ -43,13 +43,13 @@ import type {
   VersionItem,
   VersionKind,
   WidgetData,
-  WallsPage,
-  WallState,
-  WallStatus,
-  WallSummary,
+  ScreensPage,
+  ScreenState,
+  ScreenStatus,
+  ScreenSummary,
 } from "./types";
 
-/** The hub's words as a sentence on the screen: its API writes them without the capital. */
+/** The hub's words as a sentence on the page: its API writes them without the capital. */
 const sentence = (s: string) => (/^[a-z]+('[a-z]+)?[ ,:]/.test(s) ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 export class HubError extends Error {
@@ -63,9 +63,9 @@ export class HubError extends Error {
   }
 }
 
-export type WallStateAnswer =
+export type ScreenStateAnswer =
   | { kind: "pending"; code: string }
-  | { kind: "claimed"; state: WallState }
+  | { kind: "claimed"; state: ScreenState }
   | { kind: "forgotten" };
 
 export type FrameAnswer = { changed: true; blob: Blob; etag: string | null } | { changed: false };
@@ -176,20 +176,20 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     /** The hub's version and commit (`GET /api/v1/health`, no session needed). */
     health: () => json<{ ok: boolean; version: string; sha: string }>("GET", "/api/v1/health", undefined, true),
 
-    /* ---------- walls ---------- */
-    walls: (q: { q?: string; status?: WallStatus | ""; page?: number }) =>
-      json<WallsPage>("GET", `/api/v1/walls${qs(q)}`),
-    claim: (body: ClaimBody) => json<WallSummary>("POST", "/api/v1/walls/claim", body),
-    wall: (slug: string) => json<WallSummary>("GET", `/api/v1/walls/${seg(slug)}`),
-    patchWall: (slug: string, body: PatchWallBody) => json<WallSummary>("PATCH", `/api/v1/walls/${seg(slug)}`, body),
-    /** Show the calibration card on the wall for five minutes (again: five more). */
-    calibrate: (slug: string) => json<WallSummary>("POST", `/api/v1/walls/${seg(slug)}/calibrate`),
+    /* ---------- screens ---------- */
+    screens: (q: { q?: string; status?: ScreenStatus | ""; page?: number }) =>
+      json<ScreensPage>("GET", `/api/v1/screens${qs(q)}`),
+    claim: (body: ClaimBody) => json<ScreenSummary>("POST", "/api/v1/screens/claim", body),
+    screen: (slug: string) => json<ScreenSummary>("GET", `/api/v1/screens/${seg(slug)}`),
+    patchScreen: (slug: string, body: PatchScreenBody) => json<ScreenSummary>("PATCH", `/api/v1/screens/${seg(slug)}`, body),
+    /** Show the calibration card on the screen for five minutes (again: five more). */
+    calibrate: (slug: string) => json<ScreenSummary>("POST", `/api/v1/screens/${seg(slug)}/calibrate`),
     /** Back to the rotation. */
-    stopCalibrate: (slug: string) => json<WallSummary>("DELETE", `/api/v1/walls/${seg(slug)}/calibrate`),
-    forgetWall: (slug: string) => none("DELETE", `/api/v1/walls/${seg(slug)}`),
-    identify: (slug: string) => none("POST", `/api/v1/walls/${seg(slug)}/identify`),
-    mirror: (slug: string, screen?: string) =>
-      image("GET", `/api/v1/walls/${seg(slug)}/mirror.png${qs({ screen })}`),
+    stopCalibrate: (slug: string) => json<ScreenSummary>("DELETE", `/api/v1/screens/${seg(slug)}/calibrate`),
+    forgetScreen: (slug: string) => none("DELETE", `/api/v1/screens/${seg(slug)}`),
+    identify: (slug: string) => none("POST", `/api/v1/screens/${seg(slug)}/identify`),
+    mirror: (slug: string, page?: string) =>
+      image("GET", `/api/v1/screens/${seg(slug)}/mirror.png${qs({ page })}`),
 
     /* ---------- calendars (D48 to D50) ---------- */
     /** Every feed: the config's (read only) and the panel's. */
@@ -224,14 +224,14 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
       json<Page<LayoutListItem>>("GET", `/api/v1/layouts${qs(q)}`),
     createLayout: (body: NewLayoutBody) => json<LayoutDetail>("POST", "/api/v1/layouts", body),
     layout: (slug: string) => json<LayoutDetail>("GET", `/api/v1/layouts/${seg(slug)}`),
-    /** The screens that come round on a wall with this layout now, in order. */
+    /** The pages that come round on a screen with this layout now, in order. */
     turns: (slug: string) => json<{ turns: string[] }>("GET", `/api/v1/layouts/${seg(slug)}/turns`),
     saveLayout: (slug: string, body: SaveLayoutBody) =>
       json<SaveAnswer>("PUT", `/api/v1/layouts/${seg(slug)}`, body),
     renameLayout: (slug: string, name: string) =>
       json<LayoutDetail>("PATCH", `/api/v1/layouts/${seg(slug)}`, { name }),
     deleteLayout: (slug: string) => none("DELETE", `/api/v1/layouts/${seg(slug)}`),
-    preview: (slug: string, layout: Layout, q: { screen?: string; at?: string; wall?: string } = {}) =>
+    preview: (slug: string, layout: Layout, q: { page?: string; at?: string; screen?: string } = {}) =>
       image("POST", `/api/v1/layouts/${seg(slug)}/preview.png${qs(q)}`, layout),
     /**
      * C6: the draft's picture and the areas that differ from the layout's version `before`
@@ -240,7 +240,7 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     async previewChanged(
       slug: string,
       layout: Layout,
-      q: { screen?: string; before: number; at?: string },
+      q: { page?: string; before: number; at?: string },
     ): Promise<{ blob: Blob; changed: Rect[] }> {
       const res = await send("POST", `/api/v1/layouts/${seg(slug)}/preview.png${qs(q)}`, { body: layout });
       if (!res.ok) return fail(res);
@@ -251,11 +251,11 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     versions: (q: { layout?: string; q?: string; kind?: VersionKind | ""; page?: number }) =>
       json<Page<VersionItem>>("GET", `/api/v1/versions${qs(q)}`),
     version: (id: number) => json<VersionDetail>("GET", `/api/v1/versions/${seg(id)}`),
-    versionPreview: (id: number, q: { screen?: string } = {}) =>
+    versionPreview: (id: number, q: { page?: string } = {}) =>
       image("GET", `/api/v1/versions/${seg(id)}/preview.png${qs(q)}`),
     /** C6: what changed against the version before it (see ChangedAnswer for the open parts). */
-    versionChanged: (id: number, screen?: string) =>
-      json<ChangedAnswer>("GET", `/api/v1/versions/${seg(id)}/changed${qs({ screen })}`),
+    versionChanged: (id: number, page?: string) =>
+      json<ChangedAnswer>("GET", `/api/v1/versions/${seg(id)}/changed${qs({ page })}`),
     restore: (id: number) => json<RestoreAnswer>("POST", `/api/v1/versions/${seg(id)}/restore`),
     snapshot: (id: number, name: string) =>
       json<SnapshotItem>("POST", `/api/v1/versions/${seg(id)}/snapshot`, { name }),
@@ -271,7 +271,7 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     renameTemplate: (id: number, name: string) =>
       json<TemplateItem>("PATCH", `/api/v1/templates/${seg(id)}`, { name }),
     deleteTemplate: (id: number) => none("DELETE", `/api/v1/templates/${seg(id)}`),
-    templatePreview: (id: number, q: { screen?: string } = {}) =>
+    templatePreview: (id: number, q: { page?: string } = {}) =>
       image("GET", `/api/v1/templates/${seg(id)}/preview.png${qs(q)}`),
 
     /* ---------- search (C6) ---------- */
@@ -283,7 +283,7 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
     searchSymbol: (q: string, group?: SymbolGroup) =>
       json<SymbolHit[]>("GET", `/api/v1/search/symbol${qs({ q, group })}`),
     /**
-     * The wall's data route, which the hub keeps serving (the legacy Pi path, C5): the checks
+     * The screen's data route, which the hub keeps serving (the legacy Pi path, C5): the checks
      * and machines pickers list from it while the hub has no search for them.
      */
     widgets: () => json<WidgetData[]>("GET", "/api/v1/widgets", undefined, true),
@@ -307,30 +307,30 @@ export function createClient(fetchImpl: typeof fetch = fetch, opts: ClientOption
       return (await res.json()) as ImportAnswer;
     },
 
-    /* ---------- wall side: the contract the hub's /display page and the kiosk speak ---------- */
+    /* ---------- screen side: the contract the hub's /display page and the kiosk speak ---------- */
     async enrol(key: string, body: EnrolBody): Promise<EnrolAnswer> {
       const res = await send("POST", "/api/v1/enrol", { body, bearer: key });
       if (!res.ok) return fail(res);
       return (await res.json()) as EnrolAnswer;
     },
-    async wallState(key: string): Promise<WallStateAnswer> {
-      const res = await send("GET", "/api/v1/wall", { bearer: key });
+    async screenState(key: string): Promise<ScreenStateAnswer> {
+      const res = await send("GET", "/api/v1/screen", { bearer: key });
       if (res.status === 401) return { kind: "forgotten" };
       if (res.status === 403) {
         const j = (await res.json()) as { code: string };
         return { kind: "pending", code: j.code };
       }
       if (!res.ok) return fail(res);
-      return { kind: "claimed", state: (await res.json()) as WallState };
+      return { kind: "claimed", state: (await res.json()) as ScreenState };
     },
     async heartbeat(key: string, body: Heartbeat): Promise<void> {
-      const res = await send("POST", "/api/v1/wall/heartbeat", { body, bearer: key });
+      const res = await send("POST", "/api/v1/screen/heartbeat", { body, bearer: key });
       if (!res.ok) return fail(res);
     },
     async frame(key: string, etag: string | null): Promise<FrameAnswer> {
       const headers: Record<string, string> = { authorization: `Bearer ${key}` };
       if (etag) headers["if-none-match"] = etag;
-      const res = await fetchImpl("/api/v1/wall/frame", { headers, cache: "no-store" });
+      const res = await fetchImpl("/api/v1/screen/frame", { headers, cache: "no-store" });
       if (res.status === 304) return { changed: false };
       if (!res.ok) return fail(res);
       return { changed: true, blob: await res.blob(), etag: res.headers.get("etag") };

@@ -4,7 +4,7 @@
  */
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { createClient } from "./client";
-import type { VersionKind, WallStatus } from "./types";
+import type { VersionKind, ScreenStatus } from "./types";
 
 export const SIGNED_OUT = "vesper:signed-out";
 
@@ -24,7 +24,7 @@ export const queryClient = new QueryClient({
 });
 
 export const keys = {
-  walls: ["walls"] as const,
+  screens: ["screens"] as const,
   layouts: ["layouts"] as const,
   versions: ["versions"] as const,
   snapshots: ["snapshots"] as const,
@@ -33,10 +33,10 @@ export const keys = {
   calendars: ["calendars"] as const,
 };
 
-export const useWalls = (q: { q?: string; status?: WallStatus | ""; page?: number }) =>
-  useQuery({ queryKey: [...keys.walls, "list", q], queryFn: () => api.walls(q), refetchInterval: 15_000 });
-export const useWall = (slug: string) =>
-  useQuery({ queryKey: [...keys.walls, "one", slug], queryFn: () => api.wall(slug), refetchInterval: 15_000 });
+export const useScreens = (q: { q?: string; status?: ScreenStatus | ""; page?: number }) =>
+  useQuery({ queryKey: [...keys.screens, "list", q], queryFn: () => api.screens(q), refetchInterval: 15_000 });
+export const useScreen = (slug: string) =>
+  useQuery({ queryKey: [...keys.screens, "one", slug], queryFn: () => api.screen(slug), refetchInterval: 15_000 });
 /** Every layout, newest change first: the hub answers 20 a page, and a picker shows them all. */
 export const useLayouts = () =>
   useQuery({
@@ -53,7 +53,7 @@ export const useLayouts = () =>
   });
 export const useLayout = (slug: string) =>
   useQuery({ queryKey: [...keys.layouts, "one", slug], queryFn: () => api.layout(slug), enabled: !!slug });
-/** The screens that come round with the data there is now (`lib/schedule` `playing`). */
+/** The pages that come round with the data there is now (`lib/schedule` `playing`). */
 export const useTurns = (slug: string) =>
   useQuery({
     queryKey: [...keys.layouts, "turns", slug],
@@ -81,11 +81,11 @@ export const useSessions = () => useQuery({ queryKey: ["sessions"], queryFn: () 
 export const useHubVersion = () =>
   useQuery({ queryKey: ["health"], queryFn: () => api.health(), staleTime: 3_600_000, retry: 1, select: (h) => h.version });
 
-/** After any layout write: everything that shows a layout, a wall's rev or the history. */
+/** After any layout write: everything that shows a layout, a screen's rev or the history. */
 export function invalidateLayouts() {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: keys.layouts }),
-    queryClient.invalidateQueries({ queryKey: keys.walls }),
+    queryClient.invalidateQueries({ queryKey: keys.screens }),
     queryClient.invalidateQueries({ queryKey: keys.versions }),
     queryClient.invalidateQueries({ queryKey: keys.snapshots }),
     queryClient.invalidateQueries({ queryKey: keys.templates }),

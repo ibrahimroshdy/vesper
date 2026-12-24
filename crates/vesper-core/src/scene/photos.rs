@@ -1,9 +1,9 @@
 //! The photo widget (decisions W29 to W33): one photo edge to edge on a black field, the next
-//! one each time the rotation comes round to its screen. The hub picks and prepares the photo
+//! one each time the rotation comes round to its page. The hub picks and prepares the photo
 //! (`Model::photos`, one per visit); this draws it, filled or whole (`photo::place`), dimmed at
 //! night by the palette (`Palette::photo`), with the day it was taken under it when asked.
 
-use super::{Ctx, Screen};
+use super::{Ctx, Page};
 use crate::font::{Anchor, Face};
 use crate::palette::{Palette, Rgb};
 use crate::photo;
@@ -59,8 +59,8 @@ impl Widget for PhotoView {
     fn options(&self) -> Vec<OptionSpec> {
         vec![OptionSpec::toggle("caption", "Date taken", false)]
     }
-    /// The photo sources are the hub's own, sent to every wall with the default set.
-    fn needs(&self, _o: &Opts, _l: &Layout, _s: Screen) -> Vec<DataKey> {
+    /// The photo sources are the hub's own, sent to every screen with the default set.
+    fn needs(&self, _o: &Opts, _l: &Layout, _s: Page) -> Vec<DataKey> {
         Vec::new()
     }
     fn has_data(&self, _o: &Opts, s: Scope) -> bool {

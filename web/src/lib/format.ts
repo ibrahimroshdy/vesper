@@ -3,7 +3,7 @@
  * dates `11 Nov`, the year only when it is not this year. Calendar days come from the
  * viewer's own zone, never from `toISOString()`. No middle dots: commas.
  */
-import { type Depth, type Profile, type WallSummary } from "../api/types";
+import { type Depth, type Profile, type ScreenSummary } from "../api/types";
 
 const parts = (ms: number) => {
   const p = new Intl.DateTimeFormat("en-GB", {
@@ -54,8 +54,8 @@ export function dayLabel(key: string, now = Date.now()): string {
   }).format(noon);
 }
 
-/** One line in words about a wall: `Online, v0.5.2` or `Offline since 14:02`. */
-export function wallLine(w: WallSummary, now = Date.now()): string {
+/** One line in words about a screen: `Online, v0.5.2` or `Offline since 14:02`. */
+export function screenLine(w: ScreenSummary, now = Date.now()): string {
   if (w.online) {
     return w.version ? `Online, ${w.version}` : "Online";
   }
@@ -64,16 +64,16 @@ export function wallLine(w: WallSummary, now = Date.now()): string {
 }
 
 /**
- * The truth check: the wall says which revision it draws, and the hub says it is `behind` only
- * when it is online and still on an older one a minute after the change (a wall takes a poll to
- * catch up; a browser wall never is, the hub draws it the live layout). Words, never a number.
+ * The truth check: the screen says which revision it draws, and the hub says it is `behind` only
+ * when it is online and still on an older one a minute after the change (a screen takes a poll to
+ * catch up; a browser screen never is, the hub draws it the live layout). Words, never a number.
  */
-export function revMismatch(w: WallSummary): string | null {
+export function revMismatch(w: ScreenSummary): string | null {
   return w.behind ? "Not showing the latest change yet" : null;
 }
 
-/** Where the wall stands with its layout's latest change, in words. */
-export function revLine(w: WallSummary): string {
+/** Where the screen stands with its layout's latest change, in words. */
+export function revLine(w: ScreenSummary): string {
   if (w.rev === null) return "Has not said what it shows yet";
   if (!w.online) return w.rev === w.layoutRev ? "It has the latest change" : "It takes the latest change when it is back";
   if (w.behind) return "Not showing the latest change yet";

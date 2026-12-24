@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { MessageInfo } from "../api/types";
-import { DURATIONS, leftWords, length, messageLine, sentWords, squeeze, textProblem, titleProblem, wallsWords } from "./messages";
+import { DURATIONS, leftWords, length, messageLine, sentWords, squeeze, textProblem, titleProblem, screensWords } from "./messages";
 
 const at = Date.parse("2026-12-14T12:00:00Z");
 const msg = (over: Partial<MessageInfo> = {}): MessageInfo => ({
   id: 1,
   text: "Dinner's ready",
-  everyWall: true,
-  walls: [],
+  everyScreen: true,
+  screens: [],
   sender: "panel",
   since: new Date(at).toISOString(),
   until: new Date(at + 60_000).toISOString(),
@@ -37,22 +37,22 @@ describe("messages in words", () => {
     expect(leftWords(new Date(at + 3_900_000).toISOString(), at)).toBe("1 h 5 min left");
     expect(leftWords(new Date(at - 5_000).toISOString(), at)).toBe("0 s left");
   });
-  it("which walls, in words", () => {
-    expect(wallsWords(msg())).toBe("Every wall");
-    const walls = [
+  it("which screens, in words", () => {
+    expect(screensWords(msg())).toBe("Every screen");
+    const screens = [
       { slug: "kitchen", name: "Kitchen" },
       { slug: "office", name: "Office" },
       { slug: "hall", name: "Hall" },
     ];
-    expect(wallsWords(msg({ everyWall: false, walls: walls.slice(0, 1) }))).toBe("Kitchen");
-    expect(wallsWords(msg({ everyWall: false, walls: walls.slice(0, 2) }))).toBe("Kitchen and Office");
-    expect(wallsWords(msg({ everyWall: false, walls }))).toBe("Kitchen, Office and Hall");
+    expect(screensWords(msg({ everyScreen: false, screens: screens.slice(0, 1) }))).toBe("Kitchen");
+    expect(screensWords(msg({ everyScreen: false, screens: screens.slice(0, 2) }))).toBe("Kitchen and Office");
+    expect(screensWords(msg({ everyScreen: false, screens }))).toBe("Kitchen, Office and Hall");
   });
   it("a row's line and the toast after a send", () => {
-    expect(messageLine(msg(), at)).toBe("Every wall, sent here, 1 min left");
-    expect(messageLine(msg({ sender: "token" }), at)).toBe("Every wall, sent with the token, 1 min left");
-    expect(sentWords(msg())).toBe("Sent to every wall");
-    expect(sentWords(msg({ everyWall: false, walls: [{ slug: "hall", name: "Hall" }], ended: [3] }))).toBe(
+    expect(messageLine(msg(), at)).toBe("Every screen, sent here, 1 min left");
+    expect(messageLine(msg({ sender: "token" }), at)).toBe("Every screen, sent with the token, 1 min left");
+    expect(sentWords(msg())).toBe("Sent to every screen");
+    expect(sentWords(msg({ everyScreen: false, screens: [{ slug: "hall", name: "Hall" }], ended: [3] }))).toBe(
       "Sent to Hall. The oldest message ended to make room",
     );
   });

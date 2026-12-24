@@ -1,6 +1,6 @@
 /**
- * The panel's colours are the wall's: tokens.css is the output of the vesper-core example
- * that reads palette.rs. Regenerate it and fail on any difference, so the panel and the wall
+ * The panel's colours are the screen's: tokens.css is the output of the vesper-core example
+ * that reads palette.rs. Regenerate it and fail on any difference, so the panel and the screen
  * can never disagree about a colour. Also: the Inter the panel loads is the repo's own file.
  */
 import { execFileSync } from "node:child_process";
@@ -21,10 +21,10 @@ describe("tokens.css is generated from palette.rs", () => {
   }, 600_000);
 });
 
-describe("the font is the wall's", () => {
+describe("the font is the screen's", () => {
   it("web/src/assets/Inter-latin.woff2 is assets/fonts-src/Inter-latin.woff2", () => {
     const ours = readFileSync(new URL("../assets/Inter-latin.woff2", import.meta.url));
-    const wall = readFileSync(`${repo}assets/fonts-src/Inter-latin.woff2`);
-    expect(ours.equals(wall)).toBe(true);
+    const screen = readFileSync(`${repo}assets/fonts-src/Inter-latin.woff2`);
+    expect(ours.equals(screen)).toBe(true);
   });
 });

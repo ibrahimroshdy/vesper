@@ -3,7 +3,7 @@
 
 use super::now::short_name;
 use super::weather::centred;
-use super::{Ctx, Screen, NO_PLACE};
+use super::{Ctx, Page, NO_PLACE};
 use crate::astro;
 use crate::calendar;
 use crate::font::{Anchor, Face};
@@ -39,7 +39,7 @@ pub(crate) fn next_prayer_in(p: &PrayerPayload, now: f64) -> Option<(String, Str
     Some(("Fajr".to_string(), timez::local(t, tz).hhmm(), t - now))
 }
 
-/// The prayer times a widget draws: the layout's place's (one set per wall).
+/// The prayer times a widget draws: the layout's place's (one set per screen).
 fn prayer_payload(cx: &Ctx) -> Result<PrayerPayload, Option<String>> {
     cx.prayer_at(cx.m.layout.home.as_ref())
         .map(|w| w.payload.clone())
@@ -70,7 +70,7 @@ impl Widget for SunArc {
             OptionSpec::toggle("hourTicks", "Hour ticks", true),
         ]
     }
-    fn needs(&self, o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         if o.flag("prayerTicks") && l.calendar.rhythm == Rhythm::Prayer {
             calendar::prayer_key(l, None).into_iter().collect()
         } else {
@@ -239,7 +239,7 @@ impl Widget for PrayerList {
             OptionSpec::toggle("dimPast", "Dim past", true),
         ]
     }
-    fn needs(&self, _o: &Opts, l: &Layout, _s: Screen) -> Vec<DataKey> {
+    fn needs(&self, _o: &Opts, l: &Layout, _s: Page) -> Vec<DataKey> {
         if l.calendar.rhythm == Rhythm::Prayer {
             calendar::prayer_key(l, None).into_iter().collect()
         } else {

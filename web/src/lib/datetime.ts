@@ -1,7 +1,7 @@
 /**
  * Date and time (spec "Date and time and the top bar"): the layout's formats with the hub's
  * defaults filled in, which preset card is the current one, and the mock hub's copy of the
- * wall's writing of a date and a time (vesper-core `format::date_line`, `hm`, `hms`), so the
+ * screen's writing of a date and a time (vesper-core `format::date_line`, `hm`, `hms`), so the
  * mock's examples read as the hub's.
  */
 import type { ClockFormat, DateFormat, DatePreset, Formats, Layout, MeridiemCase, TimePreset, WeekdayStyle } from "../api/types";
@@ -42,7 +42,7 @@ export const isTimePreset = (f: Required<Formats>, p: TimePreset) => f.clock ===
 /** Whether the hours have their leading zero now. */
 export const leadingZeroOn = (f: Required<Formats>) => f.leadingZero ?? f.clock === "24h";
 
-/* ---------- the wall's writing, for the mock hub ---------- */
+/* ---------- the screen's writing, for the mock hub ---------- */
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -116,7 +116,7 @@ function shortDate(f: DateFormat, p: Parts): string {
   }
 }
 
-/** A date on one line, as the wall writes it. */
+/** A date on one line, as the screen writes it. */
 export function dateLine(s: { date: DateFormat; weekday: WeekdayStyle; year: boolean }, p: Parts): string {
   const mon = MONTHS[p.month - 1]!;
   const date =
@@ -133,7 +133,7 @@ export function dateLine(s: { date: DateFormat; weekday: WeekdayStyle; year: boo
   return s.date === "month-day-year" ? `${w}, ${date}` : `${w} ${date}`;
 }
 
-/** A time as the wall writes it. */
+/** A time as the screen writes it. */
 export function timeText(c: { clock: ClockFormat; meridiem: MeridiemCase; leadingZero: boolean | null }, p: Parts, seconds: boolean): string {
   const zero = c.leadingZero ?? c.clock === "24h";
   const h = c.clock === "24h" ? p.h : p.h % 12 === 0 ? 12 : p.h % 12;

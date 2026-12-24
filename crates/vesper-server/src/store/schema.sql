@@ -158,3 +158,28 @@ CREATE TABLE had_calendar (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     since INTEGER NOT NULL
 );
+
+-- migration 5
+-- 0.7: a wall is called a screen, and what it shows a page. The names only: every row stays. The
+-- stored layouts and heartbeats keep the spelling they were written in, and are read either way
+-- (vesper-types). The database as it was is copied beside this one first (`store::keep_a_copy`).
+ALTER TABLE walls RENAME TO screens;
+ALTER TABLE pending_walls RENAME TO pending_screens;
+ALTER TABLE message_walls RENAME TO message_screens;
+ALTER TABLE message_screens RENAME COLUMN wall_id TO screen_id;
+ALTER TABLE messages RENAME COLUMN every_wall TO every_screen;
+DROP INDEX message_walls_by_wall;
+CREATE INDEX message_screens_by_screen ON message_screens(screen_id);
+
+-- migration 6
+-- Agent keys: what an agent (over MCP or the command line) signs in with. The key's hash only, as
+-- a session's. `agent` on a version says whose change it was, for History; NULL is the owner's.
+CREATE TABLE agent_keys (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    can_change INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+);
+ALTER TABLE versions ADD COLUMN agent TEXT;

@@ -1,12 +1,12 @@
 /**
- * The panel says what is so: an offline wall does not look live, the countdown follows the
- * screens the wall really shows, Undo never takes back someone else's change unasked, every
+ * The panel says what is so: an offline screen does not look live, the countdown follows the
+ * pages the screen really shows, Undo never takes back someone else's change unasked, every
  * layout can be found, and a hub that does not answer is said in words.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { editor, isDesk, isPhone, live, openRegion, reset, shot, signIn } from "./helpers";
 
-const KEY = "e2e-honest-wall-key-00000000000000000000000";
+const KEY = "e2e-honest-screen-key-00000000000000000000000";
 const profile = { width: 1280, height: 800, depth: "rgb", refreshSecs: 1, animated: false };
 
 /** `n` layouts more, "Room 01" the oldest of them. */
@@ -19,9 +19,9 @@ async function rooms(page: Page, n: number) {
   }
 }
 
-test("an offline wall does not look live, and Identify says why it did nothing", async ({ page }) => {
+test("an offline screen does not look live, and Identify says why it did nothing", async ({ page }) => {
   await reset(page, "demo");
-  await signIn(page, "/walls/kitchen");
+  await signIn(page, "/screens/kitchen");
   await expect(page.getByText(/^Offline since .*, last on SKY$/)).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/, \d+ s( left)?$/)).toHaveCount(0);
@@ -33,30 +33,30 @@ test("an offline wall does not look live, and Identify says why it did nothing",
   await page.getByRole("button", { name: "Identify" }).click();
   await expect(page.getByText("Kitchen is offline, so it cannot show its name.")).toBeVisible();
   expect(asked).toBe(0);
-  await shot(page, "offline-wall");
+  await shot(page, "offline-screen");
   // The one that is online still counts down.
-  await page.goto("/walls/living-room");
+  await page.goto("/screens/living-room");
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   await expect(page.getByText(/, \d+ s$/).first()).toBeVisible();
 });
 
-test("a screen with nothing to show is left out of the countdown, and the layout says so", async ({ page }) => {
+test("a page with nothing to show is left out of the countdown, and the layout says so", async ({ page }) => {
   await reset(page, "demo");
   // As a hub with no Gatus and no Prometheus answers it.
   await page.route("**/api/v1/layouts/living-room/turns", (r) => r.fulfill({ json: { turns: ["now", "world"] } }));
-  await signIn(page, "/walls/living-room");
+  await signIn(page, "/screens/living-room");
   const strip = isDesk(page) ? page.getByRole("complementary", { name: "Up next" }).getByRole("listitem") : page.getByRole("list", { name: "Rotation" }).getByRole("listitem");
   await expect(strip).toHaveCount(isDesk(page) ? 1 : 2);
   await page.goto("/layouts/living-room");
   const tile = page.getByRole("button", { name: /^HOMELAB, / });
-  await expect(tile).toHaveAccessibleName(/nothing to show yet, so walls skip it/);
-  await expect(page.getByText(/^2 screens, 28 s a loop/)).toBeVisible();
+  await expect(tile).toHaveAccessibleName(/nothing to show yet, so screens skip it/);
+  await expect(page.getByText(/^2 pages, 28 s a loop/)).toBeVisible();
   await shot(page, "skipped");
 });
 
 test("Undo asks before it takes back what someone else changed after it", async ({ page }) => {
   await reset(page);
-  await signIn(page, "/layouts/living-room/screens/weather");
+  await signIn(page, "/layouts/living-room/pages/weather");
   await openRegion(page, "tiles");
   await editor(page, /^Tiles/).getByRole("button", { name: "Rain", exact: true }).click();
   await editor(page).getByRole("button", { name: /^Apply/ }).click();
@@ -83,7 +83,7 @@ test("every layout can be found, past the first twenty too", async ({ page }) =>
   await rooms(page, 25);
   const other = { key: KEY, profile, version: "v0.0.0" };
   const { code } = (await (await page.request.post("/api/v1/enrol", { data: other })).json()) as { code: string };
-  await page.goto(`/walls?claim=${code}`);
+  await page.goto(`/screens?claim=${code}`);
   await page.getByLabel("Name", { exact: true }).fill("Hall");
   await page.getByRole("button", { name: /^Layout/ }).click();
   await page.getByRole("option", { name: "Room 01", exact: true }).click();
@@ -120,10 +120,10 @@ test("with the hub away, Sign out stays signed in and says so, and a page that c
 test("a word about a change never covers the sheet's own button on a phone", async ({ page }) => {
   test.skip(!isPhone(page), "a phone's bottom sheet");
   await reset(page);
-  await signIn(page, "/walls/living-room?theme=1");
+  await signIn(page, "/screens/living-room?theme=1");
   const sheet = page.getByRole("dialog", { name: "Sun" });
   await sheet.getByRole("button", { name: "Night", exact: true }).click();
-  const said = page.getByRole("status").getByText(/applied to 1 wall$/i);
+  const said = page.getByRole("status").getByText(/applied to 1 screen$/i);
   await expect(said).toBeVisible();
   const a = (await said.boundingBox())!;
   const b = (await sheet.boundingBox())!;
@@ -131,25 +131,25 @@ test("a word about a change never covers the sheet's own button on a phone", asy
   await shot(page, "toast-over-sheet");
 });
 
-test("a browser wall says Offline when the hub's door answers for it", async ({ browser, page }, info) => {
-  test.skip(!/^(phone-375|wide-1440)-light/.test(info.project.name), "the wall page has one look");
+test("a browser screen says Offline when the hub's door answers for it", async ({ browser, page }, info) => {
+  test.skip(!/^(phone-375|wide-1440)-light/.test(info.project.name), "the /display page has one look");
   await reset(page);
   await signIn(page);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const wall = await ctx.newPage();
-  await wall.goto("/display");
-  const card = wall.getByRole("img", { name: /^Claim this wall: / });
+  const screen = await ctx.newPage();
+  await screen.goto("/display");
+  const card = screen.getByRole("img", { name: /^Claim this screen: / });
   await expect(card).toBeVisible();
   const code = (await card.getAttribute("alt"))!.slice(-6);
-  const c = await page.request.post("/api/v1/walls/claim", { data: { code, name: "Hall", layout: "living-room" } });
+  const c = await page.request.post("/api/v1/screens/claim", { data: { code, name: "Hall", layout: "living-room" } });
   expect(c.status()).toBe(201);
-  await expect(wall.getByRole("img", { name: "The wall" })).toBeVisible();
-  const offline = wall.getByText("Offline, showing the last picture");
+  await expect(screen.getByRole("img", { name: "The screen" })).toBeVisible();
+  const offline = screen.getByText("Offline, showing the last picture");
   await expect(offline).toBeHidden();
   // A proxy in front of a hub that is restarting.
-  await wall.route("**/api/v1/wall/frame", (r) => r.fulfill({ status: 502, body: "Bad gateway" }));
+  await screen.route("**/api/v1/screen/frame", (r) => r.fulfill({ status: 502, body: "Bad gateway" }));
   await expect(offline).toBeVisible({ timeout: 8000 });
-  await wall.unroute("**/api/v1/wall/frame");
+  await screen.unroute("**/api/v1/screen/frame");
   await expect(offline).toBeHidden({ timeout: 8000 });
   await ctx.close();
 });
@@ -157,14 +157,14 @@ test("a browser wall says Offline when the hub's door answers for it", async ({ 
 test("the panel's words: a count of one, inches, and what a message cannot hold", async ({ page }) => {
   await reset(page);
   await signIn(page);
-  await expect(page.getByText("1 wall", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 screen", { exact: true })).toBeVisible();
   await page.goto("/settings");
   await expect(page.getByText("every session stays signed in until signed out above")).toBeVisible();
   await expect(page.getByText(/^Panel \d/)).toHaveCount(0);
   await page.goto("/nowhere");
   await expect(page.getByText("There is no page here.")).toBeVisible();
-  await page.getByRole("link", { name: "Go to Walls" }).click();
-  await expect(page).toHaveURL(/\/walls$/);
+  await page.getByRole("link", { name: "Go to Screens" }).click();
+  await expect(page).toHaveURL(/\/screens$/);
 });
 
 test("a prayer widget says what it shows on a layout with sun times", async ({ page }) => {
@@ -172,16 +172,16 @@ test("a prayer widget says what it shows on a layout with sun times", async ({ p
   await signIn(page, "/layouts/living-room");
   await page.getByRole("button", { name: "Sun times", exact: true }).click();
   await expect(page.getByText(/^Daily rhythm: sun times/)).toBeVisible();
-  await page.goto("/layouts/living-room/screens/now");
+  await page.goto("/layouts/living-room/pages/now");
   await expect(page.getByRole("button", { name: /^Part \d, Next prayer: Shows the next sun time\. Change$/ })).toBeVisible();
   await openRegion(page, "card2");
   await expect(editor(page, /^Next prayer/).getByText("Shows the next sun time: this layout's daily rhythm is not prayer times.")).toBeVisible();
   await shot(page, "sun-part");
 });
 
-test("a search box's hint fits in it on every screen", async ({ page }) => {
+test("a search box's hint fits in it on every page", async ({ page }) => {
   await reset(page);
-  await signIn(page, "/layouts/living-room/screens/markets");
+  await signIn(page, "/layouts/living-room/pages/markets");
   await openRegion(page, "board");
   await editor(page, /^Board/).getByRole("button", { name: "Add a market" }).click();
   const search = page.getByRole("dialog", { name: "MARKETS board" }).getByRole("searchbox");

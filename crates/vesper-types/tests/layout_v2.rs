@@ -1,5 +1,5 @@
-//! Layout v2 (spec 2026-11-12, contract C1): units, the layout's home place, per-screen widget
-//! choices and custom screens. Every addition is optional on the wire, so a v0.1.25 layout reads
+//! Layout v2 (spec 2026-11-12, contract C1): units, the layout's home place, per-page widget
+//! choices and custom pages. Every addition is optional on the wire, so a v0.1.25 layout reads
 //! exactly as it did, and `validate` names the dotted key of the first problem.
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -66,7 +66,7 @@ fn a_place_is_a_city_with_its_coordinates_and_zone() {
 }
 
 #[test]
-fn widget_choices_and_custom_screens_are_camel_case() {
+fn widget_choices_and_custom_pages_are_camel_case() {
     let mut options = serde_json::Map::new();
     options.insert("show".into(), json!(["humidity", "wind"]));
     rt(
@@ -82,11 +82,11 @@ fn widget_choices_and_custom_screens_are_camel_case() {
     let mut regions = BTreeMap::new();
     regions.insert("card3".to_string(), w);
     rt(
-        ScreenSpec { regions },
+        PageSpec { regions },
         json!({"regions": {"card3": {"kind": "moon", "options": {}}}}),
     );
     rt(
-        CustomScreen {
+        CustomPage {
             id: "custom-1".into(),
             name: "Kitchen".into(),
             template: "hero-3".into(),
@@ -96,19 +96,19 @@ fn widget_choices_and_custom_screens_are_camel_case() {
 }
 
 #[test]
-fn the_default_layout_adds_nothing_to_todays_wall() {
+fn the_default_layout_adds_nothing_to_todays_screen() {
     let l = Layout::default();
     assert_eq!(l.units, Units::default());
     assert_eq!(l.home, None);
-    assert!(l.screens.is_empty() && l.custom.is_empty());
+    assert!(l.pages.is_empty() && l.custom.is_empty());
     assert_eq!(l.home_zone(), "Africa/Cairo");
     let v = serde_json::to_value(&l).unwrap();
-    for key in ["units", "home", "screens", "custom"] {
+    for key in ["units", "home", "pages", "custom"] {
         assert!(v.get(key).is_some(), "{key} on the wire");
     }
     assert_eq!(v["units"], json!({"wind": "kmh", "rain": "mm"}));
     assert_eq!(v["home"], Value::Null);
-    assert_eq!(v["screens"], json!({}));
+    assert_eq!(v["pages"], json!({}));
     assert_eq!(v["custom"], json!([]));
 }
 
@@ -117,25 +117,29 @@ fn the_default_layout_adds_nothing_to_todays_wall() {
 #[test]
 fn a_v0_1_25_layout_still_reads_and_validates() {
     let wire = v0_1_25();
-    for key in ["units", "home", "screens", "custom"] {
+    for key in ["units", "home", "pages", "custom"] {
         assert!(wire.get(key).is_none(), "the fixture predates {key}");
     }
     let l: Layout = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(l.validate(), Ok(()));
     assert_eq!(l.rotation[0].dwell, 20);
     assert_eq!(l.rotation[3].colour, Some(Poster::Pink));
-    assert_eq!(l.rotation[5].screen, "money");
+    assert_eq!(l.rotation[5].page, "money");
     assert!(!l.rotation[7].enabled);
     assert_eq!(l.formats.clock, ClockFormat::H12);
     assert_eq!(l.formats.date, DateFormat::MonthDayYear);
     assert_eq!(l.zones.strip, ["Europe/London", "Asia/Tokyo"]);
     assert_eq!(l.markets, ["^GSPC", "AAPL"]);
     assert_eq!(
-        (&l.units, &l.home, l.screens.len(), l.custom.len()),
+        (&l.units, &l.home, l.pages.len(), l.custom.len()),
         (&Units::default(), &None, 0, 0)
     );
-    // Written back, every v1 key is exactly as it came.
-    let back = serde_json::to_value(&l).unwrap();
+    // Written back, every v1 key is exactly as it came, but for a slot's `screen`, a page since 0.7.
+    let mut back = serde_json::to_value(&l).unwrap();
+    for slot in back["rotation"].as_array_mut().unwrap() {
+        let page = slot.as_object_mut().unwrap().remove("page").unwrap();
+        slot["screen"] = page;
+    }
     for (k, v) in wire.as_object().unwrap() {
         assert_eq!(&back[k], v, "{k}");
     }
@@ -152,9 +156,9 @@ fn v2() -> Layout {
     };
     let mut opts = serde_json::Map::new();
     opts.insert("seconds".into(), json!(false));
-    l.screens.insert(
+    l.pages.insert(
         "now".into(),
-        ScreenSpec {
+        PageSpec {
             regions: BTreeMap::from([(
                 "clock".to_string(),
                 WidgetSpec {
@@ -164,13 +168,13 @@ fn v2() -> Layout {
             )]),
         },
     );
-    l.custom.push(CustomScreen {
+    l.custom.push(CustomPage {
         id: "custom-1".into(),
         name: "Kitchen".into(),
         template: "hero-3".into(),
     });
     l.rotation.push(Slot {
-        screen: "custom-1".into(),
+        page: "custom-1".into(),
         enabled: true,
         dwell: 20,
         colour: None,
@@ -184,16 +188,16 @@ fn a_v2_layout_round_trips() {
     assert_eq!(l.validate(), Ok(()));
     let v = serde_json::to_value(&l).unwrap();
     assert_eq!(v["home"]["zone"], "Europe/London");
-    assert_eq!(v["screens"]["now"]["regions"]["clock"]["kind"], "clock");
+    assert_eq!(v["pages"]["now"]["regions"]["clock"]["kind"], "clock");
     assert_eq!(v["custom"][0]["template"], "hero-3");
-    assert_eq!(v["rotation"][8]["screen"], "custom-1");
+    assert_eq!(v["rotation"][8]["page"], "custom-1");
     assert_eq!(serde_json::from_value::<Layout>(v).unwrap(), l);
     // The layout's place decides its clock zone.
     assert_eq!(l.home_zone(), "Europe/London");
-    assert!(l.is_screen("custom-1") && l.is_screen("sky"));
-    assert!(!l.is_screen("custom-2") && !l.is_screen("radar"));
+    assert!(l.is_page("custom-1") && l.is_page("sky"));
+    assert!(!l.is_page("custom-2") && !l.is_page("radar"));
     assert_eq!(
-        l.custom_screen("custom-1").map(|c| c.name.as_str()),
+        l.custom_page("custom-1").map(|c| c.name.as_str()),
         Some("Kitchen")
     );
 }
@@ -213,12 +217,12 @@ fn ok(f: impl FnOnce(&mut Layout)) {
 }
 
 #[test]
-fn validate_wants_custom_screens_declared_before_they_rotate() {
+fn validate_wants_custom_pages_declared_before_they_rotate() {
     assert_eq!(
-        key(|l| l.rotation[8].screen = "custom-2".into()),
-        "rotation[8].screen"
+        key(|l| l.rotation[8].page = "custom-2".into()),
+        "rotation[8].page"
     );
-    assert_eq!(key(|l| l.custom.clear()), "rotation[8].screen");
+    assert_eq!(key(|l| l.custom.clear()), "rotation[8].page");
     // Declared but not rotating is fine (an Off tray).
     ok(|l| {
         l.rotation.pop();
@@ -226,7 +230,7 @@ fn validate_wants_custom_screens_declared_before_they_rotate() {
 }
 
 #[test]
-fn validate_checks_each_custom_screen() {
+fn validate_checks_each_custom_page() {
     assert_eq!(key(|l| l.custom[0].id = "kitchen".into()), "custom[0].id");
     assert_eq!(key(|l| l.custom[0].id = "custom-".into()), "custom[0].id");
     assert_eq!(key(|l| l.custom[0].id = "custom-0x".into()), "custom[0].id");
@@ -241,52 +245,48 @@ fn validate_checks_each_custom_screen() {
     assert_eq!(key(|l| l.custom[0].name = "".into()), "custom[0].name");
     assert_eq!(key(|l| l.custom[0].name = "  ".into()), "custom[0].name");
     assert_eq!(
-        key(|l| l.custom[0].name = "x".repeat(MAX_SCREEN_NAME + 1)),
+        key(|l| l.custom[0].name = "x".repeat(MAX_PAGE_NAME + 1)),
         "custom[0].name"
     );
-    ok(|l| l.custom[0].name = "x".repeat(MAX_SCREEN_NAME));
+    ok(|l| l.custom[0].name = "x".repeat(MAX_PAGE_NAME));
     assert_eq!(
         key(|l| l.custom[0].template = "".into()),
         "custom[0].template"
     );
-    // A custom id never shadows a built-in screen.
+    // A custom id never shadows a built-in page.
     assert!(!is_custom_id("now") && is_custom_id("custom-12") && !is_custom_id("custom-0"));
 }
 
 #[test]
-fn validate_wants_screen_choices_for_screens_that_exist() {
+fn validate_wants_page_choices_for_pages_that_exist() {
     assert_eq!(
         key(|l| {
-            let s = l.screens["now"].clone();
-            l.screens.insert("radar".into(), s);
+            let s = l.pages["now"].clone();
+            l.pages.insert("radar".into(), s);
         }),
-        "screens.radar"
+        "pages.radar"
     );
     ok(|l| {
-        let s = l.screens["now"].clone();
-        l.screens.insert("custom-1".into(), s);
+        let s = l.pages["now"].clone();
+        l.pages.insert("custom-1".into(), s);
     });
     assert_eq!(
         key(|l| l
-            .screens
+            .pages
             .get_mut("now")
             .unwrap()
             .regions
             .get_mut("clock")
             .unwrap()
             .kind = "".into()),
-        "screens.now.regions.clock.kind"
+        "pages.now.regions.clock.kind"
     );
     assert_eq!(
         key(|l| {
-            let w = l.screens["now"].regions["clock"].clone();
-            l.screens
-                .get_mut("now")
-                .unwrap()
-                .regions
-                .insert("".into(), w);
+            let w = l.pages["now"].regions["clock"].clone();
+            l.pages.get_mut("now").unwrap().regions.insert("".into(), w);
         }),
-        "screens.now.regions"
+        "pages.now.regions"
     );
 }
 
@@ -307,10 +307,10 @@ fn validate_wants_a_real_home_place() {
 }
 
 #[test]
-fn a_custom_screens_colour_is_left_to_its_widgets() {
-    // vesper-types cannot see the widgets: a custom screen's poster is checked by vesper-core.
+fn a_custom_pages_colour_is_left_to_its_widgets() {
+    // vesper-types cannot see the widgets: a custom page's poster is checked by vesper-core.
     ok(|l| l.rotation[8].colour = Some(Poster::Blue));
-    // A built-in screen with its own widgets still answers to the table.
+    // A built-in page with its own widgets still answers to the table.
     assert_eq!(
         key(|l| l.rotation[3].colour = Some(Poster::Blue)),
         "rotation[3].colour"
@@ -318,12 +318,12 @@ fn a_custom_screens_colour_is_left_to_its_widgets() {
 }
 
 #[test]
-fn a_built_in_screen_with_its_own_widget_choices_defers_its_colour_to_vesper_core() {
+fn a_built_in_page_with_its_own_widget_choices_defers_its_colour_to_vesper_core() {
     // Once SKY's widgets are chosen in the layout, only the widgets can say what reads on blue.
     ok(|l| {
-        l.screens.insert(
+        l.pages.insert(
             "sky".into(),
-            ScreenSpec {
+            PageSpec {
                 regions: BTreeMap::from([(
                     "arc".to_string(),
                     WidgetSpec {
@@ -338,7 +338,7 @@ fn a_built_in_screen_with_its_own_widget_choices_defers_its_colour_to_vesper_cor
     // An empty choice is no choice: the table still answers.
     assert_eq!(
         key(|l| {
-            l.screens.insert("sky".into(), ScreenSpec::default());
+            l.pages.insert("sky".into(), PageSpec::default());
             l.rotation[3].colour = Some(Poster::Blue);
         }),
         "rotation[3].colour"
@@ -371,11 +371,11 @@ fn a_layout_stored_today_reads_back_the_same() {
     );
     assert!(stored.money.contains(&"^CASE30".to_string()));
     assert!(stored.money.contains(&"EGP=X".to_string()));
-    assert!(stored.rotation.iter().all(|s| s.enabled), "every screen on");
+    assert!(stored.rotation.iter().all(|s| s.enabled), "every page on");
     assert_eq!(stored.home, None);
     // Older and sparser: no calendar, no zones, no boards. Each takes today's default.
     let sparse: Layout = serde_json::from_value(json!({
-        "rotation": [{"screen": "now", "enabled": true, "dwell": 14}],
+        "rotation": [{"page": "now", "enabled": true, "dwell": 14}],
         "theme": "auto"
     }))
     .unwrap();
@@ -384,4 +384,42 @@ fn a_layout_stored_today_reads_back_the_same() {
     assert_eq!(sparse.zones, LayoutZones::default());
     assert_eq!(sparse.money, Layout::default().money);
     assert_eq!(sparse.markets, Layout::default().markets);
+}
+
+/// Before 0.7 a slot named its `screen`, the choices were under `screens`, and the bar's left side
+/// was `wall` or `screen`. Databases, exports and a device's own copy still say so: they read as
+/// the same layout, and are written back in the new words.
+#[test]
+fn a_layout_from_before_0_7_reads_as_the_same_layout() {
+    let old = json!({
+        "rotation": [{"screen": "now", "enabled": true, "dwell": 20, "colour": "amber"}],
+        "screens": {"now": {"regions": {"clock": {"kind": "clock", "options": {"seconds": false}}}}},
+        "bar": {"left": "wall"},
+    });
+    let new = json!({
+        "rotation": [{"page": "now", "enabled": true, "dwell": 20, "colour": "amber"}],
+        "pages": {"now": {"regions": {"clock": {"kind": "clock", "options": {"seconds": false}}}}},
+        "bar": {"left": "screen-name"},
+    });
+    let l: Layout = serde_json::from_value(old).unwrap();
+    assert_eq!(l, serde_json::from_value::<Layout>(new).unwrap());
+    let v = serde_json::to_value(&l).unwrap();
+    assert_eq!(v["rotation"][0]["page"], "now");
+    assert_eq!(v["bar"]["left"], "screen-name");
+    assert!(v.get("screens").is_none() && v["rotation"][0].get("screen").is_none());
+    let l: Layout = serde_json::from_value(json!({"bar": {"left": "screen"}})).unwrap();
+    assert_eq!(l.bar["left"], "page-name");
+}
+
+/// What a device kept on its disk before 0.7: it starts from it before the hub has answered.
+#[test]
+fn a_devices_own_copy_from_before_0_7_still_reads() {
+    let s: vesper_types::ScreenState = serde_json::from_value(json!({
+        "wall": {"id": 4, "slug": "kitchen", "name": "Kitchen"},
+        "layout": {"rotation": [{"screen": "now", "enabled": true, "dwell": 20}]},
+        "rev": 7,
+    }))
+    .unwrap();
+    assert_eq!((s.screen.name.as_str(), s.rev), ("Kitchen", 7));
+    assert_eq!(s.layout.rotation[0].page, "now");
 }

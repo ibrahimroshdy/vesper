@@ -1,13 +1,13 @@
 //! Every widget in every size it declares (spec 2026-11-12, A5): drawn alone in each region of
 //! each template that accepts it, it stays inside the region, prints nothing under 22 design
 //! units and every text clears its contrast floor, at day, dusk, night and deep, with data and
-//! without. The three new templates (hero, hero-3, grid-2x2) render as whole screens too.
+//! without. The three new templates (hero, hero-3, grid-2x2) render as whole pages too.
 use serde_json::Value;
 use std::path::PathBuf;
 use vesper_core::palette::{Palette, Rgb};
-use vesper_core::scene::{Model, Renderer, Screen, TextBox};
+use vesper_core::scene::{Model, Page, Renderer, TextBox};
 use vesper_core::widgets::{fits_region, templates, widgets, Opts, Region, Widget};
-use vesper_types::{CustomScreen, HourlyPoint, Layout, Size, Slot, WidgetSet};
+use vesper_types::{CustomPage, HourlyPoint, Layout, Size, Slot, WidgetSet};
 
 fn live() -> WidgetSet {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/live");
@@ -68,13 +68,13 @@ fn floor_at(el: f64) -> f64 {
 
 fn layout() -> Layout {
     let mut l = Layout::default();
-    l.custom.push(CustomScreen {
+    l.custom.push(CustomPage {
         id: "custom-1".into(),
         name: "Test".into(),
         template: "hero".into(),
     });
     l.rotation.push(Slot {
-        screen: "custom-1".into(),
+        page: "custom-1".into(),
         enabled: true,
         dwell: 14,
         colour: None,
@@ -82,7 +82,7 @@ fn layout() -> Layout {
     l
 }
 
-/// Two built-in placements draw a little past their region, exactly as the wall drew before
+/// Two built-in placements draw a little past their region, exactly as the screen drew before
 /// widgets (the golden frames hold them): SKY's sun dips under the sun's-times and moon blocks
 /// at night, which are drawn over it; WEATHER's hottest hour's figure reaches one unit into the
 /// gap above the hourly strip. Anywhere else both widgets stay inside.
@@ -182,7 +182,7 @@ fn every_widget_stays_in_its_region_with_text_22_and_up() {
             };
             for &(data, set) in sets {
                 let mut m = Model::new(t(iso), &l, set);
-                m.pin = Some(Screen::Custom(1));
+                m.pin = Some(Page::Custom(1));
                 r.reset_min_text();
                 r.render_widget(&m, &reg, w, &opts, SENTINEL);
                 let at = format!("{} in {tpl}.{} ({when}, {data})", w.kind(), reg.id);
@@ -227,7 +227,7 @@ fn every_widget_stays_in_its_region_with_text_22_and_up() {
 }
 
 /// The text a widget prints reads on what it prints on, at every instant: on its own blocks,
-/// and on the field of a custom screen (paper) for what it draws straight onto the field.
+/// and on the field of a custom page (paper) for what it draws straight onto the field.
 #[test]
 fn every_widgets_text_clears_its_contrast_floor_at_four_hours() {
     let l = layout();
@@ -244,7 +244,7 @@ fn every_widgets_text_clears_its_contrast_floor_at_four_hours() {
             let pal = Palette::at(el);
             for set in [&live, &empty] {
                 let mut m = Model::new(t(iso), &l, set);
-                m.pin = Some(Screen::Custom(1));
+                m.pin = Some(Page::Custom(1));
                 r.render_widget(&m, &reg, w, &opts, pal.paper);
                 for b in r.drawn_boxes() {
                     let c = b.bg.contrast(b.fg);
@@ -272,10 +272,10 @@ fn every_widgets_text_clears_its_contrast_floor_at_four_hours() {
     );
 }
 
-/// The new templates as whole screens, with their default widgets, at the four instants: the
-/// wall draws them, the tab names them, nothing under 22.
+/// The new templates as whole pages, with their default widgets, at the four instants: the
+/// screen draws them, the tab names them, nothing under 22.
 #[test]
-fn the_new_templates_draw_as_screens() {
+fn the_new_templates_draw_as_pages() {
     let w = live();
     for tpl in ["hero", "hero-3", "grid-2x2", "board-4x2"] {
         let mut l = layout();
@@ -284,7 +284,7 @@ fn the_new_templates_draw_as_screens() {
         for (when, iso) in INSTANTS {
             let mut m = Model::new(t(iso), &l, &w);
             m.rev = 1;
-            m.pin = Some(Screen::Custom(1));
+            m.pin = Some(Page::Custom(1));
             let mut r = Renderer::new(1280, 800);
             r.record_text(true);
             r.reset_min_text();
@@ -292,7 +292,7 @@ fn the_new_templates_draw_as_screens() {
             assert!(r.min_text_size() >= 22.0, "{tpl} at {when}");
             assert!(
                 r.drawn_text().iter().any(|s| s == "TEST"),
-                "{tpl}: the tab names the screen"
+                "{tpl}: the tab names the page"
             );
             let boxes: Vec<&TextBox> = r.drawn_boxes().iter().collect();
             assert!(boxes.len() > 3, "{tpl} at {when} draws little: {boxes:?}");
@@ -313,7 +313,7 @@ fn a_clock_in_a_new_template_keeps_partial_updates_equal_to_full_redraws() {
         for s in 0..4 {
             let mut m = Model::new(base + s as f64, &l, &w);
             m.rev = 1;
-            m.pin = Some(Screen::Custom(1));
+            m.pin = Some(Page::Custom(1));
             let d = inc.render(&m);
             if s > 0 {
                 assert!(!d.full, "{tpl}: second {s} should be a partial update");
