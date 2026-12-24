@@ -28,7 +28,7 @@ What it needs: [requirements](/docs/hub/requirements/). To put the panel behind 
 | Port | 8080 |
 | Volumes | `/data` (the database) and `/backups` (the nightly copies), both owned by uid 1000 in the image |
 | Defaults | `PORT=8080`, `DATA_DIR=/data` (hub on), `BACKUP_DIR=/backups`, `CONFIG_PATH=/config/dashboard.yaml` ([all variables](/docs/hub/environment/)) |
-| Size | 6 MB to download, compressed |
+| Size | Under 7 MB to download, compressed |
 | Command | `serve`. The same program manages a running hub: `docker exec vesper vesper screens`, or `docker exec -it vesper vesper password` for a new password. `vesper help` lists every command |
 | Health check | None inside the image (no shell, no `wget`): probe `/api/v1/health` from outside ([monitoring](/docs/hub/monitoring/)) |
 

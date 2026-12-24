@@ -11,7 +11,7 @@ description: What Vesper's hub, its screens and the panel need to run. Processor
 | Memory | About 6 MiB idle; under 50 MiB once it has drawn pictures (measured below). The example deployments set a 192 MiB limit |
 | CPU | Next to nothing at rest. Drawing a whole page takes about 5 ms on an M-series core, and the hub draws one picture at a time |
 | Disk | Two volumes: the database (a layout is a few KB, years of edits a few MB) and the nightly copies (14 of each). 1 GiB each is plenty. With photos, the prepared pictures sit beside the database: 200 MB at most by default ([photos](/docs/feeds/photos/)) |
-| Download | The image is 6 MB, compressed |
+| Download | The image is under 7 MB, compressed: 6.7 for amd64, 6.4 for arm64 (v0.7.0) |
 | Ports | One, 8080 in the image, for the panel and the screens |
 
 Measured on 2026-11-11, twice, in the linux/arm64 image on an M-series Mac (Docker Desktop), with

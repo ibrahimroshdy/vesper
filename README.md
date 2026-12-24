@@ -100,7 +100,7 @@ What it can do, tool by tool: [Agents](https://ibrahimroshdy.com/vesper/agents/)
 | | |
 |---|---|
 | Hub | Docker, Docker Compose or Kubernetes, amd64 and arm64 |
-| Image | 6 MB to download |
+| Image | Under 7 MB to download |
 | Hub, memory | 6 MiB idle, under 50 MiB after drawing pictures |
 | Screen | Any browser; or a Raspberry Pi, a VM or a laptop with 64-bit Linux |
 | Screen on a Raspberry Pi 3, memory | 37 MB |

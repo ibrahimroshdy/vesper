@@ -3,7 +3,7 @@ title: Docker
 description: Run Vesper with docker run. Volumes, ports, your own config file, choosing a release, checking that it runs, and changing it later.
 ---
 
-The image is `ghcr.io/ibrahimroshdy/vesper`: amd64 and arm64, 6 MB to download, one program in it and
+The image is `ghcr.io/ibrahimroshdy/vesper`: amd64 and arm64, under 7 MB to download, one program in it and
 nothing else.
 
 ## Run it
