@@ -10,22 +10,45 @@ publish.workspace = true
 name = "vesper"
 path = "src/main.rs"
 
+# These two start a hub.
+[[test]]
+name = "first_start"
+required-features = ["hub"]
+
+[[test]]
+name = "stop"
+required-features = ["hub"]
+
+# `hub` is everything but the screen program: the hub, the panel, the command line and the MCP
+# server. Without it (`--no-default-features`) this is what a hub hands to its screens.
+[features]
+default = ["hub"]
+hub = [
+  "dep:vesper-server",
+  "dep:tokio",
+  "dep:axum",
+  "dep:reqwest",
+  "dep:base64",
+  "dep:serde_json",
+  "dep:libc",
+]
+
 [dependencies]
 vesper-core.workspace = true
 vesper-types.workspace = true
-vesper-server.workspace = true
 vesper-kiosk.workspace = true
-serde_json.workspace = true
 anyhow.workspace = true
-tokio.workspace = true
-axum.workspace = true
+vesper-server = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
 # The command line and the MCP bridge call a hub, over TLS too (the hub's own client).
-reqwest.workspace = true
-base64 = "0.22"
+reqwest = { workspace = true, optional = true }
+base64 = { version = "0.22", optional = true }
 
 # termios, to hide the password while `vesper hash-password` reads it (already in the lockfile).
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc = { version = "0.2", optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", default-features = false, features = ["util"] }

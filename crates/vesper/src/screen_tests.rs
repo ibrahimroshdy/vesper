@@ -92,7 +92,7 @@ impl Rig {
         live.refresh(Mode::All).await;
         let state = AppState::new(cfg, Registry::new(vec![]))
             .with_hub(Hub::new(store.clone()).with_calendars(Some(live.clone())));
-        let app = crate::serve::app(state, crate::panel::tests::TABLE, crate::docs::tests::TABLE);
+        let app = crate::serve::app(state, crate::panel::tests::TABLE);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move {

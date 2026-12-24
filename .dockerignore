@@ -2,7 +2,6 @@
 .superpowers
 target*
 docs
-!docs/design/decisions.md
 pi
 !pi/install.sh
 *.md
@@ -12,7 +11,5 @@ web/dist
 web/test-results
 web/playwright-report
 web/*.tsbuildinfo
-# The docs are built inside the image (the `docs` stage); generated pages are rewritten there.
-docs-site/node_modules
-docs-site/dist
-docs-site/.astro
+# The documentation has its own site and is not in the image.
+docs-site

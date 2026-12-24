@@ -1,10 +1,9 @@
-//! Embeds the panel (`web/dist`, built by `npm run build` in `web/`) and the documentation
-//! (`docs-site/dist`, built by `npm run build` in `docs-site/`) into the binary.
+//! Embeds the panel (`web/dist`, built by `npm run build` in `web/`) into the hub's binary. The
+//! screen program (built without the `hub` feature) has none.
 //!
-//! Writes `$OUT_DIR/panel.rs` (`PANEL`) and `$OUT_DIR/docs.rs` (`DOCS`): each a table of (path,
-//! content type, bytes) with every file under its `dist`, paths relative to it with `/`
-//! separators, sorted. A missing `dist` gives an empty table, and the hub answers that part with
-//! a one-line page saying it was not built.
+//! Writes `$OUT_DIR/panel.rs` (`PANEL`): a table of (path, content type, bytes) with every file
+//! under `dist`, paths relative to it with `/` separators, sorted. A missing `dist` gives an empty
+//! table, and the hub answers with a one-line page saying it was not built.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -13,19 +12,15 @@ fn main() {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed=build.rs");
+    if std::env::var_os("CARGO_FEATURE_HUB").is_none() {
+        return;
+    }
     embed(
         &manifest.join("../../web/dist"),
         "../../web/dist",
         "PANEL",
         "The panel's files, from `web/dist` at build time",
         &out.join("panel.rs"),
-    );
-    embed(
-        &manifest.join("../../docs-site/dist"),
-        "../../docs-site/dist",
-        "DOCS",
-        "The documentation's files, from `docs-site/dist` at build time",
-        &out.join("docs.rs"),
     );
 }
 

@@ -2,9 +2,9 @@
 # frontend from Docker Hub before the build can start, a round trip that hung
 # indefinitely on a local build here. Nothing below needs a newer frontend.
 #
-# One image, one binary, three jobs: the hub (`vesper serve`, the panel and the
-# docs embedded in it), and the screen binary it hands out to new screens for both
-# architectures.
+# One image: the hub with its panel and command line (`/vesper`), and the screen program
+# it hands to new screens, for both architectures. The documentation is not in it: it
+# has its own site, and was a quarter of the download.
 # The runtime image is `scratch`: no shell, no libc, no CA bundle (rustls ships
 # webpki roots), no tz database (chrono-tz compiles it in), no fonts (embedded).
 
@@ -19,28 +19,10 @@ RUN npm ci --no-audit --no-fund
 COPY web ./
 RUN npm run build
 
-# ---- docs --------------------------------------------------------------------
-# The documentation (Astro Starlight, docs-site/), embedded like the panel and served at /docs.
-# Its build reads the repo's own sources: the panel's tokens and font, the hub's catalog (a page
-# per widget and template), the decisions log and the brand icon. Same Node as the panel; its
-# tests (complete widget pages, the environment table against crates/) run in CI's test job.
-FROM node:22.23-alpine AS docs
-WORKDIR /src/docs-site
-COPY docs-site/package.json docs-site/package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY docs-site ./
-COPY web/src/tokens.css /src/web/src/tokens.css
-COPY web/src/assets/Inter-latin.woff2 /src/web/src/assets/Inter-latin.woff2
-COPY fixtures/hub/catalog.json /src/fixtures/hub/catalog.json
-COPY docs/design/decisions.md /src/docs/design/decisions.md
-COPY assets/brand/vesper-icon.svg /src/assets/brand/vesper-icon.svg
-RUN npm run build
-
 # ---- build -------------------------------------------------------------------
 FROM rust:1.84-alpine AS build
 # musl-dev: the native build, as before. zig + cargo-zigbuild: the screen binary
-# for the other architecture, with bundled SQLite and ring compiled by zig's
-# cross C compiler (zig carries musl headers for every target). Alpine 3.21
+# for the other architecture (zig carries musl for every target). Alpine 3.21
 # packages zig 0.13.0; cargo-zigbuild 0.20.1 is the newest release that
 # declares a Rust version this toolchain meets (1.74; 0.21 and later need 1.85).
 RUN apk add --no-cache musl-dev zig=~0.13.0 \
@@ -57,9 +39,8 @@ COPY pi/install.sh ./pi/install.sh
 # The licence and the notices: built into every binary (include_str! in crates/vesper), served
 # at /licence.txt and /notices.txt, printed by `vesper notices`.
 COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt ./
-# The panel and the docs, embedded by crates/vesper/build.rs.
+# The panel, embedded by crates/vesper/build.rs.
 COPY --from=panel /web/dist ./web/dist
-COPY --from=docs /src/docs-site/dist ./docs-site/dist
 # The release label, baked into every binary built below (option_env! in
 # crates/vesper/src/main.rs): the screen binaries the hub hands out have no
 # runtime environment of the image, so `vesper version` and the screen's top bar
@@ -69,7 +50,8 @@ ENV APP_VERSION=$APP_VERSION
 # The hub: the musl target links statically by default. --locked: the lockfile
 # is the resolved MSRV-1.84 set; never re-resolve in CI. The same binary is the
 # screen binary for this architecture, so that one is a link to /vesper rather
-# than a second copy; the other architecture's is cross-built with zig.
+# than a second copy; the other architecture's is cross-built with zig, and is the
+# screen program alone (no `hub` feature): half the size.
 RUN set -eu; \
     native="$(uname -m)"; \
     case "$native" in \
@@ -78,7 +60,7 @@ RUN set -eu; \
       *) echo "no screen binary plan for $native" >&2; exit 1 ;; \
     esac; \
     cargo build --release --locked -p vesper; \
-    cargo zigbuild --release --locked -p vesper --target "$other-unknown-linux-musl"; \
+    cargo zigbuild --release --locked -p vesper --no-default-features --target "$other-unknown-linux-musl"; \
     mkdir -p /out/kiosk/"$native" /out/kiosk/"$other" /out/data /out/backups; \
     cp target/release/vesper /out/vesper; \
     ln -s /vesper /out/kiosk/"$native"/vesper; \
@@ -93,7 +75,9 @@ LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/ibrahimroshdy/vesper"
 # DATA_DIR turns the hub on (screens, layouts, the panel at /); set it to an empty
 # string to run the plain widget API with the live screen at /, as before.
-ENV GIT_SHA=$GIT_SHA \
+# PATH: `docker exec vesper vesper screens` finds /vesper.
+ENV PATH=/ \
+    GIT_SHA=$GIT_SHA \
     APP_VERSION=$APP_VERSION \
     PORT=8080 \
     HOST=0.0.0.0 \

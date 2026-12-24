@@ -6,9 +6,8 @@
 //! with every other non-API path falling back to it; without, it is the live screen in a browser,
 //! as before, also at `/mirror`, its pictures from `/frame.png`, drawn off the async thread. With
 //! the hub on, `/mirror` sends the browser to the browser screen at `/display` and `/frame.png` is
-//! gone: every picture the hub draws goes through its own renderers. The documentation is at
-//! `/docs` either way (embedded, see [`crate::docs`]), and so are the licence and the notices
-//! (see [`crate::notices`]).
+//! gone: every picture the hub draws goes through its own renderers. The licence and the notices
+//! are served either way (see [`crate::notices`]), and `/docs` goes to the documentation's site.
 
 use anyhow::Result;
 use axum::extract::State;
@@ -50,7 +49,7 @@ pub fn run(config: PathBuf, port: u16) -> Result<()> {
         }
         start_refreshers(&state).await;
         crate::metrics::boot();
-        let app = app(state, crate::panel::PANEL, crate::docs::DOCS);
+        let app = app(state, crate::panel::PANEL);
         let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
         let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
         eprintln!(
@@ -96,13 +95,19 @@ async fn stopped(stop: std::sync::Arc<tokio::sync::Notify>) -> &'static str {
     name
 }
 
-/// The whole router: the server's routes, the extras here, the docs, and the panel when the hub
-/// is on.
-pub fn app(
-    state: AppState,
-    panel: &'static [crate::panel::File],
-    docs: &'static [crate::docs::File],
-) -> Router {
+/// The documentation, for the newest release.
+const DOCS: &str = "https://ibrahimroshdy.com/vesper";
+
+/// `/docs/hub/deploy/` is that page of the documentation. It has its own site: the pages and their
+/// pictures were a quarter of the image.
+async fn to_docs(uri: axum::http::Uri) -> axum::response::Redirect {
+    let page = uri.path().strip_prefix("/docs").unwrap_or("/");
+    let page = if page.is_empty() { "/" } else { page };
+    axum::response::Redirect::temporary(&format!("{DOCS}{page}"))
+}
+
+/// The whole router: the server's routes, the extras here, and the panel when the hub is on.
+pub fn app(state: AppState, panel: &'static [crate::panel::File]) -> Router {
     let hub_on = state.hub.is_some();
     let extra = Extra {
         state: state.clone(),
@@ -111,8 +116,8 @@ pub fn app(
     let mut own = Router::new()
         .route("/metrics", get(metrics))
         .route("/favicon.svg", get(favicon))
-        .route("/licence.txt", get(crate::notices::licence_txt))
-        .route("/notices.txt", get(crate::notices::notices_txt));
+        .route("/licence.txt", get(crate::notices::served::licence_txt))
+        .route("/notices.txt", get(crate::notices::served::notices_txt));
     own = if hub_on {
         own.route("/mirror", get(to_display))
             .route("/frame.png", get(frame_gone))
@@ -120,11 +125,10 @@ pub fn app(
         own.route("/mirror", get(index))
             .route("/frame.png", get(frame_png))
     };
-    let at_docs = move |uri: axum::http::Uri| async move { crate::docs::serve(docs, uri.path()) };
     own = own
-        .route("/docs", get(at_docs))
-        .route("/docs/", get(at_docs))
-        .route("/docs/{*rest}", get(at_docs));
+        .route("/docs", get(to_docs))
+        .route("/docs/", get(to_docs))
+        .route("/docs/{*rest}", get(to_docs));
     own = if hub_on {
         let at = move |uri: axum::http::Uri| async move { crate::panel::serve(panel, uri.path()) };
         own.route("/", get(at)).fallback(at)
@@ -364,11 +368,7 @@ mod tests {
     #[tokio::test]
     async fn every_answer_says_its_type_is_not_to_be_guessed() {
         for hub in [true, false] {
-            let app = app(
-                state(hub),
-                crate::panel::tests::TABLE,
-                crate::docs::tests::TABLE,
-            );
+            let app = app(state(hub), crate::panel::tests::TABLE);
             for p in [
                 "/",
                 "/api/v1/health",
@@ -394,11 +394,7 @@ mod tests {
 
     #[tokio::test]
     async fn without_the_hub_slash_is_the_live_screen_as_before() {
-        let app = app(
-            state(false),
-            crate::panel::tests::TABLE,
-            crate::docs::tests::TABLE,
-        );
+        let app = app(state(false), crate::panel::tests::TABLE);
         for p in ["/", "/mirror"] {
             let (s, _, b) = get(&app, p).await;
             assert_eq!(s, StatusCode::OK, "{p}");
@@ -429,11 +425,7 @@ mod tests {
 
     #[tokio::test]
     async fn with_the_hub_slash_is_the_panel_and_the_screen_moves_to_mirror() {
-        let app = app(
-            state(true),
-            crate::panel::tests::TABLE,
-            crate::docs::tests::TABLE,
-        );
+        let app = app(state(true), crate::panel::tests::TABLE);
         for p in ["/", "/screens", "/screens/kitchen/mirror"] {
             let (s, ct, b) = get(&app, p).await;
             assert_eq!(
@@ -518,7 +510,7 @@ mod tests {
         store.claim(&code, Some("Kitchen"), "living-room").unwrap();
         let mut st = state(false);
         st = st.with_hub(Hub::new(store));
-        let hub_app = app(st, crate::panel::tests::TABLE, crate::docs::tests::TABLE);
+        let hub_app = app(st, crate::panel::tests::TABLE);
         let (s, _, b) = get(&hub_app, "/metrics").await;
         assert_eq!(s, StatusCode::OK);
         for want in [
@@ -529,11 +521,7 @@ mod tests {
         ] {
             assert!(b.contains(want), "{want:?} not in {b}");
         }
-        let plain = app(
-            state(false),
-            crate::panel::tests::TABLE,
-            crate::docs::tests::TABLE,
-        );
+        let plain = app(state(false), crate::panel::tests::TABLE);
         let (_, _, b) = get(&plain, "/metrics").await;
         assert!(!b.contains("vesper_screen_up"), "no hub, no screens: {b}");
     }
@@ -600,7 +588,7 @@ mod tests {
         let live = Arc::new(live);
         live.refresh(Mode::All).await;
         let st = st.with_hub(Hub::new(store).with_calendars(Some(live)));
-        let hub_app = app(st, crate::panel::tests::TABLE, crate::docs::tests::TABLE);
+        let hub_app = app(st, crate::panel::tests::TABLE);
         let (s, _, b) = get(&hub_app, "/metrics").await;
         assert_eq!(s, StatusCode::OK);
         assert!(b.contains("vesper_widget_up{widget=\"calendar\"} 1"), "{b}");
@@ -613,11 +601,7 @@ mod tests {
     #[tokio::test]
     async fn the_licence_and_the_notices_are_served_with_the_hub_on_or_off() {
         for hub in [false, true] {
-            let app = app(
-                state(hub),
-                crate::panel::tests::TABLE,
-                crate::docs::tests::TABLE,
-            );
+            let app = app(state(hub), crate::panel::tests::TABLE);
             let (s, ct, b) = get(&app, "/licence.txt").await;
             assert_eq!(
                 (s, ct.as_str()),
@@ -639,33 +623,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_docs_are_at_slash_docs_with_the_hub_on_or_off() {
+    async fn slash_docs_goes_to_the_documentations_own_site() {
         for hub in [false, true] {
-            let app = app(
-                state(hub),
-                crate::panel::tests::TABLE,
-                crate::docs::tests::TABLE,
-            );
-            let (s, ct, b) = get(&app, "/docs/").await;
-            assert_eq!(
-                (s, ct.as_str(), b.as_str()),
+            let app = app(state(hub), crate::panel::tests::TABLE);
+            for (at, to) in [
+                ("/docs", "https://ibrahimroshdy.com/vesper/"),
+                ("/docs/", "https://ibrahimroshdy.com/vesper/"),
                 (
-                    StatusCode::OK,
-                    "text/html; charset=utf-8",
-                    "<!doctype html>start"
+                    "/docs/hub/environment/",
+                    "https://ibrahimroshdy.com/vesper/hub/environment/",
                 ),
-                "hub {hub}"
-            );
-            let (s, _, b) = get(&app, "/docs/hub/deploy/").await;
-            assert_eq!((s, b.as_str()), (StatusCode::OK, "<!doctype html>deploy"));
-            let (s, _, _) = get(&app, "/docs").await;
-            assert_eq!(s, StatusCode::PERMANENT_REDIRECT, "hub {hub}");
-            // A docs path the site does not have is the site's 404, never the panel.
-            let (s, _, b) = get(&app, "/docs/screens/").await;
-            assert_eq!(
-                (s, b.as_str()),
-                (StatusCode::NOT_FOUND, "<!doctype html>lost")
-            );
+            ] {
+                let r = app
+                    .clone()
+                    .oneshot(Request::builder().uri(at).body(Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                assert_eq!(r.status(), StatusCode::TEMPORARY_REDIRECT, "{at}");
+                assert_eq!(r.headers()[header::LOCATION], to, "hub {hub}");
+            }
         }
     }
 }

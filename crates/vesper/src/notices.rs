@@ -3,21 +3,14 @@
 //! third-party component with its licence, written by `tools/make_notices.py`).
 //!
 //! The server answers `/licence.txt` (the licence) and `/notices.txt` (the NOTICE, then the
-//! third-party notices) with or without `DATA_DIR`; `vesper notices` prints all three, so a screen
-//! binary, which is the same program, carries them too.
+//! third-party notices) with or without `DATA_DIR`; `vesper notices` prints all three, so the screen
+//! program carries them too.
 
-use axum::http::header;
-use axum::response::{IntoResponse, Response};
 use std::io::Write;
 
 pub const LICENCE: &str = include_str!("../../../LICENSE");
 pub const NOTICE: &str = include_str!("../../../NOTICE");
 pub const THIRD_PARTY: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
-
-/// `/notices.txt`: the NOTICE, then the third-party notices.
-pub fn notices() -> String {
-    format!("{NOTICE}\n{THIRD_PARTY}")
-}
 
 /// `vesper notices`: the NOTICE, the licence and the third-party notices, each under a heading.
 pub fn print(out: &mut impl Write) -> std::io::Result<()> {
@@ -36,23 +29,32 @@ pub fn print(out: &mut impl Write) -> std::io::Result<()> {
     out.flush()
 }
 
-fn text(body: String) -> Response {
-    (
-        [
-            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
-            (header::CACHE_CONTROL, "public, max-age=3600"),
-        ],
-        body,
-    )
-        .into_response()
-}
+/// The hub's `/licence.txt` and `/notices.txt`.
+#[cfg(feature = "hub")]
+pub mod served {
+    use super::{LICENCE, NOTICE, THIRD_PARTY};
+    use axum::http::header;
+    use axum::response::{IntoResponse, Response};
 
-pub async fn licence_txt() -> Response {
-    text(LICENCE.to_owned())
-}
+    fn text(body: String) -> Response {
+        (
+            [
+                (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+                (header::CACHE_CONTROL, "public, max-age=3600"),
+            ],
+            body,
+        )
+            .into_response()
+    }
 
-pub async fn notices_txt() -> Response {
-    text(notices())
+    pub async fn licence_txt() -> Response {
+        text(LICENCE.to_owned())
+    }
+
+    /// The NOTICE, then the third-party notices.
+    pub async fn notices_txt() -> Response {
+        text(format!("{NOTICE}\n{THIRD_PARTY}"))
+    }
 }
 
 #[cfg(test)]

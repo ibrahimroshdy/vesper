@@ -18,18 +18,25 @@
 //!
 //! The server also serves `GET /frame.png` (the live screen, for previews), `GET /mirror` (that
 //! screen in a browser; it is `/` too when the hub is off), the panel at `/` when the hub is on
-//! (`DATA_DIR` set), the documentation at `/docs` either way, the licence at `/licence.txt` and
-//! the notices at `/notices.txt` either way, and `GET /kiosk/vesper` (the screen
-//! program for each architecture, so a screen runs the hub's own version).
+//! (`DATA_DIR` set), the licence at `/licence.txt` and the notices at `/notices.txt` either way,
+//! and `GET /kiosk/vesper` (the screen program for each architecture, so a screen runs the hub's
+//! own version).
+//!
+//! That screen program is this binary without the `hub` feature: `kiosk`, `probe`, `preview`,
+//! `notices` and `version`.
 
+#[cfg(feature = "hub")]
 mod cli;
-mod docs;
+#[cfg(feature = "hub")]
 mod metrics;
 mod notices;
+#[cfg(feature = "hub")]
 mod panel;
+#[cfg(feature = "hub")]
 mod password;
-#[cfg(test)]
+#[cfg(all(test, feature = "hub"))]
 mod screen_tests;
+#[cfg(feature = "hub")]
 mod serve;
 
 use anyhow::{anyhow, bail, Result};
@@ -37,6 +44,18 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use vesper_kiosk::{run, Options};
+
+#[cfg(feature = "hub")]
+use cli::HELP;
+#[cfg(not(feature = "hub"))]
+const HELP: &str = "\
+Vesper's screen program, as a hub hands it to its screens.
+
+  vesper kiosk --hub URL                  show a hub's pages on this machine's display
+  vesper probe                            what the display is
+  vesper preview OUT.png | notices | version
+
+Docs: https://ibrahimroshdy.com/vesper/";
 
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -60,6 +79,7 @@ fn size(args: &[String], default: (u32, u32)) -> Result<(u32, u32)> {
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        #[cfg(feature = "hub")]
         Some("serve") => {
             let config = flag(&args, "--config")
                 .or_else(|| std::env::var("CONFIG_PATH").ok())
@@ -81,6 +101,7 @@ fn main() -> Result<()> {
             print!("{}", vesper_kiosk::probe::report());
             Ok(())
         }
+        #[cfg(feature = "hub")]
         Some("hash-password") => password::run(),
         Some("notices") => match notices::print(&mut std::io::stdout().lock()) {
             // `vesper notices | head` closes the pipe early: that is not an error.
@@ -92,9 +113,10 @@ fn main() -> Result<()> {
             Ok(())
         }
         Some("help") | Some("--help") | Some("-h") => {
-            println!("{}", cli::HELP);
+            println!("{HELP}");
             Ok(())
         }
+        #[cfg(feature = "hub")]
         Some(c) if cli::takes(c) => match cli::run(&args) {
             Ok(()) => Ok(()),
             Err(e) => {
@@ -103,11 +125,11 @@ fn main() -> Result<()> {
             }
         },
         Some(c) => {
-            eprintln!("vesper: there is no command {c:?}\n\n{}", cli::HELP);
+            eprintln!("vesper: there is no command {c:?}\n\n{HELP}");
             std::process::exit(2)
         }
         None => {
-            eprintln!("{}", cli::HELP);
+            eprintln!("{HELP}");
             std::process::exit(2)
         }
     }
