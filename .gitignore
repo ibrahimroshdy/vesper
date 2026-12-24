@@ -9,6 +9,6 @@ node_modules/
 web/dist-demo/
 web/src/demo/vesper_demo.wasm
 # Private working notes: the agent rules and the design plans and specs stay on this machine.
-CLAUDE.md
-AGENTS.md
+/CLAUDE.md
+/AGENTS.md
 docs/superpowers/
