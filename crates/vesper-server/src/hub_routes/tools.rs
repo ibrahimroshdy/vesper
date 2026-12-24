@@ -56,7 +56,7 @@ fn change() -> Value {
     })
 }
 
-static TOOLS: [Tool; 18] = [
+static TOOLS: [Tool; 19] = [
     Tool {
         name: "list_screens",
         title: "List screens",
@@ -194,9 +194,25 @@ static TOOLS: [Tool; 18] = [
         required: &[],
     },
     Tool {
+        name: "update_page",
+        title: "Change one page",
+        about: "How long one page of a layout stays up, whether it is shown, or its background. The other pages stay as they are. For what is on the page, update_layout.",
+        change: true,
+        args: || {
+            json!({
+                "layout": layout(),
+                "page": { "type": "string", "description": "Such as NOW." },
+                "seconds": { "type": "integer", "minimum": MIN_DWELL_SECS, "maximum": MAX_DWELL_SECS, "description": "How long it stays up." },
+                "show": { "type": "boolean", "description": "Whether the layout shows it." },
+                "colour": { "type": ["string", "null"], "description": "Its background, such as sky; null for its own." },
+            })
+        },
+        required: &["page"],
+    },
+    Tool {
         name: "set_pages",
         title: "Set the pages",
-        about: "Which pages a layout shows, in what order and for how long. Every page to show must be in the list; the others are switched off and keep their settings.",
+        about: "Which pages a layout shows, in what order and for how long. For one page's seconds, update_page is safer. Every page to show must be in the list; the others are switched off and keep their settings.",
         change: true,
         args: || {
             json!({
@@ -651,6 +667,13 @@ fn shown(layout: &Value) -> Value {
         .collect()
 }
 
+/// Set these fields; a null is a value here, not a wish to drop the field.
+fn merge_all(target: &mut Value, fields: &Map<String, Value>) {
+    for (k, v) in fields {
+        target[k] = v.clone();
+    }
+}
+
 /// The rotation with `pages` on, in that order, and the rest off behind them.
 fn rotation(catalog: &Value, layout: &Value, pages: &[Value]) -> Said<Value> {
     let old = layout["rotation"].as_array().cloned().unwrap_or_default();
@@ -939,6 +962,40 @@ pub async fn run(api: &Api<'_>, name: &str, args: Value) -> Said<Vec<Content>> {
             let mut o = pick(&v, &["name", "displaySettings"]);
             o["layout"] = v["layout"]["name"].clone();
             text(&o)
+        }
+        "update_page" => {
+            let mut to = Map::new();
+            for (arg, field) in [
+                ("seconds", "dwell"),
+                ("show", "enabled"),
+                ("colour", "colour"),
+            ] {
+                if let Some(v) = args.get(arg) {
+                    to.insert(field.into(), v.clone());
+                }
+            }
+            if to.is_empty() {
+                return Err("say what changes: seconds, show or colour".into());
+            }
+            let slug = api.find("layout", s("layout")).await?;
+            let c = api.get("/api/v1/catalog").await?;
+            let page = s("page").unwrap_or_default();
+            save(api, &slug, None, |l| {
+                let id = page_id(&c, l, page)?;
+                let mut out = l.clone();
+                let slots = out["rotation"].as_array_mut();
+                let slots = slots.ok_or("this layout has no pages")?;
+                if !slots.iter().any(|p| p["page"] == id.as_str()) {
+                    slots.push(json!({
+                        "page": id, "enabled": true, "dwell": DEFAULT_DWELL_SECS, "colour": null,
+                    }));
+                }
+                for p in slots.iter_mut().filter(|p| p["page"] == id.as_str()) {
+                    merge_all(p, &to);
+                }
+                Ok(out)
+            })
+            .await
         }
         "set_pages" => {
             let slug = api.find("layout", s("layout")).await?;

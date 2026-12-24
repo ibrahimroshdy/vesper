@@ -28,7 +28,7 @@ async fn read(s: &AppState, h: &HeaderMap, name: &str, args: Value) -> Value {
 fn every_tool_says_what_it_takes_and_a_key_that_looks_sees_only_those_that_look() {
     let all = list(true);
     let look = list(false);
-    assert_eq!((all.len(), look.len()), (18, 9));
+    assert_eq!((all.len(), look.len()), (19, 9));
     assert!(look
         .iter()
         .all(|t| t["annotations"]["readOnlyHint"] == true));
@@ -266,6 +266,42 @@ async fn set_pages_shows_the_list_in_order_and_keeps_the_rest_switched_off() {
     .await
     .unwrap_err();
     assert!(e.contains("between 8 and 60"), "{e}");
+}
+
+/// "Make NOW stay 40 seconds" with `set_pages` meant sending every page back, and an agent swapped
+/// two of them on the way.
+#[tokio::test]
+async fn update_page_changes_one_page_and_leaves_the_others_where_they_are() {
+    let (t, h, _) = with_agent(true).await;
+    let s = &t.state;
+    let before = read(s, &h, "get_layout", json!({})).await["layout"]["rotation"].clone();
+    let change = json!({"page": "Weather", "seconds": 40, "colour": "sky"});
+    said(s, &h, "update_page", change).await.unwrap();
+    let after = read(s, &h, "get_layout", json!({})).await["layout"]["rotation"].clone();
+    let mut want = before.clone();
+    for p in want.as_array_mut().unwrap() {
+        if p["page"] == "weather" {
+            p["dwell"] = json!(40);
+            p["colour"] = json!("sky");
+        }
+    }
+    assert_eq!(after, want);
+    let off = json!({"page": "weather", "show": false});
+    said(s, &h, "update_page", off).await.unwrap();
+    let v = read(s, &h, "list_layouts", json!({})).await;
+    let shown = v["layouts"][0]["pages"].as_array().unwrap();
+    assert!(!shown.is_empty() && shown.iter().all(|p| p["page"] != "weather"));
+    for (args, why) in [
+        (json!({"page": "weather"}), "say what changes"),
+        (json!({"page": "weather", "seconds": 1}), "between 8 and 60"),
+        (
+            json!({"page": "nowhere", "show": true}),
+            "no page is called",
+        ),
+    ] {
+        let e = said(s, &h, "update_page", args).await.unwrap_err();
+        assert!(e.contains(why), "{e}");
+    }
 }
 
 #[tokio::test]
