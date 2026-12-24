@@ -83,7 +83,7 @@ describe("a browser screen in plain words", () => {
     expect(by).toMatchObject({
       Browser: "Chrome 38.0.2125.102",
       System: "webOS TV",
-      Screen: "1920 x 1080",
+      Display: "1920 x 1080",
       Window: "1920 x 1080, 2x pixels",
       "Drawn at": "2048 x 1536",
       Turned: "Landscape",

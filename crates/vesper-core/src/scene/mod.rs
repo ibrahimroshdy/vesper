@@ -458,6 +458,24 @@ pub(crate) fn ease_out(t: f32) -> f32 {
     1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
 }
 
+/// How long a drawing took, for `last_draw_ms`. A web page (the demo) has no such clock: 0 there.
+struct Stopwatch(#[cfg(not(target_arch = "wasm32"))] std::time::Instant);
+
+impl Stopwatch {
+    fn start() -> Self {
+        Self(
+            #[cfg(not(target_arch = "wasm32"))]
+            std::time::Instant::now(),
+        )
+    }
+    fn ms(&self) -> f64 {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.0.elapsed().as_secs_f64() * 1000.0;
+        #[cfg(target_arch = "wasm32")]
+        0.0
+    }
+}
+
 /// What changed since the previous `render`, in device pixels (x, y, w, h).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Damage {
@@ -1255,7 +1273,7 @@ impl Renderer {
             let sk = (sch.index, (m.now / 60.0).floor() as i64, m.rev);
             if self.slide_key != Some(sk) {
                 // Not prepared in advance (first slide after start, or the minute rolled over).
-                let t0 = std::time::Instant::now();
+                let t0 = Stopwatch::start();
                 // The page leaving was the slot before: its photo is that visit's.
                 let from = Schedule {
                     page: sch.prev,
@@ -1289,7 +1307,7 @@ impl Renderer {
                     minute_now,
                     false,
                 );
-                self.last_draw_ms = t0.elapsed().as_secs_f64() * 1000.0 / 2.0;
+                self.last_draw_ms = t0.ms() / 2.0;
                 self.slide_key = Some(sk);
             }
             self.slide_bg = page_bg(sch.page, m, &pal);
@@ -1306,7 +1324,7 @@ impl Renderer {
                 enter: sch.enter,
                 ..sch
             };
-            let t0 = std::time::Instant::now();
+            let t0 = Stopwatch::start();
             self.placed = Self::draw_page(
                 &mut self.cv,
                 &mut self.fonts,
@@ -1318,7 +1336,7 @@ impl Renderer {
                 minute_now,
                 true,
             );
-            self.last_draw_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            self.last_draw_ms = t0.ms();
             self.draw_seconds(m, pal, tz, spot, sch);
             self.key = None;
             return Damage {
@@ -1341,7 +1359,7 @@ impl Renderer {
             },
         );
         if self.key != Some(key) || self.pal.is_none() {
-            let t0 = std::time::Instant::now();
+            let t0 = Stopwatch::start();
             self.placed = Self::draw_page(
                 &mut self.cv,
                 &mut self.fonts,
@@ -1353,7 +1371,7 @@ impl Renderer {
                 minute_now,
                 true,
             );
-            self.last_draw_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            self.last_draw_ms = t0.ms();
             self.base.pm = self.cv.pm.clone();
             self.pal = Some(pal);
             self.key = Some(key);
@@ -1423,7 +1441,7 @@ impl Renderer {
         let slot = sch.index;
         let n = list.len() as i64;
         let next = list[((slot + 1).rem_euclid(n)) as usize];
-        let t0 = std::time::Instant::now();
+        let t0 = Stopwatch::start();
         let to = Schedule {
             page: next,
             prev: sch.page,
@@ -1445,7 +1463,7 @@ impl Renderer {
             false,
         );
         self.from_pm.pm = self.base.pm.clone();
-        self.last_draw_ms = self.last_draw_ms.max(t0.elapsed().as_secs_f64() * 1000.0);
+        self.last_draw_ms = self.last_draw_ms.max(t0.ms());
         self.slide_key = Some(sk);
     }
 

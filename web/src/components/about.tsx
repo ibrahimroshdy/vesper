@@ -3,6 +3,7 @@
  * The licence and the notices are the hub's own pages (/licence.txt, /notices.txt), never the
  * panel's routes, so they open in a new tab and the service worker leaves them alone.
  */
+import { file } from "../lib/where";
 import { List, Row } from "./ui/list";
 
 /** Where the screen's numbers and pictures come from, said once on Settings. */
@@ -23,10 +24,10 @@ export function About() {
     <div className="grid gap-2.5">
       <p className="text-body">Free software under AGPL-3.0-only, with no warranty.</p>
       <p className="flex flex-wrap gap-x-5 text-body">
-        <a className={link} href="/licence.txt" target="_blank" rel="noreferrer">
+        <a className={link} href={file("licence.txt")} target="_blank" rel="noreferrer">
           The licence
         </a>
-        <a className={link} href="/notices.txt" target="_blank" rel="noreferrer">
+        <a className={link} href={file("notices.txt")} target="_blank" rel="noreferrer">
           Notices and third-party licences
         </a>
       </p>

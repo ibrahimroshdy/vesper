@@ -14,8 +14,8 @@ name: ci
 #
 # Multi-arch: each leg builds natively on its own runner,
 # push-by-digest, and the image is named only once both digests exist. Both legs run
-# the same build: the panel and the docs (node stages), the hub for the leg's own
-# arch, and the screen binary for the other arch cross-built with zig, so every image
+# the same build: the panel (a node stage), the hub for the leg's own
+# arch, and the screen program for the other arch cross-built with zig, so every image
 # serves /kiosk/vesper?arch=aarch64 and ?arch=x86_64.
 #
 # Runners are pinned to `ubuntu-24.04` / `ubuntu-24.04-arm`: `ubuntu-latest` moving to
@@ -75,9 +75,9 @@ jobs:
           # key keeps a near miss warm instead of starting cold.
           key: cargo-${{ runner.os }}-1.84-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
           restore-keys: cargo-${{ runner.os }}-1.84-
-      # The panel (web/) and the docs (docs-site/) are built first: crates/vesper/build.rs
-      # embeds web/dist and docs-site/dist, so the Rust tests run against the binary that
-      # ships. Node 22, as both package.json files ask and the Dockerfile's stages use.
+      # The panel (web/) is built first: crates/vesper/build.rs embeds web/dist, so the Rust
+      # tests run against the binary that ships. Node 22, as both package.json files ask and
+      # the Dockerfile's panel stage uses.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -98,9 +98,16 @@ jobs:
       - name: Docs tests
         working-directory: docs-site
         run: npm test
+      # The documentation's demo: the screen's renderer as WebAssembly, and the panel around it.
+      # Before the panel's tests, which draw with it.
+      - name: Demo build
+        run: rustup target add wasm32-unknown-unknown && tools/demo.sh
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # The screen program on its own, as the image builds it for the other architecture.
+      - run: cargo clippy -p vesper --no-default-features --all-targets --locked -- -D warnings
+      - run: cargo test -p vesper --no-default-features --locked
       # THIRD-PARTY-NOTICES.txt ships in the binary (/notices.txt, `vesper notices`) and must
       # list exactly what ships, every licence on the allowlist. After the npm installs, so
       # node_modules is on disk. `cargo fetch` first: the build only downloads this runner's

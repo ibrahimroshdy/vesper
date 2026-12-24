@@ -11,6 +11,7 @@ import type { AgentKey, NewAgentKey } from "../api/types";
 import { AGENT_KEYS_MAX } from "../api/types";
 import { agentConfig, agentWords, mcpAddress } from "../lib/agents";
 import { errorMessage } from "../lib/errors";
+import { docs, panelOrigin } from "../lib/where";
 import { Plus } from "./icons";
 import { Button } from "./ui/button";
 import { useConfirm } from "./ui/confirm";
@@ -78,7 +79,7 @@ export function Agents() {
       </div>
       <p className="text-small text-mute">
         Agents connect over MCP or the command line. Every change they make is in History, with a way back.{" "}
-        <a href="/docs/agents/" className="font-bold underline underline-offset-4">
+        <a href={docs("agents/")} className="font-bold underline underline-offset-4">
           Agents
         </a>
       </p>
@@ -112,7 +113,7 @@ function AddAgentSheet({ onClose }: { onClose: () => void }) {
   const code = "block select-all break-all whitespace-pre-wrap border-2 border-ink p-2.5 text-small text-ink";
 
   if (made) {
-    const at = mcpAddress(window.location.origin, catalog.data?.hub?.hubUrl);
+    const at = mcpAddress(panelOrigin(), catalog.data?.hub?.hubUrl);
     return (
       <Sheet
         open

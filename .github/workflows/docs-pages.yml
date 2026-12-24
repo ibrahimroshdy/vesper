@@ -1,8 +1,8 @@
 name: docs-pages
-# The documentation as a public site on GitHub Pages, from the same source the hub embeds at
-# /docs (docs-site/, lib/base.mjs). Run by hand only, and it does nothing while the repository
-# is private: the guard below skips both jobs. Every hub keeps serving the docs for its own
-# release at /docs; this copy names the release it was built from.
+# The documentation as a public site on GitHub Pages (docs-site/, lib/base.mjs), with the live demo
+# at demo/ (tools/demo.sh). Run by hand only, and it does nothing while the repository is private:
+# the guard below skips both jobs. A hub's /docs sends its reader here; the site names the release
+# it was built from.
 #
 # The site is GitHub's project site for this repository, /<repo>/ at the address Pages gives it: the
 # account's custom domain where there is one, else <owner>.github.io. The pages name that address as
@@ -41,7 +41,11 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: docs-site/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            docs-site/package-lock.json
+      - name: Rust toolchain
+        run: rustup toolchain install 1.84 --profile minimal --target wasm32-unknown-unknown && rustup default 1.84
       - name: Install
         working-directory: docs-site
         run: npm ci --no-audit --no-fund
@@ -60,6 +64,14 @@ jobs:
           VESPER_DOCS_SITE: https://${{ steps.pages.outputs.host }}
           APP_VERSION: ${{ steps.version.outputs.version }}
         run: npm run build
+      - name: Demo
+        env:
+          VESPER_DOCS_BASE: /${{ github.event.repository.name }}
+          VESPER_DOCS_SITE: https://${{ steps.pages.outputs.host }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm --prefix web ci --no-audit --no-fund
+          tools/demo.sh docs-site/dist/demo
       - name: Test
         working-directory: docs-site
         env:

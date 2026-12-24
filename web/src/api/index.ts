@@ -4,12 +4,13 @@
  */
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { createClient } from "./client";
+import { hubFetch } from "./hub-fetch";
 import type { VersionKind, ScreenStatus } from "./types";
 
 export const SIGNED_OUT = "vesper:signed-out";
 
 export const api = createClient(
-  (...a) => fetch(...a),
+  hubFetch,
   { onSignedOut: () => window.dispatchEvent(new Event(SIGNED_OUT)) },
 );
 

@@ -83,14 +83,14 @@ interface LiveQuote {
   asOf: number;
 }
 
-const fixture = (name: string) =>
-  JSON.parse(readFileSync(new URL(`../../../fixtures/live/${name}`, import.meta.url), "utf8")) as {
+const recorded = (json: string) =>
+  JSON.parse(json) as {
     source: string;
     updatedAt: string;
     payload: Record<string, unknown>;
   };
 
-const markets = fixture("markets.json");
+const markets = recorded(readFileSync(new URL("../../../fixtures/live/markets.json", import.meta.url), "utf8"));
 const live = markets.payload.quotes as LiveQuote[];
 
 /**
@@ -164,8 +164,8 @@ export const PHOTOS_WIDGET = {
  * the photos' sources.
  */
 export const WIDGET_DATA: WidgetData[] = [
-  fixture("homelab-gatus.json"),
-  fixture("cluster.json"),
+  recorded(readFileSync(new URL("../../../fixtures/live/homelab-gatus.json", import.meta.url), "utf8")),
+  recorded(readFileSync(new URL("../../../fixtures/live/cluster.json", import.meta.url), "utf8")),
   JSON.parse(readFileSync(new URL("../../../fixtures/calendar/widget.json", import.meta.url), "utf8")),
   PHOTOS_WIDGET,
 ] as unknown as WidgetData[];

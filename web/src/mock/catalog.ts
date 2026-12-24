@@ -5,7 +5,10 @@
  * from vesper-core's registry, measured from the scene code, and the region rectangles, option
  * ids and `fits` lists here are the mock's own. The panel reads whatever the hub serves.
  */
+import { readFileSync } from "node:fs";
 import type {
+  CalendarCatalog,
+  Catalog,
   OptionSpec,
   Poster,
   PageDef,
@@ -15,10 +18,28 @@ import type {
   WidgetSpec,
 } from "../api/types";
 import { POSTERS } from "../api/types";
+import { datePresets, dateLine, partsIn, timePresets } from "../lib/datetime";
+import { DAY, MARKERS, NIGHT } from "./palette";
+import { allZones } from "./zones";
+
+/**
+ * The hub's own catalog, as committed (`fixtures/hub/catalog.json`). Your calendar's part of it
+ * (the methods, the countries and zones, the closures' years) and the top bar are the mock's too;
+ * the documentation's demo, whose pictures are the screen's own, takes all of it.
+ */
+const HUB = JSON.parse(readFileSync(new URL("../../../fixtures/hub/catalog.json", import.meta.url), "utf8")) as {
+  calendar: CalendarCatalog;
+  templates: PageTemplate[];
+  pages: PageDef[];
+  widgets: WidgetDef[];
+};
+const WHOLE = import.meta.env?.VITE_DEMO === "1";
+export const CALENDAR = HUB.calendar;
+export const TOP_BAR_DEF = HUB.widgets.find((w) => w.kind === "top-bar")!;
 
 /* ---------- templates (design units, the screen's 1280 by 800; content sits under the 72 bar) ---------- */
 
-export const TEMPLATES: PageTemplate[] = [
+const MOCK_TEMPLATES: PageTemplate[] = [
   {
     id: "now",
     name: "Now",
@@ -146,7 +167,7 @@ function w(kind: string, name: string, icon: string, sizes: Size[], options: Opt
   return { kind, name, icon, sizes, options, fits: fitsFor(sizes, posters) };
 }
 
-export const WIDGETS: WidgetDef[] = [
+const MOCK_WIDGETS: WidgetDef[] = [
   w("clock", "Clock", "clock", ["hero", "L"], [
     toggle("seconds", "Seconds"),
     {
@@ -360,7 +381,7 @@ export const WIDGETS: WidgetDef[] = [
 
 const spec = (kind: string, options: Record<string, unknown> = {}): WidgetSpec => ({ kind, options });
 
-export const BUILTIN_PAGES: PageDef[] = [
+const MOCK_PAGES: PageDef[] = [
   {
     id: "now",
     name: "NOW",
@@ -395,28 +416,14 @@ export const BUILTIN_PAGES: PageDef[] = [
   { id: "ahead", name: "AHEAD", template: "list", custom: false, regions: { list: spec("events") } },
 ];
 
+export const TEMPLATES = WHOLE ? HUB.templates : MOCK_TEMPLATES;
+export const WIDGETS = WHOLE ? HUB.widgets.filter((w) => w !== TOP_BAR_DEF) : MOCK_WIDGETS;
+export const BUILTIN_PAGES = WHOLE ? HUB.pages : MOCK_PAGES;
+
 /** The real catalog's dwell bounds (vesper-types MIN/MAX/DEFAULT_DWELL_SECS). */
 export const DWELL = { min: 8, max: 60, default: 14 };
 
 /* ---------- the whole catalog, as GET /api/v1/catalog answers it ---------- */
-
-import { readFileSync } from "node:fs";
-import type { Catalog, CalendarCatalog, WidgetDef as HubWidgetDef } from "../api/types";
-import { datePresets, dateLine, partsIn, timePresets } from "../lib/datetime";
-import { DAY, MARKERS, NIGHT } from "./palette";
-
-/**
- * Your calendar's part of the catalog is the hub's own, as committed (`fixtures/hub/catalog.json`):
- * the methods, the countries and zones (the tz database), the closures' years.
- */
-const HUB = JSON.parse(readFileSync(new URL("../../../fixtures/hub/catalog.json", import.meta.url), "utf8")) as {
-  calendar: CalendarCatalog;
-  widgets: HubWidgetDef[];
-};
-export const CALENDAR = HUB.calendar;
-/** The top bar is the hub's own widget, as committed: the mock edits the same options. */
-export const TOP_BAR_DEF = HUB.widgets.find((w) => w.kind === "top-bar")!;
-import { allZones } from "./zones";
 
 export function catalog(now: number): Catalog {
   const fmt = (o: Intl.DateTimeFormatOptions, locale = "en-GB") =>

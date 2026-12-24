@@ -28,6 +28,7 @@ import type {
   TemplateItem,
   VersionItem,
   ScreenSummary,
+  WidgetData,
 } from "../api/types";
 import {
   AGENT_KEYS_MAX,
@@ -66,7 +67,22 @@ export interface MockRequest {
 export interface MockResponse {
   status: number;
   headers: Record<string, string>;
-  body: string | null;
+  /** Bytes when `draw` drew it. */
+  body: string | Uint8Array<ArrayBuffer> | null;
+}
+
+/** A picture a hub with `draw` asks for: what a screen shows, or one page of a layout. */
+export interface Picture {
+  layout: Layout;
+  widgets: WidgetData[];
+  /** Milliseconds. */
+  at: number;
+  width: number;
+  height: number;
+  page?: string;
+  settings?: DisplaySettings;
+  screen?: string;
+  card?: { kind: "identify"; name: string } | { kind: "calibrate"; mode: string };
 }
 
 interface Screen {
@@ -128,6 +144,8 @@ interface Version {
   layout: Layout;
   summary: string;
   createdAt: number;
+  /** The agent key's name, when an agent made it. */
+  agent?: string;
 }
 interface Snapshot {
   id: number;
@@ -157,6 +175,7 @@ interface Message {
   until: number;
 }
 interface Agent {
+  key: string;
   id: number;
   name: string;
   canChange: boolean;
@@ -179,6 +198,11 @@ export interface HubOptions {
   clock?: () => number;
   /** null: no password configured (login answers 503). */
   password?: string | null;
+  /** The documentation's demo: pictures by the screen's own renderer (a BMP), its data, its words. */
+  draw?: (p: Picture) => Uint8Array<ArrayBuffer>;
+  widgets?: () => WidgetData[];
+  version?: string;
+  hubUrl?: string;
 }
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -249,6 +273,9 @@ export function createHub(opts: HubOptions = {}) {
   let templates: Template[] = [];
   let sessions: Session[] = [];
   let agents: Agent[] = [];
+  /** Whose request this is, when an agent's. */
+  let acting: Agent | undefined;
+  const widgets = opts.widgets ?? (() => WIDGET_DATA);
   let failures: { ip: string; at: number }[] = [];
   let messages: Message[] = [];
   /** Calendars added from the panel (D48), and the accounts they come from. */
@@ -362,6 +389,7 @@ export function createHub(opts: HubOptions = {}) {
       layout: structuredClone(layout),
       summary,
       createdAt: at,
+      ...(acting ? { agent: acting.name } : {}),
     };
     versions.push(v);
     row.currentVersionId = v.id;
@@ -386,7 +414,7 @@ export function createHub(opts: HubOptions = {}) {
         const l = layoutById(w.layoutId);
         w.lastSeenAt = now;
         w.heartbeat = {
-          version: "v0.5.2",
+          version: opts.version ?? "v0.5.2",
           page: pageAt(current(l).layout, now).page,
           rev: l.rev,
           width: w.profile.width,
@@ -434,6 +462,25 @@ export function createHub(opts: HubOptions = {}) {
   function frameMessage(w: Screen): FrameMessage | undefined {
     const up = upFor(w);
     return up[0] ? { text: up[0].text, title: up[0].title, more: up.length - 1 } : undefined;
+  }
+
+  /** The messages widget as a claimed screen is sent it (W25). */
+  function messagesWidget(w: Screen): WidgetData {
+    const hold = holdOf(w);
+    const up = upFor(w);
+    const newest = Math.max(held.get(w.id)?.through ?? 0, ...up.map((x) => x.since));
+    return {
+      id: "messages",
+      ok: true,
+      updatedAt: iso(newest),
+      source: "Vesper",
+      stale: false,
+      payload: {
+        items: up.map((x) => ({ id: x.id, text: x.text, ...(x.title ? { title: x.title } : {}), since: iso(x.since), until: iso(x.until) })),
+        heldSecs: hold.secs,
+        ...(hold.since ? { heldSince: hold.since } : {}),
+      },
+    } as unknown as WidgetData;
   }
 
   const messageInfo = (m: Message): MessageInfo => ({
@@ -595,6 +642,7 @@ export function createHub(opts: HubOptions = {}) {
       summary: v.summary,
       createdAt: iso(v.createdAt)!,
       ...(snap ? { snapshot: snap.name } : {}),
+      ...(v.agent ? { agent: v.agent } : {}),
     };
   }
 
@@ -798,13 +846,22 @@ export function createHub(opts: HubOptions = {}) {
     headers: { "content-type": "image/svg+xml", "cache-control": "no-store", ...headers },
     body,
   });
+  /** The picture `draw` makes, else the mock's stand-in. */
+  const picture = (p: Omit<Picture, "widgets" | "at">, on: Screen | undefined, standIn: () => string, headers: Record<string, string> = {}) =>
+    opts.draw
+      ? {
+          status: 200,
+          headers: { "content-type": "image/bmp", "cache-control": "no-store", ...headers },
+          body: opts.draw({ ...p, widgets: on ? [...widgets(), messagesWidget(on)] : widgets(), at: clock() }),
+        }
+      : svg(standIn(), headers);
 
   /* ----- calendars, as hub_routes/calendars.rs answers ----- */
-  const calendarWidget = WIDGET_DATA.find((w) => w.id === "calendar") as unknown as
+  type FeedsWidget =
     | { payload: { feeds: { name: string; colour: MarkerColour; updatedAt?: string; events: number; upcoming: number; skipped: number; firstOnly: number; stale: boolean; error?: string | null }[] } }
     | undefined;
   const configFeeds = (): CalendarFeed[] =>
-    (calendarWidget?.payload.feeds ?? []).map((f) => ({
+    ((widgets().find((w) => w.id === "calendar") as unknown as FeedsWidget)?.payload.feeds ?? []).map((f) => ({
       id: null,
       source: "config" as const,
       kind: "link" as const,
@@ -1090,32 +1147,15 @@ export function createHub(opts: HubOptions = {}) {
     }
 
     // The hub's health: no sign-in. The mock is no release, so it says v0.0.0.
-    if (m === "GET" && path === "/api/v1/health") return ok({ ok: true, version: "v0.0.0", sha: "mock" });
+    if (m === "GET" && path === "/api/v1/health") return ok({ ok: true, version: opts.version ?? "v0.0.0", sha: "mock" });
 
     // The screen's data route: no sign-in, as on the real server. A claimed screen's key adds its
     // messages (W25), sent every time, empty too.
     if (m === "GET" && path === "/api/v1/widgets") {
       const auth = req.headers.authorization ?? "";
       const w = auth.startsWith("Bearer ") ? screens.find((x) => x.key === auth.slice(7)) : undefined;
-      if (!w) return ok(WIDGET_DATA);
-      const hold = holdOf(w);
-      const up = upFor(w);
-      const newest = Math.max(held.get(w.id)?.through ?? 0, ...up.map((x) => x.since));
-      return ok([
-        ...WIDGET_DATA,
-        {
-          id: "messages",
-          ok: true,
-          updatedAt: iso(newest),
-          source: "Vesper",
-          stale: false,
-          payload: {
-            items: up.map((x) => ({ id: x.id, text: x.text, ...(x.title ? { title: x.title } : {}), since: iso(x.since), until: iso(x.until) })),
-            heldSecs: hold.secs,
-            ...(hold.since ? { heldSince: hold.since } : {}),
-          },
-        },
-      ]);
+      if (!w) return ok(widgets());
+      return ok([...widgets(), messagesWidget(w)]);
     }
 
     /* ----- sign-in ----- */
@@ -1148,8 +1188,12 @@ export function createHub(opts: HubOptions = {}) {
       return empty(204, { "set-cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
     }
 
+    // An agent's key does the owner's work (the hub refuses it deletes, calendars and keys).
+    const bearer = (req.headers.authorization ?? "").replace(/^Bearer /, "");
+    acting = agents.find((a) => a.key === bearer);
+    if (acting) acting.lastUsedAt = clock();
     // Everything below is the owner's.
-    const me = session(req);
+    const me = acting ? sessions[0]! : session(req);
 
     /* ----- calendars (D48 to D50) ----- */
     if (path === "/api/v1/calendars" || path.startsWith("/api/v1/calendars/")) {
@@ -1212,9 +1256,10 @@ export function createHub(opts: HubOptions = {}) {
       const name = (b.name ?? "").trim();
       if (!name) throw new Fail(422, "a name is needed", "name");
       if (agents.length >= AGENT_KEYS_MAX) throw new Fail(429, `at most ${AGENT_KEYS_MAX} agent keys; remove one first`);
-      const a: Agent = { id: id(), name, canChange: b.canChange === true, createdAt: clock(), lastUsedAt: null };
+      const key = `vsp_${[...Array(43)].map(() => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("")}`;
+      const a: Agent = { key, id: id(), name, canChange: b.canChange === true, createdAt: clock(), lastUsedAt: null };
       agents = [a, ...agents];
-      return ok({ ...agentOf(a), key: `vsp_${"0".repeat(35)}${String(a.id).padStart(8, "0")}` }, 201);
+      return ok({ ...agentOf(a), key }, 201);
     }
     if (m === "DELETE" && at(/^\/api\/v1\/keys\/(\d+)$/)) {
       agents = agents.filter((a) => a.id !== Number(g![1]));
@@ -1322,7 +1367,16 @@ export function createHub(opts: HubOptions = {}) {
           w.calibrateUntil && w.calibrateUntil > clock()
             ? { mode: w.display?.mode ? modeLabel(w.display.mode) : `${size.width} x ${size.height}`, textScale: w.settings.textScale }
             : undefined;
-        return svg(renderScreenFrame(inner, { width: fitW, height: fitH, edges: w.settings.edges, calibrate }));
+        const card = calibrate
+          ? { kind: "calibrate" as const, mode: calibrate.mode }
+          : w.identifyUntil && w.identifyUntil > clock()
+            ? { kind: "identify" as const, name: w.name }
+            : undefined;
+        return picture(
+          { layout: current(l).layout, width: fitW, height: fitH, page: q.get("page") || undefined, settings: w.settings, screen: w.name, card },
+          q.get("page") ? undefined : w,
+          () => renderScreenFrame(inner, { width: fitW, height: fitH, edges: w.settings.edges, calibrate }),
+        );
       }
     }
 
@@ -1375,9 +1429,14 @@ export function createHub(opts: HubOptions = {}) {
           const size = displaySize(summaryOf(forScreen));
           const fitW = Math.min(1280, size.width);
           const fitH = Math.round((size.height * fitW) / size.width);
-          return svg(renderScreenFrame(frame, { width: fitW, height: fitH, edges: forScreen.settings.edges }), headers);
+          return picture(
+            { layout: draft, page, width: fitW, height: fitH, settings: forScreen.settings, screen: forScreen.name },
+            undefined,
+            () => renderScreenFrame(frame, { width: fitW, height: fitH, edges: forScreen.settings.edges }),
+            headers,
+          );
         }
-        return svg(frame, headers);
+        return picture({ layout: draft, page, width: 1280, height: 800 }, undefined, () => frame, headers);
       }
       if (m === "GET") return ok(detail(row));
       if (m === "PUT") {
@@ -1429,7 +1488,9 @@ export function createHub(opts: HubOptions = {}) {
       const tail = g![2];
       if (!tail && m === "GET") return ok({ ...versionItem(v), content: v.layout });
       if (tail === "/preview.png" && m === "GET")
-        return svg(renderFrame(v.layout, v.createdAt, { page: q.get("page") || undefined, label: `Rev ${v.rev}` }));
+        return picture({ layout: v.layout, page: q.get("page") || undefined, width: 1280, height: 800 }, undefined, () =>
+          renderFrame(v.layout, v.createdAt, { page: q.get("page") || undefined, label: `Rev ${v.rev}` }),
+        );
       if (tail === "/changed" && m === "GET") {
         // C6, plus `page` and `before` (Not fixed by the plan, see api/types ChangedAnswer).
         const prev = versions.find((x) => x.layoutId === v.layoutId && x.rev === v.rev - 1) ?? null;
@@ -1503,7 +1564,9 @@ export function createHub(opts: HubOptions = {}) {
       const t = templates.find((x) => x.id === Number(g![1]));
       if (!t) throw new Fail(404, "There is no such template");
       if (g![2] === "/preview.png" && m === "GET")
-        return svg(renderFrame(t.layout, clock(), { page: q.get("page") || undefined, label: t.name }));
+        return picture({ layout: t.layout, page: q.get("page") || undefined, width: 1280, height: 800 }, undefined, () =>
+          renderFrame(t.layout, clock(), { page: q.get("page") || undefined, label: t.name }),
+        );
       if (g![2] && m === "POST") {
         const row = layoutBySlug(String((body() as { layout?: string }).layout ?? ""));
         return ok(saveTo(row, t.layout, `Applied template ${t.name}`));
@@ -1523,7 +1586,7 @@ export function createHub(opts: HubOptions = {}) {
     }
 
     /* ----- catalog, export, import ----- */
-    if (m === "GET" && path === "/api/v1/catalog") return ok(catalog(clock()));
+    if (m === "GET" && path === "/api/v1/catalog") return ok({ ...catalog(clock()), ...(opts.hubUrl ? { hub: { hubUrl: opts.hubUrl } } : {}) });
 
     /* ----- search (C6) ----- */
     if (m === "GET" && path === "/api/v1/search/place") return ok(searchPlaces(q.get("q") ?? ""));

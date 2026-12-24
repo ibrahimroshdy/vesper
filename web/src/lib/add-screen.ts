@@ -1,9 +1,9 @@
 /**
- * What the panel's Add a screen says. A installed screen installs with `curl HUB/install | sudo sh`,
+ * What the panel's Add a screen says. An installed screen installs with `curl HUB/install | sudo sh`,
  * which only works when the hub knows the address screens reach it at (`VESPER_HUB_URL`, sent
  * as the catalog's `hub.hubUrl`): without it the panel says how to set it instead of showing a
- * command that cannot work. A browser screen needs no install and no screen address: the whole
- * `/display` link, at the screen address when there is one, else at this panel's own address.
+ * command that cannot work. A browser screen needs no install and no hub address: the whole
+ * `/display` link, at the hub address when there is one, else at this panel's own address.
  */
 export type AddScreen =
   | { kind: "ready"; install: string; display: string }

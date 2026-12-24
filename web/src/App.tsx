@@ -4,7 +4,7 @@
  * (crates/vesper-server/src/display_page), so it runs on TV browsers this bundle never would.
  */
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, type ReactNode, Suspense, useEffect } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, queryClient, SIGNED_OUT } from "./api";
 import { PageBoundary } from "./components/page-boundary";
@@ -15,6 +15,7 @@ import { EmptyState, ErrorState } from "./components/ui/states";
 import { ToastProvider } from "./components/ui/toast";
 import { movedPath } from "./lib/moved";
 import { loginPath } from "./lib/next";
+import { inPanel } from "./lib/where";
 import LoginPage from "./pages/login";
 
 const Screens = lazy(() => import("./pages/screens"));
@@ -36,9 +37,10 @@ function Gate() {
   useEffect(() => {
     const out = () => {
       // Several reads at once each say so; the first has already left, and knows the way back.
-      if (window.location.pathname === "/login") return;
+      const at = inPanel(window.location.pathname);
+      if (at === "/login") return;
       queryClient.setQueryData(["me"], false);
-      navigate(loginPath(window.location.pathname, window.location.search), { replace: true });
+      navigate(loginPath(at, window.location.search), { replace: true });
     };
     window.addEventListener(SIGNED_OUT, out);
     return () => window.removeEventListener(SIGNED_OUT, out);
@@ -55,10 +57,12 @@ function Gate() {
   return <Outlet />;
 }
 
-export default function App() {
+/** `children`: what the documentation's demo adds (src/demo/). */
+export default function App({ children }: { children?: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
+        {children}
         <ConfirmProvider>
           <Suspense fallback={null}>
             <Routes>

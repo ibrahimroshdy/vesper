@@ -562,6 +562,12 @@ fn label_fit(cx: &mut Ctx, width: f32, label: &str) -> (f32, String) {
     (z, name.concat())
 }
 
+/// Who gave the prices, as the reading says.
+fn source(cx: &Ctx) -> String {
+    let read = cx.m.widgets.markets.as_ref();
+    read.map_or("Yahoo Finance", |w| &w.source).to_string()
+}
+
 /// Where the prices come from, in the cells the board leaves over: titled with the page's own
 /// name, the times in the home place's zone.
 fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
@@ -583,12 +589,13 @@ fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
         &title,
     );
     let city = cx.home_name();
+    let source = source(cx);
     // The board's own line breaks, which read best; a longer city name wraps afresh.
     let lines: Vec<String> = if w > 400.0 {
         vec![
             "Checked every minute. Times are when".into(),
             format!("the price was struck, in {city} time."),
-            "Source: Yahoo Finance.".into(),
+            format!("Source: {source}."),
         ]
     } else {
         vec![
@@ -597,7 +604,7 @@ fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
             "when the price was".into(),
             format!("struck, in {city}"),
             "time. Source:".into(),
-            "Yahoo Finance.".into(),
+            format!("{source}."),
         ]
     };
     let width = w - 40.0;
@@ -614,7 +621,7 @@ fn info(cx: &mut Ctx, x: f32, y: f32, w: f32, h: f32, more: usize) {
             width,
             &format!(
                 "Checked every minute. Times are when the price was struck, in {city} time. \
-                 Source: Yahoo Finance."
+                 Source: {source}."
             ),
         )
     };
@@ -1039,7 +1046,10 @@ fn compact_info(cx: &mut Ctx, (x, y, w, h): (f32, f32, f32, f32), title: &str, m
     if more > 0 {
         rows.push(Row::new(format!("+{more} more"), Face::Black, 44.0, 26.0));
     }
-    let note = format!("Yahoo Finance, checked every minute. Times in {city} time.");
+    let note = format!(
+        "{}, checked every minute. Times in {city} time.",
+        source(cx)
+    );
     let mut size = 26.0;
     let lines = loop {
         let lines = super::wrap(cx, Face::Bold, size, inner, &note);

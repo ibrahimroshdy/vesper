@@ -40,6 +40,7 @@ import { useNow } from "../lib/useNow";
 import { useUrlDetail } from "../lib/useUrlState";
 import { cn, plural } from "../lib/utils";
 import { pageTitle } from "../lib/widgets";
+import { docs, panelOrigin } from "../lib/where";
 
 export const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "auto", label: "Follow the sun" },
@@ -354,7 +355,7 @@ function BigButton({ label, onClick, glyph }: { label: string; onClick: () => vo
 /** How to add a screen: the install command when the hub knows its screen address, else how to set it; and the browser screen's whole link. */
 export function AddAScreen() {
   const catalog = useCatalog();
-  const a = addScreen(window.location.origin, catalog.data?.hub?.hubUrl);
+  const a = addScreen(panelOrigin(), catalog.data?.hub?.hubUrl);
   const code = "block select-all break-all border-2 border-white p-2.5 text-small text-white";
   return (
     <section aria-labelledby="add-a-screen" className="grid gap-2 bg-black p-4 text-white">
@@ -373,7 +374,7 @@ export function AddAScreen() {
           <p className="text-small text-white">
             Set <code className="font-bold">VESPER_HUB_URL</code> on the hub to its address on your network, like{" "}
             <code className="font-bold">http://192.168.1.10:7900</code>, and restart it. The install command shows here then.{" "}
-            <a href="/docs/hub/environment/" className="font-bold underline underline-offset-4">
+            <a href={docs("hub/environment/")} className="font-bold underline underline-offset-4">
               Environment
             </a>
           </p>

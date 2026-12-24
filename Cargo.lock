@@ -1869,6 +1869,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vesper-demo"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vesper-core",
+ "vesper-types",
+]
+
+[[package]]
 name = "vesper-kiosk"
 version = "0.6.0"
 dependencies = [

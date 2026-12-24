@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useConfirm } from "../components/ui/confirm";
 import { goBack, sheetsOver } from "./useCloseOnBack";
+import { inPanel } from "./where";
 
 export function useUnsaved(dirty: boolean): () => Promise<boolean> {
   const confirm = useConfirm();
@@ -37,7 +38,7 @@ export function useUnsaved(dirty: boolean): () => Promise<boolean> {
       void mayLeave().then(async (ok) => {
         if (!ok) return;
         await goBack(sheetsOver());
-        navigate(`${a.pathname}${a.search}${a.hash}`);
+        navigate(`${inPanel(a.pathname)}${a.search}${a.hash}`);
       });
     };
     document.addEventListener("click", onClick, true);
