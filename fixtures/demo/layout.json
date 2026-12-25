@@ -1,6 +1,17 @@
 {
   "zones": {
-    "home": "Africa/Cairo",
+    "home": "America/Los_Angeles",
     "strip": ["America/New_York", "Europe/London", "Asia/Tokyo", "Australia/Sydney"]
-  }
+  },
+  "home": {
+    "name": "Los Angeles",
+    "country": "United States",
+    "admin": "California",
+    "lat": 34.0522,
+    "lon": -118.2437,
+    "zone": "America/Los_Angeles",
+    "countryCode": "US"
+  },
+  "money": ["GC=F", "SI=F", "BZ=F", "CL=F"],
+  "calendar": { "rhythm": "sun" }
 }

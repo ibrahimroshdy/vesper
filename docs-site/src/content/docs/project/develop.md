@@ -95,7 +95,7 @@ The pictures are real. `tools/docs-shots.sh` makes them all, or one kind:
 
 | Argument | Makes |
 |---|---|
-| `screen` | The pages, the shapes and text sizes, and the claim and offline cards, drawn from the recorded data in `fixtures/live` with the demo homelab in `fixtures/demo` over it |
+| `screen` | The pages, the shapes and text sizes, and the claim and offline cards, drawn from the recorded data in `fixtures/live` with the example home and homelab in `fixtures/demo` over it |
 | `cards` | The identify and calibration cards, a message and an Agenda page, drawn by a test hub |
 | `panel` | The panel, photographed with a test hub on this machine only (127.0.0.1), with a random password that is never written down |
 | `share` | The README's first picture and the one a shared link shows, from the live demo |

@@ -9,7 +9,7 @@ tile on any page. Every price has its move and its time beside it.
 | Page | As Vesper ships it |
 |---|---|
 | MARKETS | S&P 500, Dow, Nasdaq, Russell 2000, VIX, the US 10-year yield, the dollar index |
-| MONEY | EGX30, the dollar in Egyptian pounds, gold, silver, Brent, WTI |
+| MONEY | Gold, silver, Brent, WTI |
 
 You choose the markets on each layout's boards with the [market picker](/docs/panel/pickers/#markets).
 Both pages start switched off ([layouts](/docs/panel/layouts/#the-rotation)).

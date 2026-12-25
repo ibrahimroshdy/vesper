@@ -401,8 +401,8 @@ can change any of them ([page editor](/docs/panel/page-editor/)) and add pages o
 page](/docs/panel/new-page/)).
 
 The pictures are drawn by \`vesper-core\`, the code a screen runs, from data recorded from a real hub,
-with a demo homelab (\`fixtures/demo\`). By day it is 12:30 in Cairo, with prayer times on; MARKETS is at
-17:30, when New York is open. By night it is 21:30. Other shapes and text sizes: [display
+with an example home and homelab (\`fixtures/demo\`). By day it is 12:30 in Los Angeles, when New York's
+market is open. By night it is 21:30, and it has closed. Other shapes and text sizes: [display
 shapes](/docs/see/shapes/).
 
 ${parts.join('\n')}`,

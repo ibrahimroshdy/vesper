@@ -9,7 +9,8 @@ import { demoHub } from "./hub";
 // The whole of the hub's catalog, as the demo is built with (mock/catalog.ts).
 vi.hoisted(() => vi.stubEnv("VITE_DEMO", "1"));
 
-const NOON = Date.parse("2026-10-22T09:30:00Z");
+// 12:30 in Los Angeles, the example's place.
+const NOON = Date.parse("2026-10-22T19:30:00Z");
 const start = async () => {
   const asked: Picture[] = [];
   const to = await demoHub(
@@ -40,7 +41,7 @@ describe("the demo's hub", () => {
     const { api, asked } = await start();
     await api.preview("living-room", (await api.layout("living-room")).layout, { page: "now" });
     expect(asked[0]).toMatchObject({ page: "now", at: NOON });
-    expect(asked[0]!.layout.home?.name).toBe("Cairo");
+    expect(asked[0]!.layout.home?.name).toBe("Los Angeles");
   });
 });
 

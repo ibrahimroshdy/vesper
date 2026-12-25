@@ -34,13 +34,14 @@ WHAT="${1:-all}"
 SCREEN_OUT="$ROOT/docs-site/src/assets/screen"
 PANEL_OUT="$ROOT/docs-site/src/assets/panel"
 PORT="${VESPER_SHOTS_PORT:-7931}"
+TARGET="${CARGO_TARGET_DIR:-$ROOT/target}"
 HUB="http://127.0.0.1:$PORT"
 # The pictures show the newest release's version, not a development build's.
 APP_VERSION="${APP_VERSION:-$(git describe --tags --abbrev=0)}"
 export APP_VERSION
 DEMO="$ROOT/fixtures/demo/widgets.json"
-# The layout the pictures are drawn with: the recorded weather, prayer and market data are for
-# Cairo, so it stays home; the strip of other cities is a neutral spread, nobody's own.
+# The layout the pictures are drawn with, the live demo's too: Los Angeles, the sun's own times, and
+# MONEY as a new layout has it. An example place, nobody's own.
 DEMO_LAYOUT="$ROOT/fixtures/demo/layout.json"
 for t in cwebp curl jq openssl python3; do command -v "$t" >/dev/null || { echo "docs-shots: $t is needed" >&2; exit 2; }; done
 
@@ -125,13 +126,15 @@ add_calendars() {
 }
 
 # demo_at ISO: the demo set as a hub would have read it half a minute before, so a picture's weather
-# and prices belong to its clock: the hour's own temperature, New York and Cairo open or closed.
+# and prices belong to its clock: the hour's own temperature, New York open or closed.
 # Prints the file's path.
 demo_at() {
   local f="$WORK/demo-${1//[:]/}.json"
   jq --arg at "$1" '
     ($at | fromdateiso8601) as $t
-    | ($t + 3 * 3600 | strftime("%Y-%m-%dT%H:00")) as $hour
+    | ("2026-10-22T20:00:00Z" | fromdateiso8601) as $close
+    # Los Angeles is seven hours behind UTC in October.
+    | ($t - 7 * 3600 | strftime("%Y-%m-%dT%H:00")) as $hour
     | map(.updatedAt = ($t - 30 | todate))
     | map(if .id == "weather" then
         .payload |= (.hourly |= map(select(.time >= $hour))[:24]
@@ -139,8 +142,7 @@ demo_at() {
           | .isDay = ($hour[11:13] | tonumber | . >= 7 and . < 18))
       elif .id == "markets" then
         .payload.quotes |= map(
-          if .symbol == "^CASE30" and $t > ("2026-10-22T11:30:00Z" | fromdateiso8601)
-          then .isClosed = true | .asOf = ("2026-10-22T11:30:00Z" | fromdateiso8601)
+          if .market == "US" and $t > $close then .isClosed = true | .asOf = $close
           else .asOf = $t - 60 end)
       else . end)' "$DEMO" >"$f"
   printf '%s' "$f"
@@ -150,34 +152,34 @@ demo_at() {
 if [ "$WHAT" = all ] || [ "$WHAT" = screen ]; then
   mkdir -p "$SCREEN_OUT"
   cargo build -q --release -p vesper-core --example preview
-  PREVIEW="$ROOT/target/release/examples/preview"
-  # Day: 12:30 in Cairo, and 17:30 for MARKETS, when New York is open. Night: 21:30, the night
-  # palette pinned (the sun alone would ease into deep by then).
-  NOON="$(demo_at 2026-10-22T09:30:00Z)"
-  EVENING="$(demo_at 2026-10-22T18:30:00Z)"
+  PREVIEW="$TARGET/release/examples/preview"
+  # Day: 12:30 in Los Angeles, when New York is open. Night: 21:30, the night palette pinned (the
+  # sun alone would ease into deep by then).
+  DAY=2026-10-22T19:30:00Z
+  NIGHT=2026-10-23T04:30:00Z
+  NOON="$(demo_at "$DAY")"
+  EVENING="$(demo_at "$NIGHT")"
   for s in now homelab world sky weather markets money ahead; do
-    at=2026-10-22T09:30:00Z
-    [ "$s" = markets ] && at=2026-10-22T14:30:00Z
-    "$PREVIEW" "$WORK/day-$s.png" --page "$s" --size 1280x800 --at "$at" --theme day --data "$(demo_at "$at")" --layout "$DEMO_LAYOUT" 2>/dev/null
-    "$PREVIEW" "$WORK/night-$s.png" --page "$s" --size 1280x800 --at 2026-10-22T18:30:00Z --theme night --data "$EVENING" --layout "$DEMO_LAYOUT" 2>/dev/null
+    "$PREVIEW" "$WORK/day-$s.png" --page "$s" --size 1280x800 --at "$DAY" --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+    "$PREVIEW" "$WORK/night-$s.png" --page "$s" --size 1280x800 --at "$NIGHT" --theme night --data "$EVENING" --layout "$DEMO_LAYOUT" 2>/dev/null
     webp "$WORK/day-$s.png" "$SCREEN_OUT/day-$s.webp"
     webp "$WORK/night-$s.png" "$SCREEN_OUT/night-$s.webp"
   done
   # Shapes: NOW at 16:9, 4:3 and 21:9 (16:10 is day-now above), the canvas following the display.
   # Text sizes: NOW and WEATHER at 115 and 130 percent on 16:10.
   for shape in 16x9:1280x720 4x3:1024x768 21x9:1680x720; do
-    "$PREVIEW" "$WORK/shape-${shape%%:*}.png" --page now --size "${shape#*:}" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+    "$PREVIEW" "$WORK/shape-${shape%%:*}.png" --page now --size "${shape#*:}" --at "$DAY" --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
     webp "$WORK/shape-${shape%%:*}.png" "$SCREEN_OUT/shape-${shape%%:*}.webp"
   done
   for s in now weather; do
     for scale in 115 130; do
-      "$PREVIEW" "$WORK/scale-$s-$scale.png" --page "$s" --size 1280x800 --scale "$scale" --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+      "$PREVIEW" "$WORK/scale-$s-$scale.png" --page "$s" --size 1280x800 --scale "$scale" --at "$DAY" --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
       webp "$WORK/scale-$s-$scale.png" "$SCREEN_OUT/scale-$s-$scale.webp"
     done
   done
-  "$PREVIEW" "$WORK/claim.png" --claim KQ7DXM --panel https://vesper.example.com --size 1280x800 --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+  "$PREVIEW" "$WORK/claim.png" --claim KQ7DXM --panel https://vesper.example.com --size 1280x800 --at "$DAY" --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
   webp "$WORK/claim.png" "$SCREEN_OUT/claim.webp"
-  "$PREVIEW" "$WORK/offline.png" --page now --offline --size 1280x800 --at 2026-10-22T09:30:00Z --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
+  "$PREVIEW" "$WORK/offline.png" --page now --offline --size 1280x800 --at "$DAY" --theme day --data "$NOON" --layout "$DEMO_LAYOUT" 2>/dev/null
   webp "$WORK/offline.png" "$SCREEN_OUT/offline.webp"
   echo "screen: $(ls "$SCREEN_OUT" | wc -l | tr -d ' ') files in docs-site/src/assets/screen"
 fi
@@ -190,7 +192,7 @@ fi
 if [ "$WHAT" = all ] || [ "$WHAT" = cards ]; then
   mkdir -p "$SCREEN_OUT"
   cargo build -q --release -p vesper
-  BIN="$ROOT/target/release/vesper"
+  BIN="$TARGET/release/vesper"
   CARDS_PORT=$((PORT + 1))
   CHUB="http://127.0.0.1:$CARDS_PORT"
   CARDS_PASSWORD="$(openssl rand -base64 24)"
@@ -249,7 +251,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = panel ]; then
   [ -d web/node_modules/@playwright/test ] || { echo "docs-shots: npm ci in web/ first" >&2; exit 2; }
   mkdir -p "$PANEL_OUT"
   cargo build -q --release -p vesper
-  BIN="$ROOT/target/release/vesper"
+  BIN="$TARGET/release/vesper"
   VESPER_SHOTS_PASSWORD="$(openssl rand -base64 24)"
   export VESPER_SHOTS_PASSWORD
   HASH="$(printf '%s\n%s\n' "$VESPER_SHOTS_PASSWORD" "$VESPER_SHOTS_PASSWORD" | "$BIN" hash-password)"

@@ -27,10 +27,10 @@ const at = `http://127.0.0.1:${server.address().port}${BASE}`;
 const browser = await chromium.launch();
 // The screen's loop of seven pages, 14 s each, starts over at every multiple of 98 s; three seconds
 // in, NOW has slid all the way on.
-const noon = Date.parse('2026-10-22T09:30:00Z') / 1000;
+const noon = Date.parse('2026-10-22T19:30:00Z') / 1000;
 const now = (noon - (noon % 98) + 3) * 1000;
 async function photograph(path, viewport, more = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: 'Africa/Cairo', locale: 'en-GB', ...more });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: 'America/Los_Angeles', locale: 'en-GB', ...more });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(now);
   await page.goto(at + path);

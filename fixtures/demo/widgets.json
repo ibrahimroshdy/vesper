@@ -169,16 +169,16 @@
     "source": "Open-Meteo",
     "stale": false,
     "payload": {
-      "latitude": 30.02866,
-      "longitude": 31.219194,
-      "timezone": "Africa/Cairo",
-      "temperatureC": 26,
-      "humidityPct": 42,
-      "apparentC": 26.4,
+      "latitude": 34.0522,
+      "longitude": -118.2437,
+      "timezone": "America/Los_Angeles",
+      "temperatureC": 21,
+      "humidityPct": 55,
+      "apparentC": 20,
       "isDay": true,
       "precipitationMm": 0,
-      "weatherCode": 2,
-      "windKmh": 14.2,
+      "weatherCode": 1,
+      "windKmh": 15.5,
       "units": {
         "temperature": "°C",
         "humidity": "%",
@@ -188,187 +188,187 @@
       "hourly": [
         {
           "time": "2026-10-22T12:00",
-          "temperatureC": 26,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T13:00",
-          "temperatureC": 27,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T14:00",
-          "temperatureC": 28,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T15:00",
-          "temperatureC": 28,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T16:00",
-          "temperatureC": 27,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T17:00",
-          "temperatureC": 26,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T18:00",
-          "temperatureC": 24,
-          "weatherCode": 2
-        },
-        {
-          "time": "2026-10-22T19:00",
-          "temperatureC": 23,
+          "temperatureC": 21,
           "weatherCode": 1
         },
         {
-          "time": "2026-10-22T20:00",
+          "time": "2026-10-22T13:00",
           "temperatureC": 22,
           "weatherCode": 1
         },
         {
-          "time": "2026-10-22T21:00",
+          "time": "2026-10-22T14:00",
+          "temperatureC": 22,
+          "weatherCode": 1
+        },
+        {
+          "time": "2026-10-22T15:00",
           "temperatureC": 21,
           "weatherCode": 1
+        },
+        {
+          "time": "2026-10-22T16:00",
+          "temperatureC": 21,
+          "weatherCode": 3
+        },
+        {
+          "time": "2026-10-22T17:00",
+          "temperatureC": 19,
+          "weatherCode": 3
+        },
+        {
+          "time": "2026-10-22T18:00",
+          "temperatureC": 19,
+          "weatherCode": 3
+        },
+        {
+          "time": "2026-10-22T19:00",
+          "temperatureC": 18,
+          "weatherCode": 3
+        },
+        {
+          "time": "2026-10-22T20:00",
+          "temperatureC": 17,
+          "weatherCode": 3
+        },
+        {
+          "time": "2026-10-22T21:00",
+          "temperatureC": 17,
+          "weatherCode": 3
         },
         {
           "time": "2026-10-22T22:00",
-          "temperatureC": 21,
-          "weatherCode": 1
+          "temperatureC": 17,
+          "weatherCode": 3
         },
         {
           "time": "2026-10-22T23:00",
-          "temperatureC": 20,
+          "temperatureC": 16,
           "weatherCode": 1
         },
         {
           "time": "2026-10-23T00:00",
-          "temperatureC": 20,
-          "weatherCode": 1
+          "temperatureC": 16,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T01:00",
-          "temperatureC": 19,
-          "weatherCode": 1
+          "temperatureC": 15,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T02:00",
-          "temperatureC": 19,
-          "weatherCode": 1
+          "temperatureC": 15,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T03:00",
-          "temperatureC": 18,
-          "weatherCode": 1
+          "temperatureC": 15,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T04:00",
-          "temperatureC": 18,
-          "weatherCode": 1
+          "temperatureC": 15,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T05:00",
-          "temperatureC": 18,
-          "weatherCode": 1
+          "temperatureC": 14,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T06:00",
-          "temperatureC": 18,
-          "weatherCode": 1
+          "temperatureC": 14,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T07:00",
-          "temperatureC": 19,
+          "temperatureC": 15,
           "weatherCode": 1
         },
         {
           "time": "2026-10-23T08:00",
-          "temperatureC": 21,
-          "weatherCode": 2
+          "temperatureC": 18,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T09:00",
-          "temperatureC": 23,
-          "weatherCode": 2
+          "temperatureC": 19,
+          "weatherCode": 1
         },
         {
           "time": "2026-10-23T10:00",
-          "temperatureC": 25,
-          "weatherCode": 2
+          "temperatureC": 21,
+          "weatherCode": 3
         },
         {
           "time": "2026-10-23T11:00",
-          "temperatureC": 26,
-          "weatherCode": 2
+          "temperatureC": 22,
+          "weatherCode": 1
         },
         {
           "time": "2026-10-23T12:00",
-          "temperatureC": 27,
-          "weatherCode": 2
+          "temperatureC": 22,
+          "weatherCode": 1
         },
         {
           "time": "2026-10-23T13:00",
-          "temperatureC": 28,
-          "weatherCode": 2
+          "temperatureC": 23,
+          "weatherCode": 1
         },
         {
           "time": "2026-10-23T14:00",
-          "temperatureC": 29,
-          "weatherCode": 2
+          "temperatureC": 23,
+          "weatherCode": 1
         },
         {
           "time": "2026-10-23T15:00",
-          "temperatureC": 29,
-          "weatherCode": 2
+          "temperatureC": 22,
+          "weatherCode": 1
         },
         {
           "time": "2026-10-23T16:00",
-          "temperatureC": 28,
-          "weatherCode": 2
+          "temperatureC": 21,
+          "weatherCode": 3
         },
         {
           "time": "2026-10-23T17:00",
-          "temperatureC": 27,
-          "weatherCode": 2
+          "temperatureC": 20,
+          "weatherCode": 3
         },
         {
           "time": "2026-10-23T18:00",
-          "temperatureC": 25,
-          "weatherCode": 2
+          "temperatureC": 20,
+          "weatherCode": 51
         },
         {
           "time": "2026-10-23T19:00",
-          "temperatureC": 24,
+          "temperatureC": 18,
           "weatherCode": 1
         },
         {
           "time": "2026-10-23T20:00",
-          "temperatureC": 23,
-          "weatherCode": 1
+          "temperatureC": 18,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T21:00",
-          "temperatureC": 22,
-          "weatherCode": 1
+          "temperatureC": 17,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T22:00",
-          "temperatureC": 22,
-          "weatherCode": 1
+          "temperatureC": 17,
+          "weatherCode": 0
         },
         {
           "time": "2026-10-23T23:00",
-          "temperatureC": 21,
-          "weatherCode": 1
+          "temperatureC": 16,
+          "weatherCode": 0
         }
       ],
-      "highC": 28,
-      "lowC": 17
+      "highC": 22,
+      "lowC": 16
     }
   },
   {
@@ -457,28 +457,6 @@
           "label": "DOLLAR INDEX",
           "asOf": 1792661340,
           "currency": "USD"
-        },
-        {
-          "symbol": "^CASE30",
-          "market": "EGX",
-          "last": 49281.2,
-          "changeAbs": -823.6000000000058,
-          "changePct": -1.6437546901694189,
-          "isClosed": false,
-          "label": "EGX30",
-          "asOf": 1792661340,
-          "currency": "EGP"
-        },
-        {
-          "symbol": "EGP=X",
-          "market": "FX",
-          "last": 56.04,
-          "changeAbs": 0.07000000000000028,
-          "changePct": 0.12506700017866912,
-          "isClosed": false,
-          "label": "USD/EGP",
-          "asOf": 1792661340,
-          "currency": "EGP"
         },
         {
           "symbol": "GC=F",

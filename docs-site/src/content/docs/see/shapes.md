@@ -58,11 +58,12 @@ At 130% the tab bar starts with the page on now, and counts the tabs that no lon
 ## Make your own
 
 You can make such pictures from a checkout with the preview example. It draws recorded data
-(`fixtures/live`), here with the demo set over it (`fixtures/demo`):
+(`fixtures/live`), here with the example home over it (`fixtures/demo`):
 
 ```sh
 cargo run --release -p vesper-core --example preview -- out.png \
-  --page weather --size 1920x1080 --scale 130 --data fixtures/demo/widgets.json
+  --page weather --size 1920x1080 --scale 130 --at 2026-10-22T19:30:00Z \
+  --layout fixtures/demo/layout.json --data fixtures/demo/widgets.json
 ```
 
 | Flag | What |

@@ -17,7 +17,7 @@ next: false
 
 ## NOW
 
-The date, the clock with its seconds, the day from sunrise to sunset, the weather, the next prayer and the moon.
+The date, the clock with its seconds, the day from sunrise to sunset, the weather, the sun's next moment or the next prayer, and the moon.
 
 [More about NOW](/docs/pages/#now)
 
@@ -25,12 +25,12 @@ The date, the clock with its seconds, the day from sunrise to sunset, the weathe
 <div>
 <div class="vd-day">
 
-![A screen showing NOW: the date, the clock with seconds, the day as a bar, the weather, the next prayer and the moon, by day](../../assets/screen/day-now.webp)
+![A screen showing NOW: the date, the clock with seconds, the day as a bar, the weather, the next golden hour or sunrise and the moon, by day](../../assets/screen/day-now.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen showing NOW: the date, the clock with seconds, the day as a bar, the weather, the next prayer and the moon, by night](../../assets/screen/night-now.webp)
+![A screen showing NOW: the date, the clock with seconds, the day as a bar, the weather, the next golden hour or sunrise and the moon, by night](../../assets/screen/night-now.webp)
 
 </div>
 </div>
@@ -97,12 +97,12 @@ The sun's path today, the five prayers on it or the sun's own times, and the moo
 <div>
 <div class="vd-day">
 
-![A screen showing SKY: the sun's arc, the prayer list and the moon, by day](../../assets/screen/day-sky.webp)
+![A screen showing SKY: the sun's arc, the day's sun times and the moon, by day](../../assets/screen/day-sky.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen showing SKY: the sun's arc, the prayer list and the moon, by night](../../assets/screen/night-sky.webp)
+![A screen showing SKY: the sun's arc, the day's sun times and the moon, by night](../../assets/screen/night-sky.webp)
 
 </div>
 </div>
@@ -169,12 +169,12 @@ A second board for currencies, metals and energy, or any markets you pick.
 <div>
 <div class="vd-day">
 
-![A screen showing MONEY: an index, a currency, gold, silver and oil, by day](../../assets/screen/day-money.webp)
+![A screen showing MONEY: gold, silver and two kinds of oil, by day](../../assets/screen/day-money.webp)
 
 </div>
 <div class="vd-night">
 
-![A screen showing MONEY: an index, a currency, gold, silver and oil, by night](../../assets/screen/night-money.webp)
+![A screen showing MONEY: gold, silver and two kinds of oil, by night](../../assets/screen/night-money.webp)
 
 </div>
 </div>

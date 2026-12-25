@@ -8,6 +8,7 @@ as the services returned them, for testing only.
 | Path | What it is |
 |---|---|
 | `live/*.json` | Vesper's own widget payloads (`/api/v1/widgets`), captured from a running hub. Each file's `source` names where its reading came from and `updatedAt` when: `weather.json` from Open-Meteo, `prayer.json` from Aladhan, `markets.json` from Yahoo Finance's chart endpoint, `cluster.json` from a Prometheus, `homelab-gatus.json` from a Gatus, `clock.json` and `host.json` from the machine itself (`system clock`, `system`), `events.json` from the curated calendar, and `homelab.json`, whose source says `fixture`. |
+| `demo/` | The example home of the documentation's pictures and the live demo: `layout.json`, Los Angeles and its settings, and `widgets.json`, laid over `live/`. The weather is Open-Meteo's for that city on 22 and 23 October 2026, the prices are Yahoo Finance's, and the machines and service checks are made up. |
 | `hub/catalog.json` | The registry's templates, pages and widgets, written by a Rust test (`VESPER_BLESS=1` re-blesses it). Not a recorded response. |
 | `layouts/v0.1.25.json` | A layout in v0.1.25's wire shape, for the layout v2 tests. Not a recorded response. |
 | `photos/red-64x36.jpg` | A solid red JPEG, 64 by 36, written by the hub's own encoder in a Rust test (`VESPER_BLESS=1` re-blesses it), for the kiosk's photo tests. Made, not a photograph. |

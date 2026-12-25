@@ -3,12 +3,11 @@ import example from "../../../fixtures/demo/layout.json";
 import type { Layout, LayoutDetail, NewAgentKey } from "../api/types";
 import { createHub, type HubOptions, mockFetch } from "../mock/hub";
 import { MOCK_PASSWORD } from "../mock/seed";
-import { exampleWidgets, ZONE } from "./data";
+import { exampleWidgets } from "./data";
 
 const HUB_URL = "http://192.168.1.10:7900";
 const LAYOUT = "/api/v1/layouts/living-room";
 const HOUR = 3_600_000;
-const HOME = { name: "Cairo", country: "Egypt", admin: null, lat: 30.0444, lon: 31.2357, zone: ZONE, countryCode: "EG" };
 
 /** The hub as a visitor finds it: two screens, one waiting, and a few hours of history. */
 export async function demoHub(draw: HubOptions["draw"], now = () => Date.now()): Promise<typeof fetch> {
@@ -33,7 +32,7 @@ export async function demoHub(draw: HubOptions["draw"], now = () => Date.now()):
   };
   await send("POST", "/api/v1/auth/login", { password: MOCK_PASSWORD });
 
-  const place = (l: Layout) => ({ ...(example as Partial<Layout>), home: HOME, calendar: { ...l.calendar!, rhythm: "sun" as const } });
+  const place = (l: Layout) => ({ ...(example as Partial<Layout>), calendar: { ...l.calendar!, rhythm: "sun" as const } });
   await change(place, {}, "/api/v1/layouts/kitchen");
   await change((l) => ({ ...place(l), theme: "day" }));
   ago = 3 * HOUR;

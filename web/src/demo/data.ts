@@ -1,12 +1,13 @@
 /**
  * The demo's data: the example set the documentation's pictures are drawn from
- * (`fixtures/demo/widgets.json`) moved to now, and two made-up calendars. Every source says
+ * (`fixtures/demo/`) moved to now, and two made-up calendars. Every source says
  * "Example data": nothing here was read from anywhere.
  */
+import place from "../../../fixtures/demo/layout.json";
 import example from "../../../fixtures/demo/widgets.json";
 import type { WidgetData } from "../api/types";
 
-export const ZONE = "Africa/Cairo";
+const ZONE = place.home.zone;
 const SOURCE = "Example data";
 /** Read again this often, as a hub does. */
 const EVERY = 30_000;
@@ -40,14 +41,12 @@ const CALENDARS: { name: string; colour: string; events: Event[] }[] = [
 const local = (ms: number) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, dateStyle: "short", timeStyle: "short" }).format(ms).replace(" ", "T");
 
-/** Is this market open at `ms`? New York and Cairo by their weekdays and hours, the rest always: it is an example. */
+/** Is this market open at `ms`? New York by its weekdays and hours, the rest always: it is an example. */
 function trading(market: string, ms: number): boolean {
-  if (market !== "US" && market !== "EGX") return true;
-  const [zone, days, from, to] =
-    market === "EGX" ? ["Africa/Cairo", "Sun Mon Tue Wed Thu", "10:00", "14:30"] : ["America/New_York", "Mon Tue Wed Thu Fri", "09:30", "16:00"];
-  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, ...o }).format(ms);
+  if (market !== "US") return true;
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", ...o }).format(ms);
   const at = part({ hour: "2-digit", minute: "2-digit" });
-  return days!.includes(part({ weekday: "short" })) && at >= from! && at < to!;
+  return !["Sat", "Sun"].includes(part({ weekday: "short" })) && at >= "09:30" && at < "16:00";
 }
 
 interface Hour {
